@@ -71,21 +71,57 @@ impl App {
             entree("Ajouter un jeu", "Ctrl+N", Action::Ajouter),
             entree("Scanner un dossier", "Ctrl+O", Action::Scanner),
             entree("Re-scanner le dernier dossier", "", Action::Rescanner),
-            entree("Aller à : Bibliothèque", "", Action::AllerSection(Section::Tout)),
-            entree("Aller à : Récents", "", Action::AllerSection(Section::Recents)),
-            entree("Aller à : Favoris", "", Action::AllerSection(Section::Favoris)),
-            entree("Ouvrir les statistiques", "", Action::Ouvrir(Vue::Statistiques)),
+            entree(
+                "Aller à : Bibliothèque",
+                "",
+                Action::AllerSection(Section::Tout),
+            ),
+            entree(
+                "Aller à : Récents",
+                "",
+                Action::AllerSection(Section::Recents),
+            ),
+            entree(
+                "Aller à : Favoris",
+                "",
+                Action::AllerSection(Section::Favoris),
+            ),
+            entree(
+                "Ouvrir les statistiques",
+                "",
+                Action::Ouvrir(Vue::Statistiques),
+            ),
             entree("Ouvrir les paramètres", "", Action::Ouvrir(Vue::Parametres)),
             entree("Mode plein écran", "F11", Action::BasculerPleinEcran),
-            entree("Replier ou déplier la barre latérale", "Ctrl+B", Action::BasculerBarre),
+            entree(
+                "Replier ou déplier la barre latérale",
+                "Ctrl+B",
+                Action::BasculerBarre,
+            ),
             entree("Raccourcis clavier", "F1", Action::Aide),
-            entree("Vérifier les jeux introuvables", "", Action::VerifierIntrouvables),
-            entree("Retirer les jeux introuvables", "", Action::RetirerIntrouvables),
-            entree("Récupérer les images manquantes", "", Action::RecupererImages),
+            entree(
+                "Vérifier les jeux introuvables",
+                "",
+                Action::VerifierIntrouvables,
+            ),
+            entree(
+                "Retirer les jeux introuvables",
+                "",
+                Action::RetirerIntrouvables,
+            ),
+            entree(
+                "Récupérer les images manquantes",
+                "",
+                Action::RecupererImages,
+            ),
             entree("Exporter la bibliothèque", "", Action::Exporter),
             entree("Importer une bibliothèque", "", Action::Importer),
             entree("Ouvrir le dossier des données", "", Action::OuvrirDonnees),
-            entree("Ouvrir le dossier des sauvegardes", "", Action::OuvrirSauvegardes),
+            entree(
+                "Ouvrir le dossier des sauvegardes",
+                "",
+                Action::OuvrirSauvegardes,
+            ),
             entree("Vider le cache d'icônes", "", Action::ViderCache),
             entree("Vérifier les mises à jour", "", Action::VerifierMaj),
             entree("Quitter", "", Action::Quitter),
@@ -94,8 +130,17 @@ impl App {
             let libelle = format!("Vue : {}", libelle_affichage(a));
             e.push(entree(libelle, "", Action::ChangerAffichage(a)));
         }
-        for t in [Tri::Nom, Tri::DernierLancement, Tri::DateAjout, Tri::TempsDeJeu] {
-            e.push(entree(format!("Trier par : {}", libelle_tri(t)), "", Action::ChangerTri(t)));
+        for t in [
+            Tri::Nom,
+            Tri::DernierLancement,
+            Tri::DateAjout,
+            Tri::TempsDeJeu,
+        ] {
+            e.push(entree(
+                format!("Trier par : {}", libelle_tri(t)),
+                "",
+                Action::ChangerTri(t),
+            ));
         }
         for theme_choisi in theme::TOUS {
             let libelle = format!("Thème : {}", theme::nom(theme_choisi));
@@ -103,7 +148,11 @@ impl App {
         }
         for (tag, _) in self.bib.config.tags() {
             let libelle = format!("Collection : {tag}");
-            e.push(entree(libelle, "", Action::AllerSection(Section::Collection(tag))));
+            e.push(entree(
+                libelle,
+                "",
+                Action::AllerSection(Section::Collection(tag)),
+            ));
         }
         e
     }
@@ -114,19 +163,55 @@ impl App {
             return Vec::new();
         };
         let (id, nom) = (j.id, &j.nom);
-        let favori = if j.favori { "Retirer des favoris" } else { "Ajouter aux favoris" };
+        let favori = if j.favori {
+            "Retirer des favoris"
+        } else {
+            "Ajouter aux favoris"
+        };
         vec![
             entree(format!("{nom} : lancer"), "Entrée", Action::Lancer(id)),
             entree(format!("{nom} : {favori}"), "", Action::BasculerFavori(id)),
-            entree(format!("{nom} : ouvrir l'emplacement"), "", Action::OuvrirEmplacement(id)),
+            entree(
+                format!("{nom} : ouvrir l'emplacement"),
+                "",
+                Action::OuvrirEmplacement(id),
+            ),
             entree(format!("{nom} : tags"), "", Action::EditerTags(id)),
-            entree(format!("{nom} : statut et notes"), "", Action::EditerNotes(id)),
-            entree(format!("{nom} : renommer"), "", Action::DebuterRenommage(id)),
-            entree(format!("{nom} : modifier l'icône"), "", Action::ChangerIcone(id)),
-            entree(format!("{nom} : jaquette et bannière"), "", Action::EditerVisuels(id)),
-            entree(format!("{nom} : arguments de lancement"), "", Action::EditerArguments(id)),
-            entree(format!("{nom} : retirer du launcher"), "", Action::DemanderRetrait(id)),
-            entree(format!("{nom} : supprimer du disque"), "", Action::DemanderSuppression(id)),
+            entree(
+                format!("{nom} : statut et notes"),
+                "",
+                Action::EditerNotes(id),
+            ),
+            entree(
+                format!("{nom} : renommer"),
+                "",
+                Action::DebuterRenommage(id),
+            ),
+            entree(
+                format!("{nom} : modifier l'icône"),
+                "",
+                Action::ChangerIcone(id),
+            ),
+            entree(
+                format!("{nom} : jaquette et bannière"),
+                "",
+                Action::EditerVisuels(id),
+            ),
+            entree(
+                format!("{nom} : arguments de lancement"),
+                "",
+                Action::EditerArguments(id),
+            ),
+            entree(
+                format!("{nom} : retirer du launcher"),
+                "",
+                Action::DemanderRetrait(id),
+            ),
+            entree(
+                format!("{nom} : supprimer du disque"),
+                "",
+                Action::DemanderSuppression(id),
+            ),
         ]
     }
 
@@ -164,7 +249,9 @@ impl App {
                 i.consume_key(egui::Modifiers::NONE, Key::Escape),
             )
         });
-        let Some(etat) = &mut self.palette else { return };
+        let Some(etat) = &mut self.palette else {
+            return;
+        };
         if bas && n > 0 {
             etat.index = (etat.index + 1) % n;
         }
@@ -172,7 +259,9 @@ impl App {
             etat.index = (etat.index + n - 1) % n;
         }
         etat.index = etat.index.min(n.saturating_sub(1));
-        let mut choisi = entree_key.then(|| resultats.get(etat.index).cloned()).flatten();
+        let mut choisi = entree_key
+            .then(|| resultats.get(etat.index).cloned())
+            .flatten();
 
         let id = egui::Id::unique("palette_commandes");
         let zone = egui::Modal::default_area(id).anchor(Align2::CENTER_TOP, [0.0, 90.0]);
@@ -189,45 +278,47 @@ impl App {
                 etat.index = 0;
             }
             ui.add_space(theme::ESPACE_S);
-            egui::ScrollArea::vertical().max_height(380.0).show(ui, |ui| {
-                if resultats.is_empty() {
-                    ui.label(RichText::new("Aucune commande trouvée.").color(p.fg_muted));
-                }
-                for (i, e) in resultats.iter().enumerate() {
-                    let actif = i == etat.index;
-                    let (rect, r) = ui.allocate_exact_size(
-                        Vec2::new(ui.available_width(), 34.0),
-                        Sense::click(),
-                    );
-                    if actif {
-                        ui.painter().rect_filled(
-                            rect,
-                            CornerRadius::same(theme::RAYON_S),
-                            p.accent.gamma_multiply(0.16),
+            egui::ScrollArea::vertical()
+                .max_height(380.0)
+                .show(ui, |ui| {
+                    if resultats.is_empty() {
+                        ui.label(RichText::new("Aucune commande trouvée.").color(p.fg_muted));
+                    }
+                    for (i, e) in resultats.iter().enumerate() {
+                        let actif = i == etat.index;
+                        let (rect, r) = ui.allocate_exact_size(
+                            Vec2::new(ui.available_width(), 34.0),
+                            Sense::click(),
                         );
-                        if bas || haut {
-                            ui.scroll_to_rect(rect, None);
+                        if actif {
+                            ui.painter().rect_filled(
+                                rect,
+                                CornerRadius::same(theme::RAYON_S),
+                                p.accent.gamma_multiply(0.16),
+                            );
+                            if bas || haut {
+                                ui.scroll_to_rect(rect, None);
+                            }
+                        }
+                        ui.painter().text(
+                            rect.left_center() + Vec2::new(theme::ESPACE_M, 0.0),
+                            Align2::LEFT_CENTER,
+                            &e.libelle,
+                            FontId::proportional(theme::POLICE_CORPS),
+                            if actif { p.accent } else { p.fg },
+                        );
+                        ui.painter().text(
+                            rect.right_center() - Vec2::new(theme::ESPACE_M, 0.0),
+                            Align2::RIGHT_CENTER,
+                            e.raccourci,
+                            FontId::proportional(theme::POLICE_LEGENDE),
+                            p.fg_muted,
+                        );
+                        if r.clicked() {
+                            choisi = Some(e.clone());
                         }
                     }
-                    ui.painter().text(
-                        rect.left_center() + Vec2::new(theme::ESPACE_M, 0.0),
-                        Align2::LEFT_CENTER,
-                        &e.libelle,
-                        FontId::proportional(theme::POLICE_CORPS),
-                        if actif { p.accent } else { p.fg },
-                    );
-                    ui.painter().text(
-                        rect.right_center() - Vec2::new(theme::ESPACE_M, 0.0),
-                        Align2::RIGHT_CENTER,
-                        e.raccourci,
-                        FontId::proportional(theme::POLICE_LEGENDE),
-                        p.fg_muted,
-                    );
-                    if r.clicked() {
-                        choisi = Some(e.clone());
-                    }
-                }
-            });
+                });
         });
 
         if let Some(e) = choisi {
@@ -296,7 +387,10 @@ mod tests {
         );
         app.selection = None;
         texte += &format!("[« foret »]\n{}", lignes(&app.resultats_palette("foret")));
-        texte += &format!("[« theme o »]\n{}", lignes(&app.resultats_palette("theme o")));
+        texte += &format!(
+            "[« theme o »]\n{}",
+            lignes(&app.resultats_palette("theme o"))
+        );
         verifier_reference("src/app/palette_reference.txt", &texte);
     }
 
@@ -306,7 +400,9 @@ mod tests {
         for i in 0..100 {
             let id = config.nouvel_id();
             let exe = PathBuf::from(format!("C:/{i}.exe"));
-            config.jeux.push(Jeu::nouveau(id, format!("Jeu {i}"), exe, None));
+            config
+                .jeux
+                .push(Jeu::nouveau(id, format!("Jeu {i}"), exe, None));
         }
         let app = app_de_test("palette_max", config);
         assert_eq!(app.resultats_palette("jeu").len(), RESULTATS_MAX);

@@ -739,7 +739,8 @@ mod tests {
     #[test]
     fn statut_et_notes_survivent_a_l_aller_retour() {
         let mut c = Config::default();
-        c.jeux.push(Jeu::nouveau(1, "A".into(), PathBuf::from("C:/a.exe"), None));
+        c.jeux
+            .push(Jeu::nouveau(1, "A".into(), PathBuf::from("C:/a.exe"), None));
         c.jeux[0].statut = Statut::Termine;
         c.jeux[0].notes = "Fin secrète à faire".into();
         let relu = Config::depuis_json(&serde_json::to_string(&c).unwrap()).unwrap();
@@ -749,12 +750,18 @@ mod tests {
     #[test]
     fn statuts_utilises_avec_leur_compte() {
         let mut c = Config::default();
-        for (i, s) in [Statut::Termine, Statut::Aucun, Statut::Termine, Statut::AJouer]
-            .into_iter()
-            .enumerate()
+        for (i, s) in [
+            Statut::Termine,
+            Statut::Aucun,
+            Statut::Termine,
+            Statut::AJouer,
+        ]
+        .into_iter()
+        .enumerate()
         {
             let chemin = PathBuf::from(format!("C:/{i}.exe"));
-            c.jeux.push(Jeu::nouveau(i as u64, "J".into(), chemin, None));
+            c.jeux
+                .push(Jeu::nouveau(i as u64, "J".into(), chemin, None));
             c.jeux[i].statut = s;
         }
         assert_eq!(c.statuts(), vec![(Statut::AJouer, 1), (Statut::Termine, 2)]);
@@ -765,7 +772,8 @@ mod tests {
         let mut c = Config::default();
         for (i, t) in [Some(10), None, Some(30), Some(20)].into_iter().enumerate() {
             let chemin = PathBuf::from(format!("C:/{i}.exe"));
-            c.jeux.push(Jeu::nouveau(i as u64, "J".into(), chemin, None));
+            c.jeux
+                .push(Jeu::nouveau(i as u64, "J".into(), chemin, None));
             c.jeux[i].dernier_lancement = t;
         }
         assert_eq!(c.recents(2), vec![2, 3]);
@@ -777,13 +785,21 @@ mod tests {
         let mut c = Config::default();
         for nom in ["A", "B"] {
             let id = c.nouvel_id();
-            c.jeux.push(Jeu::nouveau(id, nom.into(), PathBuf::from(format!("C:/{nom}.exe")), None));
+            c.jeux.push(Jeu::nouveau(
+                id,
+                nom.into(),
+                PathBuf::from(format!("C:/{nom}.exe")),
+                None,
+            ));
         }
         assert!(c.jeux[0].ajouter_tag("Coop"));
         assert!(!c.jeux[0].ajouter_tag(" coop "));
         c.jeux[1].ajouter_tag("COOP");
         c.jeux[1].ajouter_tag("Rétro");
-        assert_eq!(c.tags(), vec![("Coop".to_string(), 2), ("Rétro".to_string(), 1)]);
+        assert_eq!(
+            c.tags(),
+            vec![("Coop".to_string(), 2), ("Rétro".to_string(), 1)]
+        );
         c.renommer_tag("coop", "Multi");
         assert!(c.jeux.iter().all(|j| j.a_tag("multi")));
         c.supprimer_tag("Multi");
@@ -794,10 +810,21 @@ mod tests {
     fn fusion_ignore_les_doublons() {
         let mut a = Config::default();
         let id = a.nouvel_id();
-        a.jeux.push(Jeu::nouveau(id, "A".into(), PathBuf::from("C:/a.exe"), None));
+        a.jeux.push(Jeu::nouveau(
+            id,
+            "A".into(),
+            PathBuf::from("C:/a.exe"),
+            None,
+        ));
         let mut b = Config::default();
-        b.jeux.push(Jeu::nouveau(1, "A bis".into(), PathBuf::from("c:\\A.EXE"), None));
-        b.jeux.push(Jeu::nouveau(2, "B".into(), PathBuf::from("C:/b.exe"), None));
+        b.jeux.push(Jeu::nouveau(
+            1,
+            "A bis".into(),
+            PathBuf::from("c:\\A.EXE"),
+            None,
+        ));
+        b.jeux
+            .push(Jeu::nouveau(2, "B".into(), PathBuf::from("C:/b.exe"), None));
         assert_eq!(a.fusionner(b), 1);
         assert_eq!(a.jeux.len(), 2);
         assert_ne!(a.jeux[0].id, a.jeux[1].id);

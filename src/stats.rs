@@ -47,7 +47,11 @@ pub fn temps_depuis(jeux: &[Jeu], depuis: u64) -> u64 {
 
 /// Temps joué par jour sur les `nb_jours` derniers jours (le plus ancien
 /// d'abord, aujourd'hui en dernier). Une session compte pour son jour de début.
-pub fn activite_par_jour(jeux: &[Jeu], aujourdhui: NaiveDate, nb_jours: usize) -> Vec<(NaiveDate, u64)> {
+pub fn activite_par_jour(
+    jeux: &[Jeu],
+    aujourdhui: NaiveDate,
+    nb_jours: usize,
+) -> Vec<(NaiveDate, u64)> {
     let premier = aujourdhui - JourDuree::days(nb_jours as i64 - 1);
     let mut jours: Vec<(NaiveDate, u64)> = (0..nb_jours)
         .map(|i| (premier + JourDuree::days(i as i64), 0))
@@ -103,7 +107,12 @@ mod tests {
     use std::path::PathBuf;
 
     fn jeu(id: u64, sessions: &[(u64, u64)], tags: &[&str]) -> Jeu {
-        let mut j = Jeu::nouveau(id, format!("J{id}"), PathBuf::from(format!("C:/{id}.exe")), None);
+        let mut j = Jeu::nouveau(
+            id,
+            format!("J{id}"),
+            PathBuf::from(format!("C:/{id}.exe")),
+            None,
+        );
         for &(d, s) in sessions {
             j.ajouter_session(d, s);
         }
@@ -126,7 +135,10 @@ mod tests {
     #[test]
     fn il_y_a_a_chaque_palier() {
         // Midi, pour qu'un changement d'heure ne décale pas le jour.
-        let midi = Local.with_ymd_and_hms(2024, 6, 15, 12, 0, 0).unwrap().timestamp() as u64;
+        let midi = Local
+            .with_ymd_and_hms(2024, 6, 15, 12, 0, 0)
+            .unwrap()
+            .timestamp() as u64;
         let avant = |jours: u64| il_y_a(midi - jours * 86400, midi);
         assert_eq!(il_y_a(midi + 86400, midi), "aujourd'hui");
         assert_eq!(avant(1), "hier");

@@ -22,12 +22,12 @@ use crate::config::{
 use crate::icons::{self, ChargeurIcones, Genre};
 use crate::manette::{self, Commande, MsgManette};
 use crate::partie::{self, MsgPartie};
+use crate::platform;
 use crate::sauvegarde::{self, InfoSauvegarde};
 use crate::scan::{self, Candidat};
 use crate::stats;
 use crate::steamgriddb;
 use crate::theme;
-use crate::platform;
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Key, RichText, Sense, Stroke, Vec2,
 };
@@ -101,17 +101,39 @@ enum Action {
 
 enum Dialogue {
     Retirer(u64),
-    Supprimer { id: u64, cible: PathBuf },
-    SuppressionRefusee { id: u64, raison: String },
+    Supprimer {
+        id: u64,
+        cible: PathBuf,
+    },
+    SuppressionRefusee {
+        id: u64,
+        raison: String,
+    },
     Introuvable(u64),
     RetirerIntrouvables,
-    Arguments { id: u64, texte: String },
-    Tags { id: u64, saisie: String },
-    Notes { id: u64, statut: Statut, texte: String },
-    RenommerTag { ancien: String, texte: String },
+    Arguments {
+        id: u64,
+        texte: String,
+    },
+    Tags {
+        id: u64,
+        saisie: String,
+    },
+    Notes {
+        id: u64,
+        statut: Statut,
+        texte: String,
+    },
+    RenommerTag {
+        ancien: String,
+        texte: String,
+    },
     SupprimerTag(String),
     Restaurer(InfoSauvegarde),
-    Importer { config: Box<Config>, fichier: String },
+    Importer {
+        config: Box<Config>,
+        fichier: String,
+    },
 }
 
 enum MsgScan {
@@ -1017,7 +1039,10 @@ impl App {
         let p = theme::p();
         let cote = zone.width();
         let peintre = ui.painter_at(zone.expand(2.0));
-        match self.icones.texture(jeu.id, &jeu.exe, jeu.icone_perso.as_deref()) {
+        match self
+            .icones
+            .texture(jeu.id, &jeu.exe, jeu.icone_perso.as_deref())
+        {
             Some(t) => {
                 let ts = t.size_vec2();
                 let echelle = (cote / ts.x).min(cote / ts.y);
@@ -1102,7 +1127,8 @@ impl App {
             }
             None => {
                 ui.painter().rect_filled(zone, arrondi, p.bg_btn);
-                let icone = egui::Rect::from_center_size(zone.center(), Vec2::splat(zone.width() * 0.62));
+                let icone =
+                    egui::Rect::from_center_size(zone.center(), Vec2::splat(zone.width() * 0.62));
                 self.dessiner_icone(ui, jeu, icone, manquant);
             }
         }
@@ -1180,7 +1206,11 @@ impl App {
         } else {
             self.dessiner_icone(ui, &jeu, zone_icone, manquant);
         }
-        marquer_statut(&peintre, zone_icone.left_top() + Vec2::splat(10.0), jeu.statut);
+        marquer_statut(
+            &peintre,
+            zone_icone.left_top() + Vec2::splat(10.0),
+            jeu.statut,
+        );
 
         // Nom (ou champ de renommage)
         let zone_nom = egui::Rect::from_min_max(
@@ -1204,7 +1234,11 @@ impl App {
             job.wrap.break_anywhere = false;
             job.wrap.overflow_character = Some('…');
             let galley = ui.painter().layout_job(job);
-            peintre.galley(egui::pos2(zone_nom.center().x, zone_nom.top()), galley, p.fg);
+            peintre.galley(
+                egui::pos2(zone_nom.center().x, zone_nom.top()),
+                galley,
+                p.fg,
+            );
         }
 
         interactions_jeu(reponse, &jeu, actions);
@@ -1266,7 +1300,10 @@ impl App {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 if ui.button("Tout cocher").clicked() {
-                    revue.candidats.iter_mut().for_each(|c| c.coche = !c.doublon);
+                    revue
+                        .candidats
+                        .iter_mut()
+                        .for_each(|c| c.coche = !c.doublon);
                 }
                 if ui.button("Tout décocher").clicked() {
                     revue.candidats.iter_mut().for_each(|c| c.coche = false);
@@ -1850,7 +1887,11 @@ impl App {
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(egui::Margin::symmetric(16, 10))
                     .show(ui, |ui| {
-                        ui.label(RichText::new(&n.texte).color(if n.erreur { p.danger } else { p.fg }));
+                        ui.label(RichText::new(&n.texte).color(if n.erreur {
+                            p.danger
+                        } else {
+                            p.fg
+                        }));
                     });
             });
     }
@@ -1944,10 +1985,18 @@ fn entrees_modifier(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) {
     entree(ui, "✏  Renommer", Action::DebuterRenommage(id));
     entree(ui, "🖼  Modifier l'icône…", Action::ChangerIcone(id));
     if jeu.icone_perso.is_some() {
-        entree(ui, "↺  Rétablir l'icône d'origine", Action::RetablirIcone(id));
+        entree(
+            ui,
+            "↺  Rétablir l'icône d'origine",
+            Action::RetablirIcone(id),
+        );
     }
     entree(ui, "🖼  Jaquette et bannière…", Action::EditerVisuels(id));
-    entree(ui, "⚙  Arguments de lancement…", Action::EditerArguments(id));
+    entree(
+        ui,
+        "⚙  Arguments de lancement…",
+        Action::EditerArguments(id),
+    );
 }
 
 fn menu_jeu(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) {
@@ -2009,7 +2058,11 @@ fn interactions_jeu(reponse: egui::Response, jeu: &Jeu, actions: &mut Vec<Action
 }
 
 fn titre_section(ui: &mut egui::Ui, texte: &str) {
-    ui.label(RichText::new(texte).size(theme::POLICE_SECTION).family(theme::gras()));
+    ui.label(
+        RichText::new(texte)
+            .size(theme::POLICE_SECTION)
+            .family(theme::gras()),
+    );
     ui.add_space(theme::ESPACE_S);
 }
 
@@ -2194,8 +2247,12 @@ mod tests {
     fn fenetre_minuscule_detectee() {
         assert!(fenetre_trop_petite(egui::vec2(64.0, 64.0)));
         assert!(fenetre_trop_petite(egui::vec2(1200.0, 100.0)));
-        assert!(!fenetre_trop_petite(egui::Vec2::from(theme::TAILLE_MIN_FENETRE)));
-        assert!(!fenetre_trop_petite(egui::Vec2::from(theme::TAILLE_FENETRE)));
+        assert!(!fenetre_trop_petite(egui::Vec2::from(
+            theme::TAILLE_MIN_FENETRE
+        )));
+        assert!(!fenetre_trop_petite(egui::Vec2::from(
+            theme::TAILLE_FENETRE
+        )));
     }
 
     #[test]
@@ -2210,6 +2267,9 @@ mod tests {
         let apercu = apercu_notes(&long);
         assert_eq!(apercu.chars().count(), APERCU_NOTES_MAX + 1);
         assert!(apercu.ends_with('…'));
-        assert_eq!(apercu_notes(&"é".repeat(APERCU_NOTES_MAX)).chars().count(), APERCU_NOTES_MAX);
+        assert_eq!(
+            apercu_notes(&"é".repeat(APERCU_NOTES_MAX)).chars().count(),
+            APERCU_NOTES_MAX
+        );
     }
 }

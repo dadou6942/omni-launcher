@@ -158,7 +158,12 @@ pub(super) struct Element {
     pub(super) effet: Effet,
 }
 
-fn el(glyphe: &'static str, titre: impl Into<String>, detail: impl Into<String>, effet: Effet) -> Element {
+fn el(
+    glyphe: &'static str,
+    titre: impl Into<String>,
+    detail: impl Into<String>,
+    effet: Effet,
+) -> Element {
     Element {
         titre: titre.into(),
         detail: detail.into(),
@@ -175,16 +180,37 @@ fn page(glyphe: &'static str, titre: &str, detail: &str, p: Page) -> Element {
     el(glyphe, titre, detail, Effet::Ouvrir(p))
 }
 
-fn action(glyphe: &'static str, titre: impl Into<String>, detail: impl Into<String>, a: Action) -> Element {
+fn action(
+    glyphe: &'static str,
+    titre: impl Into<String>,
+    detail: impl Into<String>,
+    a: Action,
+) -> Element {
     el(glyphe, titre, detail, Effet::Action(a))
 }
 
-fn interne(glyphe: &'static str, titre: impl Into<String>, detail: impl Into<String>, i: Interne) -> Element {
+fn interne(
+    glyphe: &'static str,
+    titre: impl Into<String>,
+    detail: impl Into<String>,
+    i: Interne,
+) -> Element {
     el(glyphe, titre, detail, Effet::Interne(i))
 }
 
-fn saisir(glyphe: &'static str, titre: &str, detail: impl Into<String>, initial: String, s: Saisie) -> Element {
-    el(glyphe, titre, detail, Effet::Saisir(titre.to_string(), initial, s))
+fn saisir(
+    glyphe: &'static str,
+    titre: &str,
+    detail: impl Into<String>,
+    initial: String,
+    s: Saisie,
+) -> Element {
+    el(
+        glyphe,
+        titre,
+        detail,
+        Effet::Saisir(titre.to_string(), initial, s),
+    )
 }
 
 fn coche(actif: bool) -> &'static str {
@@ -196,9 +222,18 @@ fn etat(actif: bool) -> &'static str {
 }
 
 impl App {
-    fn elements_jeux(&self, section: &Section, recherche: &str, statut: Option<Statut>) -> Vec<Element> {
+    fn elements_jeux(
+        &self,
+        section: &Section,
+        recherche: &str,
+        statut: Option<Statut>,
+    ) -> Vec<Element> {
         self.bib
-            .lister_jeux(Filtre { section, recherche, statut })
+            .lister_jeux(Filtre {
+                section,
+                recherche,
+                statut,
+            })
             .into_iter()
             .map(|j| Element {
                 titre: j.nom.clone(),
@@ -213,8 +248,18 @@ impl App {
     fn sans_jeu(texte: &str) -> Vec<Element> {
         vec![
             info(texte, ""),
-            page("+", "Ajouter un jeu", "Choisir un exécutable", Page::Fichiers(But::Ajouter, None)),
-            page("🗁", "Scanner un dossier", "Importer tous les jeux d'un dossier", Page::Fichiers(But::Scanner, None)),
+            page(
+                "+",
+                "Ajouter un jeu",
+                "Choisir un exécutable",
+                Page::Fichiers(But::Ajouter, None),
+            ),
+            page(
+                "🗁",
+                "Scanner un dossier",
+                "Importer tous les jeux d'un dossier",
+                Page::Fichiers(But::Scanner, None),
+            ),
         ]
     }
 
@@ -222,7 +267,11 @@ impl App {
     pub(super) fn elements_categorie(&self, categorie: Categorie) -> Vec<Element> {
         let liste = |section: &Section, vide: &str| {
             let e = self.elements_jeux(section, "", None);
-            if e.is_empty() { Self::sans_jeu(vide) } else { e }
+            if e.is_empty() {
+                Self::sans_jeu(vide)
+            } else {
+                e
+            }
         };
         match categorie {
             Categorie::Jeux => liste(&Section::Tout, "Aucun jeu dans la bibliothèque"),
@@ -230,19 +279,64 @@ impl App {
             Categorie::Favoris => liste(&Section::Favoris, "Aucun favori pour l'instant"),
             Categorie::Collections => self.elements_collections(),
             Categorie::Parametres => vec![
-                page("🏠", "Bibliothèque", "Ajouter, scanner, trier, vérifier", Page::Bibliotheque),
-                page("🖼", "Apparence", "Thème et couleur d'accent", Page::Apparence),
-                page("🎮", "Plein écran et manette", "Style, boutons, fond, sons, démarrage", Page::PleinEcran),
-                page("🖼", "Jaquettes et bannières", "Clé SteamGridDB, images manquantes", Page::Images),
+                page(
+                    "🏠",
+                    "Bibliothèque",
+                    "Ajouter, scanner, trier, vérifier",
+                    Page::Bibliotheque,
+                ),
+                page(
+                    "🖼",
+                    "Apparence",
+                    "Thème et couleur d'accent",
+                    Page::Apparence,
+                ),
+                page(
+                    "🎮",
+                    "Plein écran et manette",
+                    "Style, boutons, fond, sons, démarrage",
+                    Page::PleinEcran,
+                ),
+                page(
+                    "🖼",
+                    "Jaquettes et bannières",
+                    "Clé SteamGridDB, images manquantes",
+                    Page::Images,
+                ),
                 page("🏷", "Tags", "Renommer ou supprimer", Page::Tags),
-                el("🗁", "Sauvegardes", "Restaurer, exporter, importer", Effet::Interne(Interne::OuvrirSauvegardes)),
-                page("⬆", "Mises à jour", format!("Version {}", maj::VERSION_ACTUELLE).as_str(), Page::MisesAJour),
-                page("🗁", "Données", "Dossier des données, cache d'icônes", Page::Donnees),
-                page("📊", "Statistiques", "Temps de jeu et classements", Page::Statistiques),
+                el(
+                    "🗁",
+                    "Sauvegardes",
+                    "Restaurer, exporter, importer",
+                    Effet::Interne(Interne::OuvrirSauvegardes),
+                ),
+                page(
+                    "⬆",
+                    "Mises à jour",
+                    format!("Version {}", maj::VERSION_ACTUELLE).as_str(),
+                    Page::MisesAJour,
+                ),
+                page(
+                    "🗁",
+                    "Données",
+                    "Dossier des données, cache d'icônes",
+                    Page::Donnees,
+                ),
+                page(
+                    "📊",
+                    "Statistiques",
+                    "Temps de jeu et classements",
+                    Page::Statistiques,
+                ),
                 page("❓", "Astuces", "", Page::Astuces),
             ],
             Categorie::Quitter => vec![
-                interne("🏠", "Revenir au mode bureau", "Quitte le plein écran", Interne::ModeBureau),
+                interne(
+                    "🏠",
+                    "Revenir au mode bureau",
+                    "Quitte le plein écran",
+                    Interne::ModeBureau,
+                ),
                 action("×", "Quitter Omni Launcher", "", Action::Quitter),
             ],
         }
@@ -254,13 +348,28 @@ impl App {
             .config
             .tags()
             .into_iter()
-            .map(|(tag, n)| el("🏷", tag.clone(), format!("{n} jeu(x)"), Effet::Ouvrir(Page::Collection(tag))))
+            .map(|(tag, n)| {
+                el(
+                    "🏷",
+                    tag.clone(),
+                    format!("{n} jeu(x)"),
+                    Effet::Ouvrir(Page::Collection(tag)),
+                )
+            })
             .collect();
         e.extend(self.bib.config.statuts().into_iter().map(|(s, n)| {
-            el("•", s.libelle(), format!("{n} jeu(x)"), Effet::Ouvrir(Page::ParStatut(s)))
+            el(
+                "•",
+                s.libelle(),
+                format!("{n} jeu(x)"),
+                Effet::Ouvrir(Page::ParStatut(s)),
+            )
         }));
         if e.is_empty() {
-            e.push(info("Aucune collection", "Bouton d'options sur un jeu, puis Tags"));
+            e.push(info(
+                "Aucune collection",
+                "Bouton d'options sur un jeu, puis Tags",
+            ));
         }
         e
     }
@@ -273,7 +382,10 @@ impl App {
             Page::Recherche => {
                 let e = self.elements_jeux(&Section::Tout, &self.recherche, None);
                 if e.is_empty() {
-                    vec![info(format!("Aucun résultat pour « {} »", self.recherche), "")]
+                    vec![info(
+                        format!("Aucun résultat pour « {} »", self.recherche),
+                        "",
+                    )]
                 } else {
                     e
                 }
@@ -282,22 +394,37 @@ impl App {
             Page::StatutJeu(id) => self.elements_statut(*id),
             Page::TagsJeu(id) => self.elements_tags_jeu(*id),
             Page::ImagesJeu(id) => self.elements_images_jeu(*id),
-            Page::Tri => [Tri::Nom, Tri::DernierLancement, Tri::DateAjout, Tri::TempsDeJeu]
-                .into_iter()
-                .map(|t| {
-                    let g = coche(self.bib.config.tri == t);
-                    action(g, barre::libelle_tri(t), "", Action::ChangerTri(t))
-                })
-                .collect(),
+            Page::Tri => [
+                Tri::Nom,
+                Tri::DernierLancement,
+                Tri::DateAjout,
+                Tri::TempsDeJeu,
+            ]
+            .into_iter()
+            .map(|t| {
+                let g = coche(self.bib.config.tri == t);
+                action(g, barre::libelle_tri(t), "", Action::ChangerTri(t))
+            })
+            .collect(),
             Page::Bibliotheque => self.elements_bibliotheque(),
             Page::Apparence => vec![
-                page("🖼", "Thème", theme::nom(self.bib.config.theme), Page::Themes),
+                page(
+                    "🖼",
+                    "Thème",
+                    theme::nom(self.bib.config.theme),
+                    Page::Themes,
+                ),
                 page("●", "Couleur d'accent", "", Page::Accents),
             ],
             Page::Themes => theme::TOUS
                 .into_iter()
                 .map(|t: Theme| {
-                    action(coche(self.bib.config.theme == t), theme::nom(t), "", Action::ChangerTheme(t))
+                    action(
+                        coche(self.bib.config.theme == t),
+                        theme::nom(t),
+                        "",
+                        Action::ChangerTheme(t),
+                    )
                 })
                 .collect(),
             Page::Accents => self.elements_accents(),
@@ -310,30 +437,71 @@ impl App {
                 .collect(),
             Page::PleinEcran => self.elements_plein_ecran(),
             Page::StyleEcran => [
-                (StylePleinEcran::Xmb, "Menu XMB", "Catégories et liste verticale"),
+                (
+                    StylePleinEcran::Xmb,
+                    "Menu XMB",
+                    "Catégories et liste verticale",
+                ),
                 (StylePleinEcran::Grille, "Grille", "Grandes tuiles"),
             ]
             .into_iter()
-            .map(|(s, t, d)| interne(coche(self.bib.config.style_plein_ecran == s), t, d, Interne::Style(s)))
+            .map(|(s, t, d)| {
+                interne(
+                    coche(self.bib.config.style_plein_ecran == s),
+                    t,
+                    d,
+                    Interne::Style(s),
+                )
+            })
             .collect(),
             Page::ChoixGlyphes => [
                 (Glyphes::Auto, "Automatique", "Selon la manette branchée"),
                 (Glyphes::Xbox, "Xbox", "A, B, X, Y"),
-                (Glyphes::PlayStation, "PlayStation", "Croix, rond, carré, triangle"),
+                (
+                    Glyphes::PlayStation,
+                    "PlayStation",
+                    "Croix, rond, carré, triangle",
+                ),
             ]
             .into_iter()
-            .map(|(g, t, d)| interne(coche(self.bib.config.glyphes == g), t, d, Interne::Glyphes(g)))
+            .map(|(g, t, d)| {
+                interne(
+                    coche(self.bib.config.glyphes == g),
+                    t,
+                    d,
+                    Interne::Glyphes(g),
+                )
+            })
             .collect(),
             Page::Images => self.elements_images(),
             Page::Tags => self.elements_tags(),
             Page::OptionsTag(t) => vec![
-                saisir("✏", "Renommer le tag", "", t.clone(), Saisie::RenommerTag(t.clone())),
-                interne("🗑", "Supprimer le tag", "Les jeux ne sont pas touchés", Interne::SupprimerTag(t.clone())),
+                saisir(
+                    "✏",
+                    "Renommer le tag",
+                    "",
+                    t.clone(),
+                    Saisie::RenommerTag(t.clone()),
+                ),
+                interne(
+                    "🗑",
+                    "Supprimer le tag",
+                    "Les jeux ne sont pas touchés",
+                    Interne::SupprimerTag(t.clone()),
+                ),
             ],
             Page::Sauvegardes => self.elements_sauvegardes(),
             Page::Donnees => vec![
-                info("Emplacement", self.bib.dossiers.racine.display().to_string()),
-                action("🗁", "Ouvrir le dossier des données", "", Action::OuvrirDonnees),
+                info(
+                    "Emplacement",
+                    self.bib.dossiers.racine.display().to_string(),
+                ),
+                action(
+                    "🗁",
+                    "Ouvrir le dossier des données",
+                    "",
+                    Action::OuvrirDonnees,
+                ),
                 action("🗑", "Vider le cache d'icônes", "", Action::ViderCache),
             ],
             Page::MisesAJour => self.elements_maj(),
@@ -342,7 +510,10 @@ impl App {
                 info("Options d'un jeu", "Bouton d'options sur un jeu"),
                 info("Recherche", "Bouton de recherche, avec le clavier virtuel"),
                 info("Catégories", "Gâchettes hautes, ou gauche et droite"),
-                info("Suppression", "Le dossier du jeu part à la corbeille : c'est récupérable"),
+                info(
+                    "Suppression",
+                    "Le dossier du jeu part à la corbeille : c'est récupérable",
+                ),
             ],
             Page::Fichiers(but, dossier) => self.elements_fichiers(but, dossier.as_deref()),
             Page::Revue => self.elements_revue(),
@@ -358,26 +529,72 @@ impl App {
             action("▶", "Lancer", "", Action::Lancer(id)),
             action(
                 "⭐",
-                if j.favori { "Retirer des favoris" } else { "Ajouter aux favoris" },
+                if j.favori {
+                    "Retirer des favoris"
+                } else {
+                    "Ajouter aux favoris"
+                },
                 "",
                 Action::BasculerFavori(id),
             ),
             page("•", "Statut", j.statut.libelle(), Page::StatutJeu(id)),
-            saisir("📝", "Notes", apercu_notes(&j.notes), j.notes.clone(), Saisie::Notes(id)),
+            saisir(
+                "📝",
+                "Notes",
+                apercu_notes(&j.notes),
+                j.notes.clone(),
+                Saisie::Notes(id),
+            ),
             page("🏷", "Tags", &j.tags.join(", "), Page::TagsJeu(id)),
             saisir("✏", "Renommer", "", j.nom.clone(), Saisie::Renommer(id)),
             page("🖼", "Jaquette et bannière", "", Page::ImagesJeu(id)),
-            page("🖼", "Modifier l'icône", "", Page::Fichiers(But::Icone(id), None)),
+            page(
+                "🖼",
+                "Modifier l'icône",
+                "",
+                Page::Fichiers(But::Icone(id), None),
+            ),
         ];
         if j.icone_perso.is_some() {
-            e.push(action("↺", "Rétablir l'icône d'origine", "", Action::RetablirIcone(id)));
+            e.push(action(
+                "↺",
+                "Rétablir l'icône d'origine",
+                "",
+                Action::RetablirIcone(id),
+            ));
         }
         e.extend([
-            saisir("⚙", "Arguments de lancement", j.arguments.clone(), j.arguments.clone(), Saisie::Arguments(id)),
-            action("🗁", "Ouvrir l'emplacement", j.exe.display().to_string(), Action::OuvrirEmplacement(id)),
-            page("☰", "Trier la bibliothèque", barre::libelle_tri(self.bib.config.tri), Page::Tri),
-            action("➖", "Retirer du launcher", "Le jeu reste installé", Action::DemanderRetrait(id)),
-            action("🗑", "Supprimer le jeu du disque", "Envoi à la corbeille", Action::DemanderSuppression(id)),
+            saisir(
+                "⚙",
+                "Arguments de lancement",
+                j.arguments.clone(),
+                j.arguments.clone(),
+                Saisie::Arguments(id),
+            ),
+            action(
+                "🗁",
+                "Ouvrir l'emplacement",
+                j.exe.display().to_string(),
+                Action::OuvrirEmplacement(id),
+            ),
+            page(
+                "☰",
+                "Trier la bibliothèque",
+                barre::libelle_tri(self.bib.config.tri),
+                Page::Tri,
+            ),
+            action(
+                "➖",
+                "Retirer du launcher",
+                "Le jeu reste installé",
+                Action::DemanderRetrait(id),
+            ),
+            action(
+                "🗑",
+                "Supprimer le jeu du disque",
+                "Envoi à la corbeille",
+                Action::DemanderSuppression(id),
+            ),
         ]);
         e
     }
@@ -386,7 +603,14 @@ impl App {
         let actuel = self.bib.jeu(id).map(|j| j.statut);
         Statut::TOUS
             .into_iter()
-            .map(|s| interne(coche(actuel == Some(s)), s.libelle(), "", Interne::Statut(id, s)))
+            .map(|s| {
+                interne(
+                    coche(actuel == Some(s)),
+                    s.libelle(),
+                    "",
+                    Interne::Statut(id, s),
+                )
+            })
             .collect()
     }
 
@@ -394,10 +618,21 @@ impl App {
         let Some(j) = self.bib.jeu(id) else {
             return Vec::new();
         };
-        let mut e = vec![saisir("+", "Nouveau tag", "", String::new(), Saisie::NouveauTag(id))];
+        let mut e = vec![saisir(
+            "+",
+            "Nouveau tag",
+            "",
+            String::new(),
+            Saisie::NouveauTag(id),
+        )];
         e.extend(self.bib.config.tags().into_iter().map(|(t, n)| {
             let g = coche(j.a_tag(&t));
-            interne(g, t.clone(), format!("{n} jeu(x)"), Interne::BasculerTag(id, t))
+            interne(
+                g,
+                t.clone(),
+                format!("{n} jeu(x)"),
+                Interne::BasculerTag(id, t),
+            )
         }));
         e
     }
@@ -409,9 +644,18 @@ impl App {
         let cle = !self.cle_sgdb.trim().is_empty();
         let mut e = Vec::new();
         if cle {
-            e.push(saisir("🔍", "Chercher sur SteamGridDB", "", j.nom.clone(), Saisie::RechercheImages(id)));
+            e.push(saisir(
+                "🔍",
+                "Chercher sur SteamGridDB",
+                "",
+                j.nom.clone(),
+                Saisie::RechercheImages(id),
+            ));
         } else {
-            e.push(info("SteamGridDB", "Ajoutez votre clé dans Paramètres, Jaquettes et bannières"));
+            e.push(info(
+                "SteamGridDB",
+                "Ajoutez votre clé dans Paramètres, Jaquettes et bannières",
+            ));
         }
         if let Some(edition) = &self.edition_visuels {
             if edition.occupe() {
@@ -420,12 +664,14 @@ impl App {
             if let Some(m) = edition.message() {
                 e.push(info(m.to_string(), ""));
             }
-            e.extend(
-                edition
-                    .resultats()
-                    .iter()
-                    .map(|r| interne("⬇", r.nom.clone(), "Télécharger les images", Interne::Telecharger(r.id))),
-            );
+            e.extend(edition.resultats().iter().map(|r| {
+                interne(
+                    "⬇",
+                    r.nom.clone(),
+                    "Télécharger les images",
+                    Interne::Telecharger(r.id),
+                )
+            }));
         }
         for (genre, libelle, actuel) in [
             (Genre::Jaquette, "Jaquette", &j.jaquette),
@@ -434,11 +680,20 @@ impl App {
             e.push(page(
                 "🖼",
                 &format!("{libelle} : choisir une image"),
-                if actuel.is_some() { "Définie" } else { "Aucune" },
+                if actuel.is_some() {
+                    "Définie"
+                } else {
+                    "Aucune"
+                },
                 Page::Fichiers(But::Image(id, genre), None),
             ));
             if actuel.is_some() {
-                e.push(interne("🗑", format!("{libelle} : retirer"), "", Interne::RetirerImage(id, genre)));
+                e.push(interne(
+                    "🗑",
+                    format!("{libelle} : retirer"),
+                    "",
+                    Interne::RetirerImage(id, genre),
+                ));
             }
         }
         e
@@ -453,26 +708,82 @@ impl App {
             .unwrap_or_else(|| "Aucun dossier scanné".to_string());
         let favoris = c.jeux.iter().filter(|j| j.favori).count();
         vec![
-            info(format!("{} jeux", c.jeux.len()), format!("Dont {favoris} favoris")),
-            page("+", "Ajouter un jeu", "Choisir un exécutable", Page::Fichiers(But::Ajouter, None)),
-            page("🗁", "Scanner un dossier", "", Page::Fichiers(But::Scanner, None)),
-            action("🔄", "Re-scanner le dernier dossier", dernier, Action::Rescanner),
+            info(
+                format!("{} jeux", c.jeux.len()),
+                format!("Dont {favoris} favoris"),
+            ),
+            page(
+                "+",
+                "Ajouter un jeu",
+                "Choisir un exécutable",
+                Page::Fichiers(But::Ajouter, None),
+            ),
+            page(
+                "🗁",
+                "Scanner un dossier",
+                "",
+                Page::Fichiers(But::Scanner, None),
+            ),
+            action(
+                "🔄",
+                "Re-scanner le dernier dossier",
+                dernier,
+                Action::Rescanner,
+            ),
             page("☰", "Trier par", barre::libelle_tri(c.tri), Page::Tri),
-            page("☰", "Taille des tuiles", format!("{:.0} px", c.taille_tuile).as_str(), Page::TaillesTuile),
-            interne(coche(c.afficher_recents), "Section « Joués récemment »", etat(c.afficher_recents), Interne::Reglage(Reglage::Recents)),
-            interne(coche(c.fermer_apres_lancement), "Fermer le launcher à la fin de la partie", "En mode bureau uniquement", Interne::Reglage(Reglage::FermerFin)),
-            action("✔", "Vérifier les jeux introuvables", "", Action::VerifierIntrouvables),
-            action("🗑", "Retirer les jeux introuvables", "", Action::RetirerIntrouvables),
+            page(
+                "☰",
+                "Taille des tuiles",
+                format!("{:.0} px", c.taille_tuile).as_str(),
+                Page::TaillesTuile,
+            ),
+            interne(
+                coche(c.afficher_recents),
+                "Section « Joués récemment »",
+                etat(c.afficher_recents),
+                Interne::Reglage(Reglage::Recents),
+            ),
+            interne(
+                coche(c.fermer_apres_lancement),
+                "Fermer le launcher à la fin de la partie",
+                "En mode bureau uniquement",
+                Interne::Reglage(Reglage::FermerFin),
+            ),
+            action(
+                "✔",
+                "Vérifier les jeux introuvables",
+                "",
+                Action::VerifierIntrouvables,
+            ),
+            action(
+                "🗑",
+                "Retirer les jeux introuvables",
+                "",
+                Action::RetirerIntrouvables,
+            ),
         ]
     }
 
     fn elements_accents(&self) -> Vec<Element> {
         let actuel = self.bib.config.accent_perso;
-        let mut e = vec![interne(coche(actuel.is_none()), "Couleur du thème", "", Interne::Accent(None))];
-        e.extend(ACCENTS.into_iter().map(|(nom, c)| {
-            interne(coche(actuel == Some(c)), nom, "", Interne::Accent(Some(c)))
-        }));
-        e.push(saisir("✏", "Couleur libre", "Code hexadécimal, par exemple ff8800", String::new(), Saisie::Accent));
+        let mut e = vec![interne(
+            coche(actuel.is_none()),
+            "Couleur du thème",
+            "",
+            Interne::Accent(None),
+        )];
+        e.extend(
+            ACCENTS.into_iter().map(|(nom, c)| {
+                interne(coche(actuel == Some(c)), nom, "", Interne::Accent(Some(c)))
+            }),
+        );
+        e.push(saisir(
+            "✏",
+            "Couleur libre",
+            "Code hexadécimal, par exemple ff8800",
+            String::new(),
+            Saisie::Accent,
+        ));
         e
     }
 
@@ -494,21 +805,54 @@ impl App {
         for (r, titre, actif) in [
             (Reglage::FondAnime, "Fond animé", c.fond_anime),
             (Reglage::Sons, "Sons de navigation", c.sons),
-            (Reglage::DemarrerPleinEcran, "Démarrer en plein écran", c.demarrer_plein_ecran),
-            (Reglage::BasculeManette, "Plein écran quand une manette est branchée", c.bascule_manette),
+            (
+                Reglage::DemarrerPleinEcran,
+                "Démarrer en plein écran",
+                c.demarrer_plein_ecran,
+            ),
+            (
+                Reglage::BasculeManette,
+                "Plein écran quand une manette est branchée",
+                c.bascule_manette,
+            ),
         ] {
-            reglages.push(interne(coche(actif), titre, etat(actif), Interne::Reglage(r)));
+            reglages.push(interne(
+                coche(actif),
+                titre,
+                etat(actif),
+                Interne::Reglage(r),
+            ));
         }
         reglages
     }
 
     fn elements_images(&self) -> Vec<Element> {
         let cle = self.cle_sgdb.trim();
-        let etat_cle = if cle.is_empty() { "Aucune clé" } else { "Clé enregistrée" };
+        let etat_cle = if cle.is_empty() {
+            "Aucune clé"
+        } else {
+            "Clé enregistrée"
+        };
         vec![
-            saisir("✏", "Clé d'API SteamGridDB", etat_cle, self.cle_sgdb.clone(), Saisie::CleApi),
-            action("🗁", "Obtenir une clé", "Ouvre SteamGridDB dans le navigateur", Action::OuvrirPageCle),
-            action("⬇", "Récupérer les images manquantes", "Prend le premier résultat de chaque jeu", Action::RecupererImages),
+            saisir(
+                "✏",
+                "Clé d'API SteamGridDB",
+                etat_cle,
+                self.cle_sgdb.clone(),
+                Saisie::CleApi,
+            ),
+            action(
+                "🗁",
+                "Obtenir une clé",
+                "Ouvre SteamGridDB dans le navigateur",
+                Action::OuvrirPageCle,
+            ),
+            action(
+                "⬇",
+                "Récupérer les images manquantes",
+                "Prend le premier résultat de chaque jeu",
+                Action::RecupererImages,
+            ),
         ]
     }
 
@@ -518,22 +862,49 @@ impl App {
             return vec![info("Aucun tag", "Bouton d'options sur un jeu, puis Tags")];
         }
         tags.into_iter()
-            .map(|(t, n)| el("🏷", t.clone(), format!("{n} jeu(x)"), Effet::Ouvrir(Page::OptionsTag(t))))
+            .map(|(t, n)| {
+                el(
+                    "🏷",
+                    t.clone(),
+                    format!("{n} jeu(x)"),
+                    Effet::Ouvrir(Page::OptionsTag(t)),
+                )
+            })
             .collect()
     }
 
     fn elements_sauvegardes(&self) -> Vec<Element> {
         let mut e = vec![
-            page("⬆", "Exporter la bibliothèque", "Choisir un dossier", Page::Fichiers(But::Exporter, None)),
-            page("⬇", "Importer une bibliothèque", "Choisir un fichier .json", Page::Fichiers(But::Importer, None)),
-            action("🗁", "Ouvrir le dossier des sauvegardes", "", Action::OuvrirSauvegardes),
+            page(
+                "⬆",
+                "Exporter la bibliothèque",
+                "Choisir un dossier",
+                Page::Fichiers(But::Exporter, None),
+            ),
+            page(
+                "⬇",
+                "Importer une bibliothèque",
+                "Choisir un fichier .json",
+                Page::Fichiers(But::Importer, None),
+            ),
+            action(
+                "🗁",
+                "Ouvrir le dossier des sauvegardes",
+                "",
+                Action::OuvrirSauvegardes,
+            ),
         ];
         e.extend(self.sauvegardes.iter().enumerate().map(|(i, s)| {
             let detail = match s.nb_jeux {
                 Some(n) => format!("{n} jeu(x)"),
                 None => "Fichier illisible".to_string(),
             };
-            interne("↺", format!("Restaurer : {}", sauvegarde::libelle_date(s.date)), detail, Interne::Restaurer(i))
+            interne(
+                "↺",
+                format!("Restaurer : {}", sauvegarde::libelle_date(s.date)),
+                detail,
+                Interne::Restaurer(i),
+            )
         }));
         e
     }
@@ -541,7 +912,10 @@ impl App {
     fn elements_maj(&self) -> Vec<Element> {
         use super::super::mises_a_jour::EtatMaj;
         let actif = self.bib.config.verifier_maj;
-        let mut e = vec![info(format!("Version installée : {}", maj::VERSION_ACTUELLE), "")];
+        let mut e = vec![info(
+            format!("Version installée : {}", maj::VERSION_ACTUELLE),
+            "",
+        )];
         match &self.maj {
             EtatMaj::Inconnu => {}
             EtatMaj::Recherche { .. } => e.push(info("Recherche en cours…", "")),
@@ -555,7 +929,12 @@ impl App {
             )),
         }
         e.push(action("🔄", "Vérifier maintenant", "", Action::VerifierMaj));
-        e.push(interne(coche(actif), "Vérifier au démarrage", etat(actif), Interne::Reglage(Reglage::VerifierMaj)));
+        e.push(interne(
+            coche(actif),
+            "Vérifier au démarrage",
+            etat(actif),
+            Interne::Reglage(Reglage::VerifierMaj),
+        ));
         e
     }
 
@@ -576,16 +955,23 @@ impl App {
             let quatorze: u64 = activite.iter().map(|(_, s)| *s).sum();
             e.push(info("14 derniers jours", stats::duree(quatorze)));
         }
-        e.extend(stats::plus_joues(jeux, 10).into_iter().filter_map(|(id, s)| {
-            let j = self.bib.jeu(id)?;
-            Some(info(format!("Plus joué : {}", j.nom), stats::duree(s)))
-        }));
+        e.extend(
+            stats::plus_joues(jeux, 10)
+                .into_iter()
+                .filter_map(|(id, s)| {
+                    let j = self.bib.jeu(id)?;
+                    Some(info(format!("Plus joué : {}", j.nom), stats::duree(s)))
+                }),
+        );
         e.extend(
             stats::temps_par_tag(jeux)
                 .into_iter()
                 .map(|(t, s)| info(format!("Tag : {t}"), stats::duree(s))),
         );
-        let jamais = jeux.iter().filter(|j| j.dernier_lancement.is_none()).count();
+        let jamais = jeux
+            .iter()
+            .filter(|j| j.dernier_lancement.is_none())
+            .count();
         e.push(info("Jeux jamais lancés", jamais.to_string()));
         e
     }
@@ -609,7 +995,12 @@ impl App {
                 But::Exporter => "Exporter ici",
                 _ => "Scanner ce dossier",
             };
-            liste.push(interne("✔", titre, d.display().to_string(), Interne::Selection(but.clone(), d.to_path_buf())));
+            liste.push(interne(
+                "✔",
+                titre,
+                d.display().to_string(),
+                Interne::Selection(but.clone(), d.to_path_buf()),
+            ));
         }
         liste.extend(entrees.into_iter().map(|e| {
             let (glyphe, effet) = if e.dossier {
@@ -631,7 +1022,12 @@ impl App {
         };
         let n = revue.candidats.iter().filter(|c| c.coche).count();
         let mut e = vec![
-            interne("✔", format!("Importer {n} jeu(x)"), "", Interne::ImporterRevue),
+            interne(
+                "✔",
+                format!("Importer {n} jeu(x)"),
+                "",
+                Interne::ImporterRevue,
+            ),
             interne("●", "Tout cocher", "", Interne::ToutCocher(true)),
             interne("○", "Tout décocher", "", Interne::ToutCocher(false)),
             interne("●", "Uniquement les principaux", "", Interne::Principaux),
@@ -643,7 +1039,11 @@ impl App {
             } else {
                 format!("{}  ·  Options pour renommer", c.groupe)
             };
-            let effet = if c.doublon { Effet::Aucun } else { Effet::Interne(Interne::BasculerCandidat(i)) };
+            let effet = if c.doublon {
+                Effet::Aucun
+            } else {
+                Effet::Interne(Interne::BasculerCandidat(i))
+            };
             el(coche(c.coche), c.nom.clone(), detail, effet)
         }));
         e
@@ -654,49 +1054,116 @@ impl App {
         let annuler = interne("×", "Annuler", "", Interne::FermerDialogue);
         match &self.dialogue {
             Some(Dialogue::Retirer(id)) => vec![
-                info(format!("Retirer « {} » ?", nom(*id)), "Le jeu reste installé sur votre ordinateur"),
+                info(
+                    format!("Retirer « {} » ?", nom(*id)),
+                    "Le jeu reste installé sur votre ordinateur",
+                ),
                 interne("➖", "Retirer", "", Interne::ConfirmerRetrait(*id)),
                 annuler,
             ],
             Some(Dialogue::Supprimer { id, cible }) => vec![
-                info(format!("Supprimer « {} » ?", nom(*id)), format!("{} part à la corbeille", cible.display())),
-                interne("🗑", "Mettre à la corbeille", "", Interne::ConfirmerSuppression(*id, cible.clone())),
+                info(
+                    format!("Supprimer « {} » ?", nom(*id)),
+                    format!("{} part à la corbeille", cible.display()),
+                ),
+                interne(
+                    "🗑",
+                    "Mettre à la corbeille",
+                    "",
+                    Interne::ConfirmerSuppression(*id, cible.clone()),
+                ),
                 annuler,
             ],
             Some(Dialogue::SuppressionRefusee { id, raison }) => vec![
-                info(format!("Suppression de « {} » impossible", nom(*id)), raison.clone()),
-                interne("➖", "Retirer seulement du launcher", "", Interne::ConfirmerRetrait(*id)),
-                action("🗁", "Ouvrir l'emplacement", "", Action::OuvrirEmplacement(*id)),
+                info(
+                    format!("Suppression de « {} » impossible", nom(*id)),
+                    raison.clone(),
+                ),
+                interne(
+                    "➖",
+                    "Retirer seulement du launcher",
+                    "",
+                    Interne::ConfirmerRetrait(*id),
+                ),
+                action(
+                    "🗁",
+                    "Ouvrir l'emplacement",
+                    "",
+                    Action::OuvrirEmplacement(*id),
+                ),
                 annuler,
             ],
             Some(Dialogue::Introuvable(id)) => vec![
-                info(format!("« {} » est introuvable", nom(*id)), "L'exécutable n'existe plus"),
-                page("🗁", "Localiser l'exécutable", "", Page::Fichiers(But::Localiser(*id), None)),
-                interne("➖", "Retirer du launcher", "", Interne::ConfirmerRetrait(*id)),
+                info(
+                    format!("« {} » est introuvable", nom(*id)),
+                    "L'exécutable n'existe plus",
+                ),
+                page(
+                    "🗁",
+                    "Localiser l'exécutable",
+                    "",
+                    Page::Fichiers(But::Localiser(*id), None),
+                ),
+                interne(
+                    "➖",
+                    "Retirer du launcher",
+                    "",
+                    Interne::ConfirmerRetrait(*id),
+                ),
                 annuler,
             ],
             Some(Dialogue::SupprimerTag(t)) => {
                 let n = self.bib.config.jeux.iter().filter(|j| j.a_tag(t)).count();
                 vec![
-                    info(format!("Retirer le tag « {t} » de {n} jeu(x) ?"), "Les jeux eux-mêmes ne sont pas touchés"),
-                    interne("🗑", "Supprimer le tag", "", Interne::ConfirmerSuppressionTag(t.clone())),
+                    info(
+                        format!("Retirer le tag « {t} » de {n} jeu(x) ?"),
+                        "Les jeux eux-mêmes ne sont pas touchés",
+                    ),
+                    interne(
+                        "🗑",
+                        "Supprimer le tag",
+                        "",
+                        Interne::ConfirmerSuppressionTag(t.clone()),
+                    ),
                     annuler,
                 ]
             }
             Some(Dialogue::RetirerIntrouvables) => vec![
-                info(format!("Retirer {} jeu(x) introuvable(s) ?", self.bib.ids_introuvables().len()), ""),
+                info(
+                    format!(
+                        "Retirer {} jeu(x) introuvable(s) ?",
+                        self.bib.ids_introuvables().len()
+                    ),
+                    "",
+                ),
                 interne("➖", "Retirer", "", Interne::ConfirmerIntrouvables),
                 annuler,
             ],
             Some(Dialogue::Restaurer(s)) => vec![
-                info(format!("Restaurer la sauvegarde du {} ?", sauvegarde::libelle_date(s.date)), "Une copie de l'état actuel est faite avant"),
-                interne("↺", "Restaurer", "", Interne::ConfirmerRestauration(s.chemin.clone())),
+                info(
+                    format!(
+                        "Restaurer la sauvegarde du {} ?",
+                        sauvegarde::libelle_date(s.date)
+                    ),
+                    "Une copie de l'état actuel est faite avant",
+                ),
+                interne(
+                    "↺",
+                    "Restaurer",
+                    "",
+                    Interne::ConfirmerRestauration(s.chemin.clone()),
+                ),
                 annuler,
             ],
             Some(Dialogue::Importer { config, fichier }) => vec![
                 info(format!("« {fichier} » : {} jeu(x)", config.jeux.len()), ""),
                 interne("+", "Ajouter les jeux manquants", "", Interne::ImportFusion),
-                interne("↺", "Tout remplacer", "Bibliothèque et réglages", Interne::ImportRemplacer),
+                interne(
+                    "↺",
+                    "Tout remplacer",
+                    "Bibliothèque et réglages",
+                    Interne::ImportRemplacer,
+                ),
                 annuler,
             ],
             _ => vec![annuler],
@@ -780,7 +1247,10 @@ mod tests {
             Categorie::Parametres,
             Categorie::Quitter,
         ] {
-            texte += &bloc(&format!("{categorie:?}"), &app.elements_categorie(categorie));
+            texte += &bloc(
+                &format!("{categorie:?}"),
+                &app.elements_categorie(categorie),
+            );
         }
         let pages = [
             Page::Collection("Coop".into()),

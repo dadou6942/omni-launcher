@@ -208,7 +208,11 @@ pub fn p() -> Palette {
 /// Noir ou blanc selon la luminance du fond.
 pub fn texte_sur(fond: Color32) -> Color32 {
     let lum = 0.2126 * fond.r() as f32 + 0.7152 * fond.g() as f32 + 0.0722 * fond.b() as f32;
-    if lum > 140.0 { Color32::BLACK } else { Color32::WHITE }
+    if lum > 140.0 {
+        Color32::BLACK
+    } else {
+        Color32::WHITE
+    }
 }
 
 /// Famille de police grasse (Segoe UI Bold si disponible).
@@ -224,14 +228,22 @@ pub fn initialiser(ctx: &egui::Context) {
         s.spacing.item_spacing = egui::vec2(ESPACE_M, ESPACE_S);
         s.animation_time = DUREE_RAPIDE;
         s.spacing.scroll.bar_width = 8.0;
-        s.text_styles
-            .insert(egui::TextStyle::Body, egui::FontId::proportional(POLICE_CORPS));
-        s.text_styles
-            .insert(egui::TextStyle::Button, egui::FontId::proportional(POLICE_CORPS));
-        s.text_styles
-            .insert(egui::TextStyle::Small, egui::FontId::proportional(POLICE_PETITE));
-        s.text_styles
-            .insert(egui::TextStyle::Heading, egui::FontId::new(POLICE_TITRE, gras()));
+        s.text_styles.insert(
+            egui::TextStyle::Body,
+            egui::FontId::proportional(POLICE_CORPS),
+        );
+        s.text_styles.insert(
+            egui::TextStyle::Button,
+            egui::FontId::proportional(POLICE_CORPS),
+        );
+        s.text_styles.insert(
+            egui::TextStyle::Small,
+            egui::FontId::proportional(POLICE_PETITE),
+        );
+        s.text_styles.insert(
+            egui::TextStyle::Heading,
+            egui::FontId::new(POLICE_TITRE, gras()),
+        );
     });
 }
 
@@ -338,7 +350,13 @@ mod tests {
             let texte = pal.sur_accent();
             assert_ne!(texte, fond, "thème {}", nom(t));
         }
-        assert_eq!(texte_sur(Color32::from_rgb(0xde, 0xff, 0x9a)), Color32::BLACK);
-        assert_eq!(texte_sur(Color32::from_rgb(0x2f, 0x6f, 0xed)), Color32::WHITE);
+        assert_eq!(
+            texte_sur(Color32::from_rgb(0xde, 0xff, 0x9a)),
+            Color32::BLACK
+        );
+        assert_eq!(
+            texte_sur(Color32::from_rgb(0x2f, 0x6f, 0xed)),
+            Color32::WHITE
+        );
     }
 }

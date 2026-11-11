@@ -236,7 +236,11 @@ impl Bibliotheque {
 
     /// Exécutables de la bibliothèque, pour reconnaître les doublons d'un scan.
     pub fn cles_exes(&self) -> HashSet<String> {
-        self.config.jeux.iter().map(|j| cle_chemin(&j.exe)).collect()
+        self.config
+            .jeux
+            .iter()
+            .map(|j| cle_chemin(&j.exe))
+            .collect()
     }
 
     // ------------------------------------------------------------------
@@ -414,7 +418,10 @@ impl Bibliotheque {
             return Err("Chemin relatif refusé par sécurité.".into());
         }
         // Un « .. » pourrait contourner la comparaison avec les dossiers protégés.
-        if cible.components().any(|c| matches!(c, Component::ParentDir)) {
+        if cible
+            .components()
+            .any(|c| matches!(c, Component::ParentDir))
+        {
             return Err("Chemin avec « .. » refusé par sécurité.".into());
         }
         let profondeur = cible
@@ -502,7 +509,10 @@ mod tests {
         let base = std::env::temp_dir().join(format!("omni_bib_coll_{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         let coll = base.join("cFindergames");
-        for rel in ["5132/Well Dweller/Well Dweller/WellDweller.exe", "5329/Underkeep/Underkeep/underkeep.exe"] {
+        for rel in [
+            "5132/Well Dweller/Well Dweller/WellDweller.exe",
+            "5329/Underkeep/Underkeep/underkeep.exe",
+        ] {
             let p = coll.join(rel);
             fs::create_dir_all(p.parent().unwrap()).unwrap();
             fs::write(&p, b"x").unwrap();
@@ -523,7 +533,8 @@ mod tests {
         // Déjà fait : ni deuxième passage, ni réparation pour une config à jour.
         b.config.jeux[0].cible_suppression = Some(coll.clone());
         assert_eq!(b.reparer_dossiers_collections(), 0);
-        let a_jour = Config::depuis_json(&ancien.replace(r#""version":5"#, r#""version":6"#)).unwrap();
+        let a_jour =
+            Config::depuis_json(&ancien.replace(r#""version":5"#, r#""version":6"#)).unwrap();
         assert!(!a_jour.dossiers_a_reparer);
         let _ = fs::remove_dir_all(&base);
     }
@@ -547,11 +558,11 @@ mod tests {
                 ("Charlie", Statut::Termine, true, Some(900)),
             ],
         );
-        for (j, (ajout, temps)) in b
-            .config
-            .jeux
-            .iter_mut()
-            .zip([(50, 10), (70, 0), (70, 10), (20, 99)])
+        for (j, (ajout, temps)) in
+            b.config
+                .jeux
+                .iter_mut()
+                .zip([(50, 10), (70, 0), (70, 10), (20, 99)])
         {
             j.ajoute_le = ajout;
             j.temps_jeu = temps;
@@ -598,7 +609,11 @@ mod tests {
             statut: Some(Statut::EnCours),
         };
         assert_eq!(b.lister(en_cours), vec![1]);
-        let jeux: Vec<u64> = b.lister_jeux(filtre(&tout, "l")).iter().map(|j| j.id).collect();
+        let jeux: Vec<u64> = b
+            .lister_jeux(filtre(&tout, "l"))
+            .iter()
+            .map(|j| j.id)
+            .collect();
         assert_eq!(jeux, b.lister(filtre(&tout, "l")));
     }
 
@@ -635,7 +650,10 @@ mod tests {
             let ids = b.lister(filtre(&tout, ""));
             std::hint::black_box(b.separer_favoris(&ids));
         }
-        println!("lister + separer_favoris : {:?} par appel", chrono.elapsed() / TOURS);
+        println!(
+            "lister + separer_favoris : {:?} par appel",
+            chrono.elapsed() / TOURS
+        );
         let chrono = std::time::Instant::now();
         for _ in 0..TOURS {
             std::hint::black_box(b.config.tags());
@@ -653,12 +671,18 @@ mod tests {
     fn liste_triee_par_nom_et_recherche_sur_les_tags() {
         let mut b = bib_test(
             "tri",
-            &[("Zelda", Statut::Aucun, false, None), ("Astro", Statut::Aucun, false, None)],
+            &[
+                ("Zelda", Statut::Aucun, false, None),
+                ("Astro", Statut::Aucun, false, None),
+            ],
         );
         b.config.jeux[0].ajouter_tag("Coop");
         assert_eq!(b.lister(filtre(&Section::Tout, "")), vec![2, 1]);
         assert_eq!(b.lister(filtre(&Section::Tout, "coop")), vec![1]);
-        assert_eq!(b.lister(filtre(&Section::Tout, "astro zelda")), Vec::<u64>::new());
+        assert_eq!(
+            b.lister(filtre(&Section::Tout, "astro zelda")),
+            Vec::<u64>::new()
+        );
     }
 
     #[test]
@@ -673,7 +697,10 @@ mod tests {
         );
         b.config.jeux[2].ajouter_tag("Rétro");
         assert_eq!(b.lister(filtre(&Section::Favoris, "")), vec![1]);
-        assert_eq!(b.lister(filtre(&Section::Collection("Rétro".into()), "")), vec![3]);
+        assert_eq!(
+            b.lister(filtre(&Section::Collection("Rétro".into()), "")),
+            vec![3]
+        );
         assert_eq!(b.lister(filtre(&Section::Recents, "")), vec![2, 1]);
     }
 
@@ -681,7 +708,10 @@ mod tests {
     fn filtre_de_statut() {
         let b = bib_test(
             "statut",
-            &[("A", Statut::Termine, false, None), ("B", Statut::EnCours, false, None)],
+            &[
+                ("A", Statut::Termine, false, None),
+                ("B", Statut::EnCours, false, None),
+            ],
         );
         let f = Filtre {
             section: &Section::Tout,

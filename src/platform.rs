@@ -88,9 +88,7 @@ mod imp {
     /// Joue un WAV en mémoire sans bloquer. Le son est un simple agrément :
     /// un échec est ignoré.
     pub fn jouer_wav(wav: &'static [u8]) {
-        use windows::Win32::Media::Audio::{
-            PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT,
-        };
+        use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
         // SAFETY: avec SND_MEMORY, le pointeur désigne les octets du WAV, et ils
         // sont `'static` : ils restent valides pendant toute la lecture asynchrone.
         let _ = unsafe {
@@ -282,7 +280,8 @@ mod imp {
         };
         use windows::core::PWSTR;
 
-        let processus = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
+        let processus =
+            unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
         let mut tampon = [0u16; 1024];
         let mut taille = tampon.len() as u32;
         let ok = unsafe {

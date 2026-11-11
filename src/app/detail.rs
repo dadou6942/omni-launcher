@@ -9,10 +9,8 @@ impl App {
     /// Image du haut du panneau : bannière, sinon jaquette, sinon icône.
     fn entete_detail(&mut self, ui: &mut egui::Ui, jeu: &Jeu) {
         let p = theme::p();
-        let (rect, _) = ui.allocate_exact_size(
-            Vec2::new(LARGEUR_DETAIL, HAUTEUR_BANNIERE),
-            Sense::hover(),
-        );
+        let (rect, _) =
+            ui.allocate_exact_size(Vec2::new(LARGEUR_DETAIL, HAUTEUR_BANNIERE), Sense::hover());
         ui.painter().rect_filled(rect, CornerRadius::ZERO, p.bg_btn);
         let banniere = jeu
             .banniere

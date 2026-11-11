@@ -22,9 +22,18 @@ pub(super) struct EditionVisuels {
 }
 
 enum MsgLot {
-    Progression { fait: usize, total: usize, nom: String },
-    Images { id: u64, images: Telecharges },
-    Fini { erreur: Option<String> },
+    Progression {
+        fait: usize,
+        total: usize,
+        nom: String,
+    },
+    Images {
+        id: u64,
+        images: Telecharges,
+    },
+    Fini {
+        erreur: Option<String>,
+    },
 }
 
 /// Récupération des images manquantes de toute la bibliothèque.
@@ -61,7 +70,11 @@ fn traiter_lot(
         if annule.load(Ordering::Relaxed) || echecs >= ERREURS_MAX {
             break;
         }
-        let _ = tx.send(MsgLot::Progression { fait: i, total, nom: nom.clone() });
+        let _ = tx.send(MsgLot::Progression {
+            fait: i,
+            total,
+            nom: nom.clone(),
+        });
         ctx.request_repaint();
         let resultat = steamgriddb::rechercher(&cle, &nom).and_then(|r| match r.first() {
             Some(j) => steamgriddb::telecharger_visuels(&cle, j.id, id, &genres, &dossier),
@@ -104,7 +117,10 @@ impl EditionVisuels {
 impl App {
     fn appliquer_images(&mut self, id: u64, images: Telecharges) -> usize {
         let mut n = 0;
-        for (genre, nom) in [(Genre::Jaquette, images.jaquette), (Genre::Banniere, images.banniere)] {
+        for (genre, nom) in [
+            (Genre::Jaquette, images.jaquette),
+            (Genre::Banniere, images.banniere),
+        ] {
             if nom.is_some() {
                 self.bib.changer_visuel(id, genre, nom);
                 self.icones.invalider_genre(id, genre);
@@ -128,7 +144,9 @@ impl App {
 
     pub(super) fn lancer_recherche(&mut self, ctx: &egui::Context) {
         let cle = self.cle_sgdb.clone();
-        let Some(e) = &mut self.edition_visuels else { return };
+        let Some(e) = &mut self.edition_visuels else {
+            return;
+        };
         let terme = e.recherche.trim().to_string();
         if terme.is_empty() || e.tache.is_some() {
             return;
@@ -146,7 +164,9 @@ impl App {
     pub(super) fn lancer_telechargement(&mut self, id_sgdb: u64, ctx: &egui::Context) {
         let cle = self.cle_sgdb.clone();
         let dossier = self.bib.dossiers.jaquettes.clone();
-        let Some(e) = &mut self.edition_visuels else { return };
+        let Some(e) = &mut self.edition_visuels else {
+            return;
+        };
         if e.tache.is_some() {
             return;
         }
@@ -164,7 +184,9 @@ impl App {
     }
 
     pub(super) fn suivre_visuels(&mut self) {
-        let Some(e) = &mut self.edition_visuels else { return };
+        let Some(e) = &mut self.edition_visuels else {
+            return;
+        };
         let Some(rx) = &e.tache else { return };
         let message = match rx.try_recv() {
             Ok(m) => m,
@@ -253,7 +275,9 @@ impl App {
             .banniere
             .as_deref()
             .and_then(|f| self.icones.visuel(id, Genre::Banniere, f));
-        let Some(e) = &mut self.edition_visuels else { return };
+        let Some(e) = &mut self.edition_visuels else {
+            return;
+        };
 
         let reponse = egui::Modal::new(egui::Id::unique("visuels")).show(ctx, |ui| {
             ui.set_width(520.0f32.min(ctx.content_rect().width() - 60.0));
@@ -312,7 +336,8 @@ impl App {
 
     /// Jeux à compléter, avec les images qui leur manquent.
     fn jeux_incomplets(&self) -> Vec<(u64, String, Vec<Genre>)> {
-        self.bib.config
+        self.bib
+            .config
             .jeux
             .iter()
             .filter_map(|j| {
@@ -352,7 +377,9 @@ impl App {
 
     pub(super) fn suivre_lot(&mut self) {
         loop {
-            let Some(lot) = &mut self.lot_visuels else { return };
+            let Some(lot) = &mut self.lot_visuels else {
+                return;
+            };
             let message = match lot.reception.try_recv() {
                 Ok(m) => m,
                 Err(std::sync::mpsc::TryRecvError::Empty) => return,
@@ -406,7 +433,8 @@ impl App {
             ui.label(RichText::new(&lot.nom).color(p.fg_muted));
             ui.add_space(8.0);
             let annule = lot.annule.load(Ordering::Relaxed);
-            ui.add_enabled(!annule, egui::Button::new("Annuler")).clicked()
+            ui.add_enabled(!annule, egui::Button::new("Annuler"))
+                .clicked()
         });
         if annuler.inner {
             lot.annule.store(true, Ordering::Relaxed);
@@ -472,14 +500,17 @@ fn ligne_visuel(
                 }
             });
         });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match texture {
-            Some(t) => {
-                ui.add(egui::Image::new(&t).max_size(Vec2::new(200.0, 80.0)));
-            }
-            None => {
-                ui.label(RichText::new("Aucune image").italics().color(p.fg_muted));
-            }
-        });
+        ui.with_layout(
+            egui::Layout::right_to_left(egui::Align::Center),
+            |ui| match texture {
+                Some(t) => {
+                    ui.add(egui::Image::new(&t).max_size(Vec2::new(200.0, 80.0)));
+                }
+                None => {
+                    ui.label(RichText::new("Aucune image").italics().color(p.fg_muted));
+                }
+            },
+        );
     });
 }
 
@@ -489,7 +520,11 @@ fn recherche_steamgriddb(ui: &mut egui::Ui, e: &mut EditionVisuels, choix: &mut 
     ui.horizontal(|ui| {
         let champ = ui.add(egui::TextEdit::singleline(&mut e.recherche).desired_width(320.0));
         let entree = champ.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-        if ui.add_enabled(!occupe, egui::Button::new("Rechercher")).clicked() || entree {
+        if ui
+            .add_enabled(!occupe, egui::Button::new("Rechercher"))
+            .clicked()
+            || entree
+        {
             *choix = Some(Choix::Rechercher);
         }
         if occupe {

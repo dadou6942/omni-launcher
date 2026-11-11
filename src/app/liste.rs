@@ -240,7 +240,10 @@ impl App {
             .and_then(|f| self.icones.visuel(id, Genre::Banniere, f));
         if let Some(t) = banniere {
             let uv = icons::uv_couvrir(t.size_vec2(), rect.size());
-            egui::Image::new(&t).uv(uv).corner_radius(arrondi).paint_at(ui, rect);
+            egui::Image::new(&t)
+                .uv(uv)
+                .corner_radius(arrondi)
+                .paint_at(ui, rect);
             // Voile pour garder le texte lisible, quel que soit le thème.
             let opacite = if survol { 130 } else { 175 };
             peintre.rect_filled(rect, arrondi, voile(p.bg_menu, opacite));
@@ -255,13 +258,29 @@ impl App {
         let largeur = rect.right() - x - 10.0;
         let y = rect.center().y;
         let police = FontId::new(15.0, theme::gras());
-        texte_coupe(ui, &peintre, egui::pos2(x, y - 22.0), &jeu.nom, largeur, police, p.fg);
+        texte_coupe(
+            ui,
+            &peintre,
+            egui::pos2(x, y - 22.0),
+            &jeu.nom,
+            largeur,
+            police,
+            p.fg,
+        );
         let joue = jeu
             .dernier_lancement
             .map(|t| format!("Joué {}", stats::il_y_a(t, maintenant())))
             .unwrap_or_default();
         let police = FontId::proportional(13.0);
-        texte_coupe(ui, &peintre, egui::pos2(x, y), &joue, largeur, police, p.fg_muted);
+        texte_coupe(
+            ui,
+            &peintre,
+            egui::pos2(x, y),
+            &joue,
+            largeur,
+            police,
+            p.fg_muted,
+        );
 
         interactions_jeu(reponse, &jeu, actions);
     }

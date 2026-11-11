@@ -72,7 +72,8 @@ pub fn lister(dossier: &Path) -> Vec<InfoSauvegarde> {
 
 pub fn lire(chemin: &Path) -> Result<Config, String> {
     let texte = fs::read_to_string(chemin).map_err(|e| format!("Lecture impossible : {e}"))?;
-    Config::depuis_json(&texte).map_err(|e| format!("Ce fichier n'est pas une configuration valide : {e}"))
+    Config::depuis_json(&texte)
+        .map_err(|e| format!("Ce fichier n'est pas une configuration valide : {e}"))
 }
 
 pub fn exporter(config: &Config, chemin: &Path) -> Result<(), String> {
@@ -130,10 +131,14 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("omni_test_sauv_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let d = Dossiers::depuis_racine(dir.clone());
-        assert!(!sauvegarde_du_jour(&d).unwrap(), "pas de config, pas de copie");
+        assert!(
+            !sauvegarde_du_jour(&d).unwrap(),
+            "pas de config, pas de copie"
+        );
 
         let mut c = Config::default();
-        c.jeux.push(Jeu::nouveau(1, "A".into(), PathBuf::from("C:/a.exe"), None));
+        c.jeux
+            .push(Jeu::nouveau(1, "A".into(), PathBuf::from("C:/a.exe"), None));
         c.sauvegarder(&d.config).unwrap();
         assert!(sauvegarde_du_jour(&d).unwrap());
         assert!(!sauvegarde_du_jour(&d).unwrap(), "une seule copie par jour");
@@ -143,7 +148,11 @@ mod tests {
         assert_eq!(liste[0].nb_jeux, Some(1));
 
         for i in 0..(SAUVEGARDES_MAX + 3) {
-            fs::write(d.sauvegardes.join(format!("config_vieux_{i:02}.json")), "{}").unwrap();
+            fs::write(
+                d.sauvegardes.join(format!("config_vieux_{i:02}.json")),
+                "{}",
+            )
+            .unwrap();
         }
         elaguer(&d.sauvegardes, SAUVEGARDES_MAX);
         assert_eq!(fichiers(&d.sauvegardes).len(), SAUVEGARDES_MAX);
@@ -156,7 +165,10 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         let d = Dossiers::depuis_racine(dir.clone());
         sauvegarde_immediate(&d, "avant_import").unwrap();
-        assert!(fichiers(&d.sauvegardes).is_empty(), "pas de config, pas de copie");
+        assert!(
+            fichiers(&d.sauvegardes).is_empty(),
+            "pas de config, pas de copie"
+        );
 
         Config::default().sauvegarder(&d.config).unwrap();
         fs::write(d.sauvegardes.join("autre.json"), "{}").unwrap();
@@ -166,9 +178,19 @@ mod tests {
         let liste = lister(&d.sauvegardes);
         assert_eq!(liste.len(), 2, "seuls les fichiers config_*.json comptent");
         let nom = |s: &InfoSauvegarde| s.chemin.file_name().unwrap().to_string_lossy().into_owned();
-        let copie = liste.iter().map(nom).find(|n| n.ends_with("_avant_import.json")).unwrap();
-        assert_eq!(copie.len(), "config_2024-01-01_120000_avant_import.json".len());
-        let illisible = liste.iter().find(|s| nom(s) == "config_illisible.json").unwrap();
+        let copie = liste
+            .iter()
+            .map(nom)
+            .find(|n| n.ends_with("_avant_import.json"))
+            .unwrap();
+        assert_eq!(
+            copie.len(),
+            "config_2024-01-01_120000_avant_import.json".len()
+        );
+        let illisible = liste
+            .iter()
+            .find(|s| nom(s) == "config_illisible.json")
+            .unwrap();
         assert_eq!(illisible.nb_jeux, None);
         assert!(d.sauvegardes.join("autre.json").exists());
         let _ = fs::remove_dir_all(dir);
@@ -176,7 +198,10 @@ mod tests {
 
     #[test]
     fn date_de_sauvegarde_lisible() {
-        let ts = Local.with_ymd_and_hms(2024, 3, 9, 7, 5, 0).unwrap().timestamp() as u64;
+        let ts = Local
+            .with_ymd_and_hms(2024, 3, 9, 7, 5, 0)
+            .unwrap()
+            .timestamp() as u64;
         assert_eq!(libelle_date(ts), "09/03/2024 à 07:05");
     }
 
@@ -185,7 +210,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("omni_test_export_{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let mut c = Config::default();
-        c.jeux.push(Jeu::nouveau(1, "A".into(), PathBuf::from("C:/a.exe"), None));
+        c.jeux
+            .push(Jeu::nouveau(1, "A".into(), PathBuf::from("C:/a.exe"), None));
         c.jeux[0].ajouter_tag("Coop");
         let f = dir.join("export.json");
         exporter(&c, &f).unwrap();

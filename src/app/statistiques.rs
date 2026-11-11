@@ -112,7 +112,12 @@ fn tuile_chiffre(ui: &mut egui::Ui, libelle: &str, valeur: &str) {
             ui.set_width(ui.available_width());
             ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                 ui.label(RichText::new(libelle).small().color(p.fg_muted));
-                ui.label(RichText::new(valeur).size(24.0).family(theme::gras()).color(p.fg));
+                ui.label(
+                    RichText::new(valeur)
+                        .size(24.0)
+                        .family(theme::gras())
+                        .color(p.fg),
+                );
             });
         });
 }
@@ -123,7 +128,10 @@ fn histogramme_jours(ui: &mut egui::Ui, jours: &[(chrono::NaiveDate, u64)]) {
     let hauteur_barres = 140.0;
     let hauteur_axe = 22.0;
     let largeur = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(largeur, hauteur_barres + hauteur_axe + 18.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(largeur, hauteur_barres + hauteur_axe + 18.0),
+        Sense::hover(),
+    );
     let peintre = ui.painter_at(rect);
 
     let max = jours.iter().map(|j| j.1).max().unwrap_or(0).max(60);
@@ -139,11 +147,17 @@ fn histogramme_jours(ui: &mut egui::Ui, jours: &[(chrono::NaiveDate, u64)]) {
         p.fg_muted,
     );
     peintre.line_segment(
-        [egui::pos2(rect.left(), haut), egui::pos2(rect.right(), haut)],
+        [
+            egui::pos2(rect.left(), haut),
+            egui::pos2(rect.right(), haut),
+        ],
         Stroke::new(1.0, p.bordure.linear_multiply(0.5)),
     );
     peintre.line_segment(
-        [egui::pos2(rect.left(), base), egui::pos2(rect.right(), base)],
+        [
+            egui::pos2(rect.left(), base),
+            egui::pos2(rect.right(), base),
+        ],
         Stroke::new(1.0, p.bordure),
     );
 
@@ -152,7 +166,11 @@ fn histogramme_jours(ui: &mut egui::Ui, jours: &[(chrono::NaiveDate, u64)]) {
     let largeur_barre = (pas - 2.0).clamp(4.0, 36.0);
     for (i, (date, secs)) in jours.iter().enumerate() {
         let cx = rect.left() + pas * (i as f32 + 0.5);
-        let h = if *secs == 0 { 0.0 } else { (*secs as f32 / max as f32 * hauteur_barres).max(3.0) };
+        let h = if *secs == 0 {
+            0.0
+        } else {
+            (*secs as f32 / max as f32 * hauteur_barres).max(3.0)
+        };
         let barre = egui::Rect::from_min_max(
             egui::pos2(cx - largeur_barre / 2.0, base - h),
             egui::pos2(cx + largeur_barre / 2.0, base),
@@ -160,7 +178,12 @@ fn histogramme_jours(ui: &mut egui::Ui, jours: &[(chrono::NaiveDate, u64)]) {
         if h > 0.0 {
             peintre.rect_filled(
                 barre,
-                CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 },
+                CornerRadius {
+                    nw: 4,
+                    ne: 4,
+                    sw: 0,
+                    se: 0,
+                },
                 p.accent,
             );
         }
@@ -175,12 +198,19 @@ fn histogramme_jours(ui: &mut egui::Ui, jours: &[(chrono::NaiveDate, u64)]) {
             );
         }
         // Zone de survol plus grande que la barre.
-        let zone = egui::Rect::from_min_max(egui::pos2(cx - pas / 2.0, haut), egui::pos2(cx + pas / 2.0, base));
+        let zone = egui::Rect::from_min_max(
+            egui::pos2(cx - pas / 2.0, haut),
+            egui::pos2(cx + pas / 2.0, base),
+        );
         let id = ui.scope_id().with(("jour", i));
         let r = ui.interact(zone, id, Sense::hover());
         if r.hovered() {
             peintre.rect_filled(zone, CornerRadius::same(4), p.fg.linear_multiply(0.04));
-            r.on_hover_text(format!("{} : {}", stats::libelle_jour(*date), stats::duree(*secs)));
+            r.on_hover_text(format!(
+                "{} : {}",
+                stats::libelle_jour(*date),
+                stats::duree(*secs)
+            ));
         }
     }
 }
@@ -191,7 +221,10 @@ fn barre(ui: &mut egui::Ui, libelle: &str, valeur: u64, max: u64, total: u64) {
     let largeur_libelle = 200.0;
     let largeur_valeur = 80.0;
     let hauteur = 22.0;
-    let (rect, r) = ui.allocate_exact_size(Vec2::new(ui.available_width(), hauteur + 6.0), Sense::hover());
+    let (rect, r) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), hauteur + 6.0),
+        Sense::hover(),
+    );
     let peintre = ui.painter_at(rect);
 
     let galley = ui.painter().layout(
@@ -201,7 +234,11 @@ fn barre(ui: &mut egui::Ui, libelle: &str, valeur: u64, max: u64, total: u64) {
         largeur_libelle - 10.0,
     );
     let galley = if galley.rows.len() > 1 {
-        let mut job = egui::text::LayoutJob::simple_singleline(libelle.to_string(), FontId::proportional(14.0), p.fg);
+        let mut job = egui::text::LayoutJob::simple_singleline(
+            libelle.to_string(),
+            FontId::proportional(14.0),
+            p.fg,
+        );
         job.wrap.max_width = largeur_libelle - 10.0;
         job.wrap.max_rows = 1;
         job.wrap.overflow_character = Some('…');
@@ -216,14 +253,28 @@ fn barre(ui: &mut egui::Ui, libelle: &str, valeur: u64, max: u64, total: u64) {
     );
 
     let zone = egui::Rect::from_min_max(
-        egui::pos2(rect.left() + largeur_libelle, rect.center().y - hauteur / 2.0 + 3.0),
-        egui::pos2(rect.right() - largeur_valeur, rect.center().y + hauteur / 2.0 - 3.0),
+        egui::pos2(
+            rect.left() + largeur_libelle,
+            rect.center().y - hauteur / 2.0 + 3.0,
+        ),
+        egui::pos2(
+            rect.right() - largeur_valeur,
+            rect.center().y + hauteur / 2.0 - 3.0,
+        ),
     );
     let fraction = valeur as f32 / max.max(1) as f32;
-    let plein = egui::Rect::from_min_size(zone.min, Vec2::new((zone.width() * fraction).max(3.0), zone.height()));
+    let plein = egui::Rect::from_min_size(
+        zone.min,
+        Vec2::new((zone.width() * fraction).max(3.0), zone.height()),
+    );
     peintre.rect_filled(
         plein,
-        CornerRadius { nw: 0, sw: 0, ne: 4, se: 4 },
+        CornerRadius {
+            nw: 0,
+            sw: 0,
+            ne: 4,
+            se: 4,
+        },
         p.accent,
     );
     peintre.text(
@@ -235,6 +286,9 @@ fn barre(ui: &mut egui::Ui, libelle: &str, valeur: u64, max: u64, total: u64) {
     );
     if r.hovered() {
         let part = valeur as f64 / total.max(1) as f64 * 100.0;
-        r.on_hover_text(format!("{libelle} : {} ({part:.0} % du temps total)", stats::duree(valeur)));
+        r.on_hover_text(format!(
+            "{libelle} : {} ({part:.0} % du temps total)",
+            stats::duree(valeur)
+        ));
     }
 }

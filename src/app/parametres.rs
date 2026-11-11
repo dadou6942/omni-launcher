@@ -142,7 +142,9 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(10.0, 10.0);
             for t in theme::TOUS {
-                if apercu_theme(ui, t, self.bib.config.theme == t).clicked() && self.bib.config.theme != t {
+                if apercu_theme(ui, t, self.bib.config.theme == t).clicked()
+                    && self.bib.config.theme != t
+                {
                     self.bib.config.theme = t;
                     // Un nouveau thème vient avec sa propre couleur d'accent.
                     self.bib.config.accent_perso = None;
@@ -186,10 +188,16 @@ impl App {
         });
         let mut change = avant != (c.style_plein_ecran, c.glyphes);
         for (champ, libelle) in [
-            (&mut c.fond_anime, "Fond animé (à désactiver si la machine est lente)"),
+            (
+                &mut c.fond_anime,
+                "Fond animé (à désactiver si la machine est lente)",
+            ),
             (&mut c.sons, "Sons de navigation"),
             (&mut c.demarrer_plein_ecran, "Démarrer en plein écran"),
-            (&mut c.bascule_manette, "Passer en plein écran quand une manette est branchée"),
+            (
+                &mut c.bascule_manette,
+                "Passer en plein écran quand une manette est branchée",
+            ),
         ] {
             change |= ui.checkbox(champ, libelle).changed();
         }
@@ -217,7 +225,10 @@ impl App {
                 ui.label(RichText::new(&tag).strong());
                 ui.label(RichText::new(format!("{n} jeu(x)")).color(p.fg_muted));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button(RichText::new("Supprimer").color(p.danger)).clicked() {
+                    if ui
+                        .button(RichText::new("Supprimer").color(p.danger))
+                        .clicked()
+                    {
                         self.dialogue = Some(Dialogue::SupprimerTag(tag.clone()));
                     }
                     if ui.button("Renommer").clicked() {
@@ -256,7 +267,11 @@ impl App {
         });
         ui.add_space(6.0);
         if self.sauvegardes.is_empty() {
-            ui.label(RichText::new("Aucune sauvegarde pour l'instant.").italics().color(p.fg_muted));
+            ui.label(
+                RichText::new("Aucune sauvegarde pour l'instant.")
+                    .italics()
+                    .color(p.fg_muted),
+            );
             return;
         }
         let mut restaurer = None;
@@ -298,7 +313,12 @@ fn apercu_theme(ui: &mut egui::Ui, t: crate::config::Theme, actif: bool) -> egui
     } else {
         Stroke::new(1.0, courant.bordure)
     };
-    peintre.rect_stroke(rect, CornerRadius::same(8), contour, egui::StrokeKind::Inside);
+    peintre.rect_stroke(
+        rect,
+        CornerRadius::same(8),
+        contour,
+        egui::StrokeKind::Inside,
+    );
 
     // Une « tuile » et un bouton miniatures.
     let tuile = egui::Rect::from_min_size(rect.min + Vec2::new(10.0, 10.0), Vec2::new(26.0, 26.0));

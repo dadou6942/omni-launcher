@@ -244,7 +244,12 @@ enum Bouton {
 }
 
 /// Dessine le glyphe d'un bouton et renvoie sa largeur.
-fn glyphe(peintre: &egui::Painter, centre: egui::Pos2, b: Bouton, famille: Option<FamilleManette>) -> f32 {
+fn glyphe(
+    peintre: &egui::Painter,
+    centre: egui::Pos2,
+    b: Bouton,
+    famille: Option<FamilleManette>,
+) -> f32 {
     let p = theme::p();
     let police = FontId::new(theme::POLICE_LEGENDE, theme::gras());
     let rayon = 13.0;
@@ -307,7 +312,10 @@ fn glyphe(peintre: &egui::Painter, centre: egui::Pos2, b: Bouton, famille: Optio
                         centre + Vec2::new(d, d * 0.8),
                         centre + Vec2::new(-d, d * 0.8),
                     ];
-                    peintre.add(egui::Shape::closed_line(points, trait_(Color32::from_rgb(90, 200, 170))));
+                    peintre.add(egui::Shape::closed_line(
+                        points,
+                        trait_(Color32::from_rgb(90, 200, 170)),
+                    ));
                 }
             }
             2.0 * rayon
@@ -343,7 +351,8 @@ impl App {
 
     /// Les confirmations et la revue d'un scan deviennent des pages du menu.
     fn synchroniser_xmb(&mut self) {
-        self.xmb.synchroniser(self.dialogue.is_some(), self.revue.is_some());
+        self.xmb
+            .synchroniser(self.dialogue.is_some(), self.revue.is_some());
         // Un jeu retiré emporte les pages qui le concernent.
         let jeux = &self.bib;
         self.xmb.pile.retain(|n| match n.page {
@@ -416,13 +425,24 @@ impl App {
 
     /// Ferme les navigateurs de fichiers ouverts.
     fn fermer_fichiers(&mut self) {
-        while matches!(self.xmb.pile.last(), Some(Niveau { page: Page::Fichiers(..), .. })) {
+        while matches!(
+            self.xmb.pile.last(),
+            Some(Niveau {
+                page: Page::Fichiers(..),
+                ..
+            })
+        ) {
             self.xmb.pile.pop();
         }
         self.xmb.fichiers = None;
     }
 
-    pub(super) fn commande_xmb(&mut self, c: Commande, ctx: &egui::Context, actions: &mut Vec<Action>) {
+    pub(super) fn commande_xmb(
+        &mut self,
+        c: Commande,
+        ctx: &egui::Context,
+        actions: &mut Vec<Action>,
+    ) {
         if let Some(clavier) = &mut self.xmb.clavier {
             let issue = clavier.commande(c);
             match issue {
@@ -450,7 +470,10 @@ impl App {
 
         self.synchroniser_xmb();
         let elements = self.elements_courants();
-        let focus = self.xmb.focus_courant().min(elements.len().saturating_sub(1));
+        let focus = self
+            .xmb
+            .focus_courant()
+            .min(elements.len().saturating_sub(1));
         let a_pile = !self.xmb.pile.is_empty();
         let bloque = self.xmb.page_bloquante();
         let bouger = |etat: &mut EtatXmb, delta| {
@@ -468,7 +491,8 @@ impl App {
             }
             Commande::Haut | Commande::Bas if carrousel => {
                 if !a_pile {
-                    self.xmb.changer_categorie(if c == Commande::Haut { -1 } else { 1 });
+                    self.xmb
+                        .changer_categorie(if c == Commande::Haut { -1 } else { 1 });
                     self.son(Son::Deplacement);
                 }
             }
@@ -479,7 +503,8 @@ impl App {
                 }
             }
             Commande::Gauche | Commande::Droite if !a_pile => {
-                self.xmb.changer_categorie(if c == Commande::Gauche { -1 } else { 1 });
+                self.xmb
+                    .changer_categorie(if c == Commande::Gauche { -1 } else { 1 });
                 self.son(Son::Deplacement);
             }
             Commande::Gauche if !bloque => {
@@ -487,9 +512,14 @@ impl App {
                 self.son(Son::Retour);
             }
             Commande::Gauche | Commande::Droite => {}
-            Commande::FiltrePrecedent | Commande::FiltreSuivant | Commande::Parametres if bloque => {}
+            Commande::FiltrePrecedent | Commande::FiltreSuivant | Commande::Parametres
+                if bloque => {}
             Commande::FiltrePrecedent | Commande::FiltreSuivant => {
-                let delta = if c == Commande::FiltrePrecedent { -1 } else { 1 };
+                let delta = if c == Commande::FiltrePrecedent {
+                    -1
+                } else {
+                    1
+                };
                 self.sortir_pages();
                 self.xmb.changer_categorie(delta);
                 self.son(Son::Deplacement);
@@ -534,11 +564,15 @@ impl App {
                 && !c.doublon
             {
                 let nom = c.nom.clone();
-                self.xmb.clavier = Some(Clavier::nouveau("Nom du jeu", nom, Saisie::NomCandidat(i)));
+                self.xmb.clavier =
+                    Some(Clavier::nouveau("Nom du jeu", nom, Saisie::NomCandidat(i)));
             }
             return;
         }
-        if let Some(Element { visuel: Visuel::Jeu(id), .. }) = elements.get(focus)
+        if let Some(Element {
+            visuel: Visuel::Jeu(id),
+            ..
+        }) = elements.get(focus)
             && !matches!(page, Some(Page::OptionsJeu(_)))
         {
             self.xmb.ouvrir(Page::OptionsJeu(*id));
@@ -635,7 +669,9 @@ impl App {
                 self.dialogue = None;
                 self.bib.config.supprimer_tag(&t);
                 self.sauver();
-                self.xmb.pile.retain(|n| !matches!(n.page, Page::OptionsTag(_)));
+                self.xmb
+                    .pile
+                    .retain(|n| !matches!(n.page, Page::OptionsTag(_)));
             }
             Interne::RetirerImage(id, genre) => {
                 self.bib.changer_visuel(id, genre, None);
@@ -660,7 +696,9 @@ impl App {
             }
             Interne::ToutCocher(valeur) => {
                 if let Some(r) = &mut self.revue {
-                    r.candidats.iter_mut().for_each(|c| c.coche = valeur && !c.doublon);
+                    r.candidats
+                        .iter_mut()
+                        .for_each(|c| c.coche = valeur && !c.doublon);
                 }
             }
             Interne::Principaux => {
@@ -725,7 +763,13 @@ impl App {
         match saisie {
             Saisie::Recherche => {
                 self.recherche = texte.trim().to_string();
-                let deja = matches!(self.xmb.pile.last(), Some(Niveau { page: Page::Recherche, .. }));
+                let deja = matches!(
+                    self.xmb.pile.last(),
+                    Some(Niveau {
+                        page: Page::Recherche,
+                        ..
+                    })
+                );
                 if self.recherche.is_empty() {
                     if deja {
                         self.xmb.pile.pop();
@@ -816,7 +860,14 @@ impl App {
         true
     }
 
-    fn dessiner_visuel(&mut self, ui: &egui::Ui, peintre: &egui::Painter, e: &Element, zone: egui::Rect, proximite: f32) {
+    fn dessiner_visuel(
+        &mut self,
+        ui: &egui::Ui,
+        peintre: &egui::Painter,
+        e: &Element,
+        zone: egui::Rect,
+        proximite: f32,
+    ) {
         let p = theme::p();
         match e.visuel {
             Visuel::Jeu(id) => {
@@ -832,7 +883,11 @@ impl App {
                     Align2::CENTER_CENTER,
                     g,
                     FontId::proportional(melange(22.0, 34.0, proximite)),
-                    if proximite > 0.5 { p.accent } else { p.fg_muted },
+                    if proximite > 0.5 {
+                        p.accent
+                    } else {
+                        p.fg_muted
+                    },
                 );
             }
         }
@@ -845,7 +900,11 @@ impl App {
             let distance = i as f32 - pos;
             let x = zone.center().x + distance * ECART_CATEGORIES;
             let proximite = (1.0 - distance.abs()).clamp(0.0, 1.0);
-            let couleur = if proximite > 0.5 { p.accent } else { p.fg_muted };
+            let couleur = if proximite > 0.5 {
+                p.accent
+            } else {
+                p.fg_muted
+            };
             peintre.text(
                 egui::pos2(x, y),
                 Align2::CENTER_CENTER,
@@ -853,12 +912,19 @@ impl App {
                 FontId::proportional(melange(30.0, 54.0, proximite)),
                 couleur,
             );
-            let texte = if proximite > 0.05 { p.fg.gamma_multiply(proximite) } else { p.fg_muted };
+            let texte = if proximite > 0.05 {
+                p.fg.gamma_multiply(proximite)
+            } else {
+                p.fg_muted
+            };
             peintre.text(
                 egui::pos2(x, y + 44.0),
                 Align2::CENTER_CENTER,
                 c.libelle(),
-                FontId::new(melange(theme::POLICE_CORPS, theme::POLICE_SECTION, proximite), theme::gras()),
+                FontId::new(
+                    melange(theme::POLICE_CORPS, theme::POLICE_SECTION, proximite),
+                    theme::gras(),
+                ),
                 texte,
             );
         }
@@ -886,7 +952,13 @@ impl App {
             let distance = i as f32 - pos;
             let proximite = (1.0 - distance.abs()).clamp(0.0, 1.0);
             let y = y_focus + distance * HAUTEUR_ELEMENT;
-            let opacite = if distance < -1.5 { 0.0 } else if distance < 0.0 { 0.45 } else { 1.0 };
+            let opacite = if distance < -1.5 {
+                0.0
+            } else if distance < 0.0 {
+                0.45
+            } else {
+                1.0
+            };
             if opacite == 0.0 {
                 continue;
             }
@@ -926,7 +998,11 @@ impl App {
                 _ => e.detail.clone(),
             };
             let a_detail = proximite > 0.3 && !detail.is_empty();
-            let y_titre = if a_detail { y - hauteur + 2.0 } else { y - hauteur / 2.0 };
+            let y_titre = if a_detail {
+                y - hauteur + 2.0
+            } else {
+                y - hauteur / 2.0
+            };
             peintre.galley(egui::pos2(x, y_titre), galley, couleur);
             if a_detail {
                 let mut job = egui::text::LayoutJob::simple_singleline(
@@ -945,7 +1021,13 @@ impl App {
     }
 
     /// Bannière du jeu focalisé, en fond d'écran.
-    fn dessiner_banniere(&mut self, ui: &egui::Ui, peintre: &egui::Painter, zone: egui::Rect, e: Option<&Element>) {
+    fn dessiner_banniere(
+        &mut self,
+        ui: &egui::Ui,
+        peintre: &egui::Painter,
+        zone: egui::Rect,
+        e: Option<&Element>,
+    ) {
         let Some(Visuel::Jeu(id)) = e.map(|e| e.visuel) else {
             return;
         };
@@ -975,16 +1057,27 @@ impl App {
         // rapide lancerait le décodage de toute la bibliothèque.
         let a_l_arret = distance.abs() < 0.02;
         let fichier = jeu.jaquette.as_deref();
-        let grande = fichier.filter(|_| a_l_arret).and_then(|f| self.icones.grande_jaquette(id, f));
-        let texture = grande.or_else(|| fichier.and_then(|f| self.icones.visuel(id, Genre::Jaquette, f)));
+        let grande = fichier
+            .filter(|_| a_l_arret)
+            .and_then(|f| self.icones.grande_jaquette(id, f));
+        let texture =
+            grande.or_else(|| fichier.and_then(|f| self.icones.visuel(id, Genre::Jaquette, f)));
         self.dessiner_couverture(ui, &jeu, cadre, manquant, texture);
 
         let proximite = (1.0 - distance.abs()).clamp(0.0, 1.0);
         let opacite = (150.0 * (1.0 - proximite)) as u8;
         if opacite > 0 {
-            peintre.rect_filled(cadre, CornerRadius::same(theme::RAYON_M), voile(p.bg_main, opacite));
+            peintre.rect_filled(
+                cadre,
+                CornerRadius::same(theme::RAYON_M),
+                voile(p.bg_main, opacite),
+            );
         }
-        marquer_statut(peintre, cadre.left_top() + Vec2::splat(theme::ESPACE_L), jeu.statut);
+        marquer_statut(
+            peintre,
+            cadre.left_top() + Vec2::splat(theme::ESPACE_L),
+            jeu.statut,
+        );
         if jeu.favori {
             peintre.text(
                 cadre.right_top() + Vec2::new(-theme::ESPACE_S, theme::ESPACE_S),
@@ -1005,17 +1098,28 @@ impl App {
     }
 
     /// Jaquettes en ligne : celle du jeu focalisé au centre, en grand.
-    fn dessiner_carrousel(&mut self, ui: &egui::Ui, zone: egui::Rect, elements: &[Element], focus: usize) {
+    fn dessiner_carrousel(
+        &mut self,
+        ui: &egui::Ui,
+        zone: egui::Rect,
+        elements: &[Element],
+        focus: usize,
+    ) {
         let p = theme::p();
         let pos = self.xmb.pos_liste.pos;
         let peintre = ui.painter_at(zone);
         // La marge du haut laisse la place au contour de la jaquette.
         let hauteur = (zone.height() - HAUTEUR_LEGENDE - theme::ESPACE_M).max(HAUTEUR_JAQUETTE_MIN);
         let largeur = hauteur / RATIO_JAQUETTE;
-        let centre = egui::pos2(zone.center().x, zone.top() + theme::ESPACE_M + hauteur / 2.0);
+        let centre = egui::pos2(
+            zone.center().x,
+            zone.top() + theme::ESPACE_M + hauteur / 2.0,
+        );
 
         // Seules les jaquettes à l'écran sont dessinées, les plus proches en dernier.
-        let visibles = (zone.width() / 2.0 / (largeur * ECHELLE_VOISINE + ECART_JAQUETTES)).ceil() as isize + 2;
+        let visibles = (zone.width() / 2.0 / (largeur * ECHELLE_VOISINE + ECART_JAQUETTES)).ceil()
+            as isize
+            + 2;
         let debut = (pos.round() as isize - visibles).max(0) as usize;
         let fin = ((pos.round() as isize + visibles + 1).max(0) as usize).min(elements.len());
         let mut ordre: Vec<usize> = (debut..fin).collect();
@@ -1036,7 +1140,12 @@ impl App {
             self.dessiner_jaquette_carrousel(ui, &peintre, id, cadre, distance);
         }
 
-        let Some(Element { titre, visuel: Visuel::Jeu(id), .. }) = elements.get(focus) else {
+        let Some(Element {
+            titre,
+            visuel: Visuel::Jeu(id),
+            ..
+        }) = elements.get(focus)
+        else {
             return;
         };
         let bas = centre.y + hauteur / 2.0 + theme::ESPACE_L;
@@ -1140,7 +1249,10 @@ impl App {
             elements = self.elements_courants();
             self.appliquer_focus_voulu(&elements);
         }
-        let focus = self.xmb.focus_courant().min(elements.len().saturating_sub(1));
+        let focus = self
+            .xmb
+            .focus_courant()
+            .min(elements.len().saturating_sub(1));
         self.xmb.definir_focus(focus);
 
         let anime = self.bib.config.fond_anime;
@@ -1150,7 +1262,11 @@ impl App {
         } else {
             ctx.request_repaint_after(Duration::from_secs(20)); // L'horloge.
         }
-        let temps = if anime { ctx.input(|i| i.time) as f32 } else { 0.0 };
+        let temps = if anime {
+            ctx.input(|i| i.time) as f32
+        } else {
+            0.0
+        };
 
         let cle = (self.xmb.categorie, self.xmb.pile.len());
         if self.xmb.cle_liste != cle {
@@ -1284,8 +1400,14 @@ mod tests {
 
     #[test]
     fn seules_les_listes_de_jeux_sont_en_carrousel() {
-        assert!(est_carrousel(&[element(Visuel::Jeu(1)), element(Visuel::Jeu(2))]));
-        assert!(!est_carrousel(&[element(Visuel::Jeu(1)), element(Visuel::Glyphe("x"))]));
+        assert!(est_carrousel(&[
+            element(Visuel::Jeu(1)),
+            element(Visuel::Jeu(2))
+        ]));
+        assert!(!est_carrousel(&[
+            element(Visuel::Jeu(1)),
+            element(Visuel::Glyphe("x"))
+        ]));
         assert!(!est_carrousel(&[]));
     }
 
@@ -1404,8 +1526,15 @@ mod tests {
             groupe: groupe.into(),
             doublon,
         };
-        let mut c = vec![candidat("A", false), candidat("A", false), candidat("B", true)];
+        let mut c = vec![
+            candidat("A", false),
+            candidat("A", false),
+            candidat("B", true),
+        ];
         cocher_principaux(&mut c);
-        assert_eq!(c.iter().map(|x| x.coche).collect::<Vec<_>>(), [true, false, false]);
+        assert_eq!(
+            c.iter().map(|x| x.coche).collect::<Vec<_>>(),
+            [true, false, false]
+        );
     }
 }

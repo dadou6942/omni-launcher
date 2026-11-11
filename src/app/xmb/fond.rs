@@ -15,9 +15,30 @@ struct Vague {
 }
 
 const VAGUES: [Vague; 3] = [
-    Vague { base: 0.42, amplitude: 0.075, longueur: 1.15, vitesse: 0.16, epaisseur: 0.30, opacite: 0.10 },
-    Vague { base: 0.56, amplitude: 0.055, longueur: 0.85, vitesse: -0.11, epaisseur: 0.26, opacite: 0.08 },
-    Vague { base: 0.70, amplitude: 0.040, longueur: 1.55, vitesse: 0.08, epaisseur: 0.22, opacite: 0.06 },
+    Vague {
+        base: 0.42,
+        amplitude: 0.075,
+        longueur: 1.15,
+        vitesse: 0.16,
+        epaisseur: 0.30,
+        opacite: 0.10,
+    },
+    Vague {
+        base: 0.56,
+        amplitude: 0.055,
+        longueur: 0.85,
+        vitesse: -0.11,
+        epaisseur: 0.26,
+        opacite: 0.08,
+    },
+    Vague {
+        base: 0.70,
+        amplitude: 0.040,
+        longueur: 1.55,
+        vitesse: 0.08,
+        epaisseur: 0.22,
+        opacite: 0.06,
+    },
 ];
 
 /// Hauteur de la crête en `x` (0 à 1), au temps `t`, en fraction de la hauteur.

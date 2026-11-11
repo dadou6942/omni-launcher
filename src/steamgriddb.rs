@@ -90,20 +90,23 @@ fn appel_api(url: &str, cle: &str) -> Result<Option<String>, String> {
 }
 
 fn analyser_recherche(json: &str) -> Result<Vec<ResultatJeu>, String> {
-    let reponse: Enveloppe<JeuBrut> =
-        serde_json::from_str(json).map_err(|e| format!("Réponse de SteamGridDB illisible : {e}"))?;
+    let reponse: Enveloppe<JeuBrut> = serde_json::from_str(json)
+        .map_err(|e| format!("Réponse de SteamGridDB illisible : {e}"))?;
     Ok(reponse
         .data
         .into_iter()
         .take(RESULTATS_MAX)
-        .map(|j| ResultatJeu { id: j.id, nom: j.name })
+        .map(|j| ResultatJeu {
+            id: j.id,
+            nom: j.name,
+        })
         .collect())
 }
 
 /// Première image servie par SteamGridDB (l'API les trie par score).
 fn premiere_image(json: &str) -> Result<Option<String>, String> {
-    let reponse: Enveloppe<ImageBrute> =
-        serde_json::from_str(json).map_err(|e| format!("Réponse de SteamGridDB illisible : {e}"))?;
+    let reponse: Enveloppe<ImageBrute> = serde_json::from_str(json)
+        .map_err(|e| format!("Réponse de SteamGridDB illisible : {e}"))?;
     Ok(reponse
         .data
         .into_iter()
@@ -275,11 +278,21 @@ mod tests {
         assert_eq!(
             analyser_recherche(json).unwrap(),
             vec![
-                ResultatJeu { id: 12, nom: "Portal".into() },
-                ResultatJeu { id: 13, nom: "Portal 2".into() },
+                ResultatJeu {
+                    id: 12,
+                    nom: "Portal".into()
+                },
+                ResultatJeu {
+                    id: 13,
+                    nom: "Portal 2".into()
+                },
             ]
         );
-        assert!(analyser_recherche(r#"{"success":true,"data":[]}"#).unwrap().is_empty());
+        assert!(
+            analyser_recherche(r#"{"success":true,"data":[]}"#)
+                .unwrap()
+                .is_empty()
+        );
         assert!(analyser_recherche("pas du json").is_err());
     }
 
@@ -307,7 +320,10 @@ mod tests {
     fn enregistre_une_vraie_image_avec_son_format_reel() {
         let dossier = dossier_test("sgdb_ok");
         let nom = enregistrer_image(&png_1x1(), 7, Genre::Banniere, &dossier).unwrap();
-        assert!(nom.starts_with("7_banniere_") && nom.ends_with(".png"), "{nom}");
+        assert!(
+            nom.starts_with("7_banniere_") && nom.ends_with(".png"),
+            "{nom}"
+        );
         assert!(dossier.join(&nom).is_file());
         let _ = fs::remove_dir_all(dossier);
     }

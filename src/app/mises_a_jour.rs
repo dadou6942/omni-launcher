@@ -29,11 +29,18 @@ impl App {
             let _ = tx.send(maj::verifier());
             ctx.request_repaint();
         });
-        self.maj = EtatMaj::Recherche { manuelle, reception };
+        self.maj = EtatMaj::Recherche {
+            manuelle,
+            reception,
+        };
     }
 
     pub(super) fn suivre_maj(&mut self) {
-        let EtatMaj::Recherche { manuelle, reception } = &self.maj else {
+        let EtatMaj::Recherche {
+            manuelle,
+            reception,
+        } = &self.maj
+        else {
             return;
         };
         let manuelle = *manuelle;

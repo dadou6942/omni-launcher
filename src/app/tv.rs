@@ -70,8 +70,20 @@ fn deplacer(i: usize, n: usize, colonnes: usize, c: Commande) -> usize {
 impl App {
     fn filtres_tv(&self) -> Vec<FiltreTv> {
         let mut f = vec![FiltreTv::Tous, FiltreTv::Favoris];
-        f.extend(self.bib.config.statuts().into_iter().map(|(s, _)| FiltreTv::Statut(s)));
-        f.extend(self.bib.config.tags().into_iter().map(|(t, _)| FiltreTv::Tag(t)));
+        f.extend(
+            self.bib
+                .config
+                .statuts()
+                .into_iter()
+                .map(|(s, _)| FiltreTv::Statut(s)),
+        );
+        f.extend(
+            self.bib
+                .config
+                .tags()
+                .into_iter()
+                .map(|(t, _)| FiltreTv::Tag(t)),
+        );
         f
     }
 
@@ -134,7 +146,12 @@ impl App {
         self.commandes.extend(commandes);
     }
 
-    pub(super) fn commande_tv(&mut self, c: Commande, ctx: &egui::Context, actions: &mut Vec<Action>) {
+    pub(super) fn commande_tv(
+        &mut self,
+        c: Commande,
+        ctx: &egui::Context,
+        actions: &mut Vec<Action>,
+    ) {
         if self.style_xmb() {
             self.commande_xmb(c, ctx, actions);
             return;
@@ -193,7 +210,11 @@ impl App {
         }
 
         egui::Panel::top("tv_haut")
-            .frame(egui::Frame::new().fill(p.bg_main).inner_margin(egui::Margin::symmetric(40, 24)))
+            .frame(
+                egui::Frame::new()
+                    .fill(p.bg_main)
+                    .inner_margin(egui::Margin::symmetric(40, 24)),
+            )
             .show(ui, |ui| self.tv_entete(ui));
 
         egui::Panel::bottom("tv_bas")
@@ -215,7 +236,11 @@ impl App {
     fn tv_entete(&mut self, ui: &mut egui::Ui) {
         let p = theme::p();
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Omni Launcher").size(30.0).family(theme::gras()));
+            ui.label(
+                RichText::new("Omni Launcher")
+                    .size(30.0)
+                    .family(theme::gras()),
+            );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     RichText::new(chrono::Local::now().format("%H:%M").to_string())
@@ -236,15 +261,28 @@ impl App {
         let filtres = self.filtres_tv();
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
-            badge(ui, if self.manette_connectee.is_some() { "LB" } else { "Q" });
+            badge(
+                ui,
+                if self.manette_connectee.is_some() {
+                    "LB"
+                } else {
+                    "Q"
+                },
+            );
             for (i, f) in filtres.iter().enumerate() {
                 let r = ui.add(
-                    egui::Button::new(
-                        RichText::new(f.libelle())
-                            .size(17.0)
-                            .color(if i == self.tv.filtre { p.sur_accent() } else { p.fg }),
-                    )
-                    .fill(if i == self.tv.filtre { p.accent } else { p.bg_btn })
+                    egui::Button::new(RichText::new(f.libelle()).size(17.0).color(
+                        if i == self.tv.filtre {
+                            p.sur_accent()
+                        } else {
+                            p.fg
+                        },
+                    ))
+                    .fill(if i == self.tv.filtre {
+                        p.accent
+                    } else {
+                        p.bg_btn
+                    })
                     .corner_radius(CornerRadius::same(18))
                     .min_size(Vec2::new(0.0, 36.0)),
                 );
@@ -254,7 +292,14 @@ impl App {
                     self.tv.defiler = true;
                 }
             }
-            badge(ui, if self.manette_connectee.is_some() { "RB" } else { "E" });
+            badge(
+                ui,
+                if self.manette_connectee.is_some() {
+                    "RB"
+                } else {
+                    "E"
+                },
+            );
         });
     }
 
@@ -309,8 +354,17 @@ impl App {
         self.tv.defiler = false;
     }
 
-    fn tv_tuile(&mut self, ui: &mut egui::Ui, id: u64, taille: Vec2, portrait: bool, actions: &mut Vec<Action>) {
-        let Some(jeu) = self.bib.jeu(id).cloned() else { return };
+    fn tv_tuile(
+        &mut self,
+        ui: &mut egui::Ui,
+        id: u64,
+        taille: Vec2,
+        portrait: bool,
+        actions: &mut Vec<Action>,
+    ) {
+        let Some(jeu) = self.bib.jeu(id).cloned() else {
+            return;
+        };
         let p = theme::p();
         let selectionne = self.tv.selection == Some(id);
         let (rect, reponse) = ui.allocate_exact_size(taille, Sense::click());
@@ -343,7 +397,11 @@ impl App {
         } else {
             self.dessiner_icone(ui, &jeu, zone_icone, manquant);
         }
-        marquer_statut(&peintre, zone_icone.left_top() + Vec2::splat(12.0), jeu.statut);
+        marquer_statut(
+            &peintre,
+            zone_icone.left_top() + Vec2::splat(12.0),
+            jeu.statut,
+        );
 
         if jeu.favori {
             peintre.text(
@@ -389,40 +447,57 @@ impl App {
         let fond = peintre.add(egui::Shape::Noop);
         let voile_fond = peintre.add(egui::Shape::Noop);
         ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                match &jeu {
-                    Some(j) => {
-                        ui.label(RichText::new(&j.nom).size(26.0).family(theme::gras()));
-                        ui.label(RichText::new(resume_jeu(j)).size(16.0).color(p.fg_muted));
-                        if j.statut != Statut::Aucun {
-                            ui.label(RichText::new(j.statut.libelle()).color(couleur_statut(j.statut)));
-                        }
-                        if !j.tags.is_empty() {
-                            ui.label(RichText::new(format!("🏷 {}", j.tags.join("  ·  "))).color(p.fg_muted));
-                        }
-                        if !j.notes.is_empty() {
-                            ui.label(RichText::new(format!("📝 {}", apercu_notes(&j.notes))).color(p.fg_muted));
-                        }
-                        if self.bib.manquants.contains(&j.id) {
-                            ui.label(RichText::new("Exécutable introuvable").color(p.danger));
-                        }
+            ui.vertical(|ui| match &jeu {
+                Some(j) => {
+                    ui.label(RichText::new(&j.nom).size(26.0).family(theme::gras()));
+                    ui.label(RichText::new(resume_jeu(j)).size(16.0).color(p.fg_muted));
+                    if j.statut != Statut::Aucun {
+                        ui.label(RichText::new(j.statut.libelle()).color(couleur_statut(j.statut)));
                     }
-                    None => {
-                        ui.label(RichText::new("Aucune sélection").size(22.0).color(p.fg_muted));
+                    if !j.tags.is_empty() {
+                        ui.label(
+                            RichText::new(format!("🏷 {}", j.tags.join("  ·  "))).color(p.fg_muted),
+                        );
                     }
+                    if !j.notes.is_empty() {
+                        ui.label(
+                            RichText::new(format!("📝 {}", apercu_notes(&j.notes)))
+                                .color(p.fg_muted),
+                        );
+                    }
+                    if self.bib.manquants.contains(&j.id) {
+                        ui.label(RichText::new("Exécutable introuvable").color(p.danger));
+                    }
+                }
+                None => {
+                    ui.label(
+                        RichText::new("Aucune sélection")
+                            .size(22.0)
+                            .color(p.fg_muted),
+                    );
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // Affichées de droite à gauche.
                 let aides: [(&str, &str); 3] = if self.manette_connectee.is_some() {
                     match self.famille_glyphes() {
-                        Some(crate::manette::FamilleManette::PlayStation) => {
-                            [("Rond", "Quitter le plein écran"), ("Triangle", "Favori"), ("Croix", "Lancer")]
-                        }
-                        _ => [("B", "Quitter le plein écran"), ("Y", "Favori"), ("A", "Lancer")],
+                        Some(crate::manette::FamilleManette::PlayStation) => [
+                            ("Rond", "Quitter le plein écran"),
+                            ("Triangle", "Favori"),
+                            ("Croix", "Lancer"),
+                        ],
+                        _ => [
+                            ("B", "Quitter le plein écran"),
+                            ("Y", "Favori"),
+                            ("A", "Lancer"),
+                        ],
                     }
                 } else {
-                    [("Échap", "Quitter le plein écran"), ("F", "Favori"), ("Entrée", "Lancer")]
+                    [
+                        ("Échap", "Quitter le plein écran"),
+                        ("F", "Favori"),
+                        ("Entrée", "Lancer"),
+                    ]
                 };
                 for (touche, texte) in aides {
                     ui.label(RichText::new(texte).color(p.fg));
@@ -440,7 +515,8 @@ impl App {
             let cadre = ui.min_rect().expand2(MARGES_DETAILS);
             let uv = icons::uv_couvrir(t.size_vec2(), cadre.size());
             peintre.set(fond, egui::Shape::image(t.id(), cadre, uv, Color32::WHITE));
-            let opacite = egui::Shape::rect_filled(cadre, CornerRadius::ZERO, voile(p.bg_menu, 190));
+            let opacite =
+                egui::Shape::rect_filled(cadre, CornerRadius::ZERO, voile(p.bg_menu, 190));
             peintre.set(voile_fond, opacite);
         }
     }
@@ -449,9 +525,9 @@ impl App {
 /// Pastille de touche (« A », « LB », « Entrée »…).
 fn badge(ui: &mut egui::Ui, texte: &str) {
     let p = theme::p();
-    let galley = ui
-        .painter()
-        .layout_no_wrap(texte.to_string(), FontId::new(14.0, theme::gras()), p.fg);
+    let galley =
+        ui.painter()
+            .layout_no_wrap(texte.to_string(), FontId::new(14.0, theme::gras()), p.fg);
     let (rect, _) = ui.allocate_exact_size(galley.size() + Vec2::new(16.0, 6.0), Sense::hover());
     ui.painter().rect(
         rect,
@@ -460,7 +536,8 @@ fn badge(ui: &mut egui::Ui, texte: &str) {
         Stroke::new(1.0, p.bordure),
         egui::StrokeKind::Inside,
     );
-    ui.painter().galley(rect.center() - galley.size() / 2.0, galley, p.fg);
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, p.fg);
 }
 
 #[cfg(test)]

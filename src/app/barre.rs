@@ -264,7 +264,12 @@ impl App {
         egui::ComboBox::from_id_salt("tri")
             .selected_text(format!("Tri : {}", libelle_tri(avant).to_lowercase()))
             .show_ui(ui, |ui| {
-                for t in [Tri::Nom, Tri::DernierLancement, Tri::DateAjout, Tri::TempsDeJeu] {
+                for t in [
+                    Tri::Nom,
+                    Tri::DernierLancement,
+                    Tri::DateAjout,
+                    Tri::TempsDeJeu,
+                ] {
                     ui.selectable_value(&mut self.bib.config.tri, t, libelle_tri(t));
                 }
             });

@@ -15,7 +15,10 @@ fn dimensions_grille(largeur: f32, cote: f32, ratio: f32) -> (usize, Vec2) {
     let n = colonnes as f32;
     let largeur_tuile = ((largeur - ECART_TUILES * (n - 1.0)) / n).max(cote + MARGE_TUILE.x);
     let cote_reel = largeur_tuile - MARGE_TUILE.x;
-    (colonnes, Vec2::new(largeur_tuile, cote_reel * ratio + MARGE_TUILE.y))
+    (
+        colonnes,
+        Vec2::new(largeur_tuile, cote_reel * ratio + MARGE_TUILE.y),
+    )
 }
 
 impl App {
@@ -112,39 +115,41 @@ impl App {
         let filtre_actif = recherche || self.filtre_statut.is_some();
         let accueil = self.section == Section::Tout && !filtre_actif;
 
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            let marge = egui::Margin::symmetric(theme::ESPACE_XL as i8, 0);
-            egui::Frame::new().inner_margin(marge).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.heading(self.titre_page());
-                    ui.label(RichText::new(format!("{} jeux", ids.len())).color(p.fg_muted));
-                });
-                ui.add_space(theme::ESPACE_M);
-                self.filtres(ui);
-
-                if accueil && self.bib.config.afficher_recents {
-                    self.recents(ui, actions);
-                }
-
-                if ids.is_empty() {
-                    ui.add_space(theme::ESPACE_XXL);
-                    ui.vertical_centered(|ui| {
-                        let texte = if recherche {
-                            format!("Aucun jeu ne correspond à « {} ».", self.recherche.trim())
-                        } else {
-                            "Aucun jeu ici pour le moment.".to_string()
-                        };
-                        ui.label(RichText::new(texte).color(p.fg_muted));
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let marge = egui::Margin::symmetric(theme::ESPACE_XL as i8, 0);
+                egui::Frame::new().inner_margin(marge).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.heading(self.titre_page());
+                        ui.label(RichText::new(format!("{} jeux", ids.len())).color(p.fg_muted));
                     });
-                } else if self.section == Section::Tout {
-                    let (favoris, autres) = self.bib.separer_favoris(&ids);
-                    self.sections_accueil(ui, &favoris, &autres, accueil, recherche, actions);
-                } else {
-                    self.afficher_jeux(ui, &ids, actions);
-                }
-                ui.add_space(theme::ESPACE_XL);
+                    ui.add_space(theme::ESPACE_M);
+                    self.filtres(ui);
+
+                    if accueil && self.bib.config.afficher_recents {
+                        self.recents(ui, actions);
+                    }
+
+                    if ids.is_empty() {
+                        ui.add_space(theme::ESPACE_XXL);
+                        ui.vertical_centered(|ui| {
+                            let texte = if recherche {
+                                format!("Aucun jeu ne correspond à « {} ».", self.recherche.trim())
+                            } else {
+                                "Aucun jeu ici pour le moment.".to_string()
+                            };
+                            ui.label(RichText::new(texte).color(p.fg_muted));
+                        });
+                    } else if self.section == Section::Tout {
+                        let (favoris, autres) = self.bib.separer_favoris(&ids);
+                        self.sections_accueil(ui, &favoris, &autres, accueil, recherche, actions);
+                    } else {
+                        self.afficher_jeux(ui, &ids, actions);
+                    }
+                    ui.add_space(theme::ESPACE_XL);
+                });
             });
-        });
     }
 
     fn sections_accueil(
@@ -161,9 +166,11 @@ impl App {
             titre_section(ui, "Vos favoris ⭐");
             if favoris.is_empty() {
                 ui.label(
-                    RichText::new("Aucun favori pour le moment. Clic droit sur un jeu ➔ Ajouter aux favoris.")
-                        .italics()
-                        .color(p.fg_muted),
+                    RichText::new(
+                        "Aucun favori pour le moment. Clic droit sur un jeu ➔ Ajouter aux favoris.",
+                    )
+                    .italics()
+                    .color(p.fg_muted),
                 );
                 ui.add_space(theme::ESPACE_L);
             } else {

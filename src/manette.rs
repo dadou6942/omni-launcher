@@ -78,7 +78,10 @@ fn boucle(tx: &Sender<MsgManette>, ctx: &egui::Context) {
         ok
     };
     for (_, g) in gilrs.gamepads() {
-        envoyer(MsgManette::Connectee(g.name().to_string(), famille(g.vendor_id())));
+        envoyer(MsgManette::Connectee(
+            g.name().to_string(),
+            famille(g.vendor_id()),
+        ));
     }
 
     let mut stick = (0.0f32, 0.0f32);
@@ -128,7 +131,10 @@ fn boucle(tx: &Sender<MsgManette>, ctx: &egui::Context) {
                 }
                 EventType::Connected => {
                     let g = gilrs.gamepad(ev.id);
-                    Some(MsgManette::Connectee(g.name().to_string(), famille(g.vendor_id())))
+                    Some(MsgManette::Connectee(
+                        g.name().to_string(),
+                        famille(g.vendor_id()),
+                    ))
                 }
                 EventType::Disconnected => {
                     croix = None;
@@ -188,7 +194,11 @@ fn direction_stick((x, y): (f32, f32), actuelle: Option<Commande>) -> Option<Com
         return None;
     }
     Some(if x.abs() > y.abs() {
-        if x > 0.0 { Commande::Droite } else { Commande::Gauche }
+        if x > 0.0 {
+            Commande::Droite
+        } else {
+            Commande::Gauche
+        }
     } else if y > 0.0 {
         Commande::Haut
     } else {
@@ -276,10 +286,16 @@ mod tests {
         let t0 = Instant::now();
         let mut r = Repetition::default();
         assert_eq!(r.maj(Some(Commande::Bas), t0), Some(Commande::Bas));
-        assert_eq!(r.maj(Some(Commande::Bas), t0 + Duration::from_millis(100)), None);
+        assert_eq!(
+            r.maj(Some(Commande::Bas), t0 + Duration::from_millis(100)),
+            None
+        );
         let t1 = t0 + DELAI_REPETITION;
         assert_eq!(r.maj(Some(Commande::Bas), t1), Some(Commande::Bas));
-        assert_eq!(r.maj(Some(Commande::Bas), t1 + Duration::from_millis(50)), None);
+        assert_eq!(
+            r.maj(Some(Commande::Bas), t1 + Duration::from_millis(50)),
+            None
+        );
         assert_eq!(
             r.maj(Some(Commande::Bas), t1 + INTERVALLE_REPETITION),
             Some(Commande::Bas)

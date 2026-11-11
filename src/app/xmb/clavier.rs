@@ -130,7 +130,9 @@ impl Clavier {
 
     pub(super) fn commande(&mut self, c: Commande) -> IssueClavier {
         match c {
-            Commande::Haut | Commande::Bas | Commande::Gauche | Commande::Droite => self.deplacer(c),
+            Commande::Haut | Commande::Bas | Commande::Gauche | Commande::Droite => {
+                self.deplacer(c)
+            }
             Commande::Valider => return self.appuyer(),
             Commande::Retour => return IssueClavier::Annuler,
             Commande::Recherche => {

@@ -191,7 +191,8 @@ impl ChargeurIcones {
         self.grandes.push_back(id);
         while self.grandes.len() > GRANDES_JAQUETTES_MAX {
             if let Some(ancien) = self.grandes.pop_front() {
-                self.etats.remove(&(ancien, Genre::Jaquette, Taille::Grande));
+                self.etats
+                    .remove(&(ancien, Genre::Jaquette, Taille::Grande));
             }
         }
     }

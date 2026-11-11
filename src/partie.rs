@@ -26,7 +26,10 @@ const DUREE_RELAIS_MAX: u64 = 60;
 pub enum MsgPartie {
     /// Le jeu tourne (horodatage Unix de la détection).
     Debut(u64),
-    Fin { debut: u64, fin: u64 },
+    Fin {
+        debut: u64,
+        fin: u64,
+    },
     /// Aucun processus du jeu n'est apparu : temps non mesurable.
     NonDetectee,
 }
@@ -223,7 +226,10 @@ mod tests {
         }
         assert_eq!(
             s.releve(false, 309, t0),
-            Some(MsgPartie::Fin { debut: 103, fin: 206 })
+            Some(MsgPartie::Fin {
+                debut: 103,
+                fin: 206
+            })
         );
     }
 
@@ -244,7 +250,10 @@ mod tests {
         }
         assert_eq!(
             s.releve(false, 3012, t0),
-            Some(MsgPartie::Fin { debut: 1000, fin: 3000 })
+            Some(MsgPartie::Fin {
+                debut: 1000,
+                fin: 3000
+            })
         );
     }
 
@@ -262,7 +271,10 @@ mod tests {
         }
         assert_eq!(
             s.releve(false, h, t0),
-            Some(MsgPartie::Fin { debut: 1000, fin: 1020 })
+            Some(MsgPartie::Fin {
+                debut: 1000,
+                fin: 1020
+            })
         );
     }
 

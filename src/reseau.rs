@@ -40,7 +40,10 @@ pub fn telecharger(url: &str, taille_max: u64) -> Result<Vec<u8>, String> {
         .call()
         .map_err(|e| format!("Connexion impossible : {e}"))?;
     if !reponse.status().is_success() {
-        return Err(format!("Téléchargement refusé (code {}).", reponse.status().as_u16()));
+        return Err(format!(
+            "Téléchargement refusé (code {}).",
+            reponse.status().as_u16()
+        ));
     }
     reponse
         .body_mut()

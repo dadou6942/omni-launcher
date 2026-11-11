@@ -103,25 +103,8 @@ const DOSSIERS_PARASITES: &[&str] = &[
 /// Sous-dossiers qui font partie d'un jeu sans en être un : un dossier dont
 /// les exe se répartissent entre eux reste un seul jeu.
 const DOSSIERS_TECHNIQUES: &[&str] = &[
-    "bin",
-    "bin32",
-    "bin64",
-    "binaries",
-    "x64",
-    "x86",
-    "win32",
-    "win64",
-    "game",
-    "launcher",
-    "tools",
-    "utils",
-    "data",
-    "content",
-    "plugins",
-    "mods",
-    "dlc",
-    "extras",
-    "ffmpeg",
+    "bin", "bin32", "bin64", "binaries", "x64", "x86", "win32", "win64", "game", "launcher",
+    "tools", "utils", "data", "content", "plugins", "mods", "dlc", "extras", "ffmpeg",
 ];
 
 /// Mots qui font baisser la priorité sans exclure l'exe.
@@ -335,7 +318,14 @@ pub fn scanner(
         for (prefixe, exes) in regrouper(lister_exes(&chemin), 0) {
             let dossier_jeu = chemin.join(&prefixe);
             let dossier_nom = dossier_du_nom(&chemin, &prefixe, &exes);
-            ajouter_jeu(&mut resultats, &chemin, &dossier_jeu, &dossier_nom, exes, &deja_present);
+            ajouter_jeu(
+                &mut resultats,
+                &chemin,
+                &dossier_jeu,
+                &dossier_nom,
+                exes,
+                &deja_present,
+            );
         }
     }
     progression(total, total, "");
@@ -384,7 +374,9 @@ fn regrouper(exes: Vec<(PathBuf, u64)>, niveau: usize) -> Vec<(PathBuf, Vec<(Pat
         return Vec::new();
     };
     let ici = prefixe(premier, niveau);
-    let exe_direct = exes.iter().any(|(p, _)| p.components().count() == niveau + 1);
+    let exe_direct = exes
+        .iter()
+        .any(|(p, _)| p.components().count() == niveau + 1);
     if exe_direct {
         return vec![(ici, exes)];
     }
@@ -588,11 +580,27 @@ mod tests {
     fn dossier_collection_separe_chaque_jeu() {
         let base = std::env::temp_dir().join(format!("omni_test_coll_{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        creer(&base, "cFindergames/5288/Moon Sweepers/Moon Sweepers/MoonSweepers.exe", 1000);
+        creer(
+            &base,
+            "cFindergames/5288/Moon Sweepers/Moon Sweepers/MoonSweepers.exe",
+            1000,
+        );
         creer(&base, "cFindergames/5288/Moon Sweepers/cfinder_log.log", 10);
-        creer(&base, "cFindergames/5132/Well Dweller/Well Dweller/WellDweller.exe", 1000);
-        creer(&base, "cFindergames/5329/Underkeep/Underkeep/underkeep.exe", 1000);
-        creer(&base, "cFindergames/5329/Underkeep/Underkeep/BsSndRpt64.exe", 100);
+        creer(
+            &base,
+            "cFindergames/5132/Well Dweller/Well Dweller/WellDweller.exe",
+            1000,
+        );
+        creer(
+            &base,
+            "cFindergames/5329/Underkeep/Underkeep/underkeep.exe",
+            1000,
+        );
+        creer(
+            &base,
+            "cFindergames/5329/Underkeep/Underkeep/BsSndRpt64.exe",
+            100,
+        );
         // Jeu sans exe à la racine, réparti entre dossiers techniques : un seul jeu.
         creer(&base, "Crusader Kings III/binaries/ck3.exe", 1000);
         creer(&base, "Crusader Kings III/launcher/dowser.exe", 100);
@@ -600,7 +608,11 @@ mod tests {
         let annule = AtomicBool::new(false);
         let r = scanner(&base, |_| false, |_, _, _| {}, &annule);
 
-        let jeu = |nom: &str| r.iter().find(|c| c.nom == nom).unwrap_or_else(|| panic!("{nom} absent : {r:?}"));
+        let jeu = |nom: &str| {
+            r.iter()
+                .find(|c| c.nom == nom)
+                .unwrap_or_else(|| panic!("{nom} absent : {r:?}"))
+        };
         let coll = base.join("cFindergames");
         assert_eq!(jeu("Moon Sweepers").cible_suppression, coll.join("5288"));
         assert_eq!(jeu("Well Dweller").cible_suppression, coll.join("5132"));
@@ -613,11 +625,17 @@ mod tests {
         assert!(r.iter().all(|c| c.cible_suppression != coll), "{r:?}");
 
         assert_eq!(
-            dossier_du_jeu(&coll, &coll.join("5132/Well Dweller/Well Dweller/WellDweller.exe")),
+            dossier_du_jeu(
+                &coll,
+                &coll.join("5132/Well Dweller/Well Dweller/WellDweller.exe")
+            ),
             Some(coll.join("5132"))
         );
         assert_eq!(
-            dossier_du_jeu(&base.join("Crusader Kings III"), &base.join("Crusader Kings III/binaries/ck3.exe")),
+            dossier_du_jeu(
+                &base.join("Crusader Kings III"),
+                &base.join("Crusader Kings III/binaries/ck3.exe")
+            ),
             Some(base.join("Crusader Kings III"))
         );
         let _ = fs::remove_dir_all(&base);
@@ -643,14 +661,23 @@ mod tests {
         creer(&base, "Hollow Knight/hollow_knight.exe", 1000);
         creer(&base, "Hollow Knight/unins000.exe", 1000);
         creer(&base, "Stray/Stray.exe", 500);
-        creer(&base, "Stray/Hk_project/Binaries/Win64/Stray-Win64-Shipping.exe", 5000);
+        creer(
+            &base,
+            "Stray/Hk_project/Binaries/Win64/Stray-Win64-Shipping.exe",
+            5000,
+        );
         creer(&base, "Multi/Launcher.exe", 100);
         creer(&base, "Multi/Game.exe", 9000);
         creer(&base, "Multi/Editor.exe", 200);
         creer(&base, "Tetris.exe", 100);
         creer(&base, "Deja/Deja.exe", 100);
         let deja = base.join("Deja/Deja.exe");
-        let relatif = |p: &Path| p.strip_prefix(&base).unwrap().to_string_lossy().replace('\\', "/");
+        let relatif = |p: &Path| {
+            p.strip_prefix(&base)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/")
+        };
         let mut etapes = Vec::new();
         let r = scanner(
             &base,
