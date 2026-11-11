@@ -107,13 +107,7 @@ impl Bibliotheque {
     }
 
     pub fn verifier_manquants(&mut self) {
-        self.manquants = self
-            .config
-            .jeux
-            .iter()
-            .filter(|j| !j.exe.is_file())
-            .map(|j| j.id)
-            .collect();
+        self.manquants = self.jeux_introuvables().map(|j| j.id).collect();
     }
 
     // ------------------------------------------------------------------
@@ -342,12 +336,24 @@ impl Bibliotheque {
 
     /// Ids des jeux dont l'exécutable a disparu.
     pub fn ids_introuvables(&self) -> Vec<u64> {
-        self.config
+        self.jeux_introuvables().map(|j| j.id).collect()
+    }
+
+    /// Jeux dont l'exécutable a disparu. Interroge le disque pour chaque jeu :
+    /// à ne pas appeler à chaque image.
+    pub fn jeux_introuvables(&self) -> impl Iterator<Item = &Jeu> {
+        self.config.jeux.iter().filter(|j| !j.exe.is_file())
+    }
+
+    /// Nombre de jeux de `autre` absents de cette bibliothèque (comparaison
+    /// par exécutable, comme [`Config::fusionner`]).
+    pub fn compter_nouveaux(&self, autre: &Config) -> usize {
+        let connus = self.cles_exes();
+        autre
             .jeux
             .iter()
-            .filter(|j| !j.exe.is_file())
-            .map(|j| j.id)
-            .collect()
+            .filter(|j| !connus.contains(&cle_chemin(&j.exe)))
+            .count()
     }
 
     /// Oublie les images d'une configuration absentes de ce PC, avant de
@@ -732,6 +738,48 @@ mod tests {
             ],
         );
         assert_eq!(b.separer_favoris(&[3, 2, 1]), (vec![2], vec![3, 1]));
+    }
+
+    #[test]
+    fn nouveaux_jeux_comptes_sans_casse_ni_separateur() {
+        let b = bib_test(
+            "nouveaux",
+            &[
+                ("A", Statut::Aucun, false, None),
+                ("B", Statut::Aucun, false, None),
+            ],
+        );
+        let mut autre = Config::default();
+        for exe in [r"c:\ABSENT\0.exe", "C:/absent/1.exe", "C:/ailleurs/2.exe"] {
+            let id = autre.nouvel_id();
+            autre
+                .jeux
+                .push(Jeu::nouveau(id, "X".into(), PathBuf::from(exe), None));
+        }
+        assert_eq!(b.compter_nouveaux(&autre), 1);
+        assert_eq!(b.compter_nouveaux(&Config::default()), 0);
+        // Même résultat que la fusion réelle.
+        let mut fusion = b.config.clone();
+        assert_eq!(fusion.fusionner(autre), 1);
+    }
+
+    #[test]
+    fn jeux_introuvables_et_manquants_concordent() {
+        let mut b = bib_test(
+            "introuvables",
+            &[
+                ("A", Statut::Aucun, false, None),
+                ("B", Statut::Aucun, false, None),
+            ],
+        );
+        let present = b.dossiers.racine.join("present.exe");
+        fs::write(&present, "x").unwrap();
+        b.config.jeux[0].exe = present;
+        b.verifier_manquants();
+        assert_eq!(b.ids_introuvables(), vec![2]);
+        assert_eq!(b.manquants, HashSet::from([2]));
+        let noms: Vec<&str> = b.jeux_introuvables().map(|j| j.nom.as_str()).collect();
+        assert_eq!(noms, ["B"]);
     }
 
     #[test]

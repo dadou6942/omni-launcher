@@ -120,7 +120,10 @@ enum Dialogue {
         raison: String,
     },
     Introuvable(u64),
-    RetirerIntrouvables,
+    /// Noms relevés à l'ouverture, pour ne pas interroger le disque à chaque image.
+    RetirerIntrouvables {
+        noms: Vec<String>,
+    },
     Arguments {
         id: u64,
         texte: String,
@@ -143,6 +146,8 @@ enum Dialogue {
     Importer {
         config: Box<Config>,
         fichier: String,
+        /// Jeux du fichier absents de la bibliothèque, comptés à l'ouverture.
+        nouveaux: usize,
     },
 }
 

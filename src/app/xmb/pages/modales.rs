@@ -155,12 +155,9 @@ impl App {
                     annuler,
                 ]
             }
-            Some(Dialogue::RetirerIntrouvables) => vec![
+            Some(Dialogue::RetirerIntrouvables { noms }) => vec![
                 info(
-                    format!(
-                        "Retirer {} jeu(x) introuvable(s) ?",
-                        self.bib.ids_introuvables().len()
-                    ),
+                    format!("Retirer {} jeu(x) introuvable(s) ?", noms.len()),
                     "",
                 ),
                 interne("➖", "Retirer", "", Interne::ConfirmerIntrouvables),
@@ -182,7 +179,9 @@ impl App {
                 ),
                 annuler,
             ],
-            Some(Dialogue::Importer { config, fichier }) => vec![
+            Some(Dialogue::Importer {
+                config, fichier, ..
+            }) => vec![
                 info(format!("« {fichier} » : {} jeu(x)", config.jeux.len()), ""),
                 interne("+", "Ajouter les jeux manquants", "", Interne::ImportFusion),
                 interne(

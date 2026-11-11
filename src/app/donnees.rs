@@ -69,6 +69,7 @@ impl App {
         match sauvegarde::lire(chemin) {
             Ok(config) => {
                 self.dialogue = Some(Dialogue::Importer {
+                    nouveaux: self.bib.compter_nouveaux(&config),
                     config: Box::new(config),
                     fichier: chemin
                         .file_name()

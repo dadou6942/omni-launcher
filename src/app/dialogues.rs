@@ -24,7 +24,6 @@ impl App {
                 .map(|j| j.nom.clone())
                 .unwrap_or_default()
         };
-        let tous_tags = self.bib.config.tags();
         let jeux = &self.bib.config.jeux;
 
         let reponse = egui::Modal::new(egui::Id::unique("dialogue")).show(ctx, |ui| {
@@ -138,13 +137,8 @@ impl App {
                         }
                     });
                 }
-                Dialogue::RetirerIntrouvables => {
+                Dialogue::RetirerIntrouvables { noms } => {
                     ui.heading("Retirer les jeux introuvables");
-                    let noms: Vec<String> = jeux
-                        .iter()
-                        .filter(|j| !j.exe.is_file())
-                        .map(|j| j.nom.clone())
-                        .collect();
                     ui.label(format!(
                         "{} jeu(x) seront retirés de la bibliothèque :",
                         noms.len()
@@ -152,18 +146,14 @@ impl App {
                     egui::ScrollArea::vertical()
                         .max_height(200.0)
                         .show(ui, |ui| {
-                            for n in &noms {
+                            for n in noms.iter() {
                                 ui.label(RichText::new(format!("•  {n}")).color(p.fg_muted));
                             }
                         });
                     ui.add_space(10.0);
                     ui.horizontal(|ui| {
                         if ui.button("Retirer").clicked() {
-                            action = Some(Box::new(|app, _| {
-                                for id in app.bib.ids_introuvables() {
-                                    app.retirer(id);
-                                }
-                            }));
+                            action = Some(Box::new(|app, _| app.retirer_introuvables()));
                         }
                         if ui.button("Annuler").clicked() {
                             fermer = true;
@@ -255,6 +245,7 @@ impl App {
                         }));
                     }
 
+                    let tous_tags = self.bib.config.tags();
                     let autres: Vec<&String> = tous_tags
                         .iter()
                         .map(|(t, _)| t)
@@ -392,13 +383,13 @@ impl App {
                         }
                     });
                 }
-                Dialogue::Importer { config, fichier } => {
+                Dialogue::Importer {
+                    config,
+                    fichier,
+                    nouveaux,
+                } => {
                     let n = config.jeux.len();
-                    let nouveaux = config
-                        .jeux
-                        .iter()
-                        .filter(|j| !jeux.iter().any(|k| cle_chemin(&k.exe) == cle_chemin(&j.exe)))
-                        .count();
+                    let nouveaux = *nouveaux;
                     ui.heading("Importer une bibliothèque");
                     ui.label(format!("« {fichier} » contient {n} jeu(x), dont {nouveaux} absent(s) de votre bibliothèque."));
                     ui.label(

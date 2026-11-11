@@ -89,7 +89,7 @@ impl App {
                             .add_enabled(n > 0, egui::Button::new(format!("Retirer les introuvables ({n})")))
                             .clicked()
                         {
-                            self.dialogue = Some(Dialogue::RetirerIntrouvables);
+                            self.demander_retrait_introuvables();
                         }
                     });
                 });

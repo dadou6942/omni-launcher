@@ -60,7 +60,7 @@ impl App {
                 if self.bib.manquants.is_empty() {
                     self.notifier("Tous les jeux sont présents.");
                 } else {
-                    self.dialogue = Some(Dialogue::RetirerIntrouvables);
+                    self.demander_retrait_introuvables();
                 }
             }
             Action::RecupererImages => {
@@ -294,6 +294,30 @@ impl App {
                 self.sauver();
             }
             Err(e) => self.notifier_erreur(e),
+        }
+    }
+
+    /// Demande confirmation avant de retirer les jeux dont l'exe a disparu.
+    pub(super) fn demander_retrait_introuvables(&mut self) {
+        let noms = self
+            .bib
+            .jeux_introuvables()
+            .map(|j| j.nom.clone())
+            .collect();
+        self.dialogue = Some(Dialogue::RetirerIntrouvables { noms });
+    }
+
+    /// Retire tous les jeux introuvables, avec une seule écriture du fichier.
+    pub(super) fn retirer_introuvables(&mut self) {
+        let mut retires = false;
+        for id in self.bib.ids_introuvables() {
+            if self.bib.retirer(id).is_some() {
+                self.icones.invalider(id);
+                retires = true;
+            }
+        }
+        if retires {
+            self.sauver();
         }
     }
 

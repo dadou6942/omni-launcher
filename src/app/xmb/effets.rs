@@ -154,9 +154,7 @@ impl App {
             }
             Interne::ConfirmerIntrouvables => {
                 self.dialogue = None;
-                for id in self.bib.ids_introuvables() {
-                    self.retirer(id);
-                }
+                self.retirer_introuvables();
             }
             Interne::ConfirmerRestauration(chemin) => {
                 self.dialogue = None;
