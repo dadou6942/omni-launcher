@@ -45,6 +45,17 @@ pub fn temps_depuis(jeux: &[Jeu], depuis: u64) -> u64 {
         .sum()
 }
 
+/// Marge couvrant un changement d'heure autour du premier jour compté.
+const MARGE_FUSEAU: u64 = 86_400;
+
+/// Horodatage de minuit, heure locale. Zéro si ce minuit n'existe pas
+/// (changement d'heure) : rien n'est alors écarté d'avance.
+fn debut_du_jour(jour: NaiveDate) -> u64 {
+    jour.and_hms_opt(0, 0, 0)
+        .and_then(|minuit| Local.from_local_datetime(&minuit).earliest())
+        .map_or(0, |d| d.timestamp().max(0) as u64)
+}
+
 /// Temps joué par jour sur les `nb_jours` derniers jours (le plus ancien
 /// d'abord, aujourd'hui en dernier). Une session compte pour son jour de début.
 pub fn activite_par_jour(
@@ -56,7 +67,14 @@ pub fn activite_par_jour(
     let mut jours: Vec<(NaiveDate, u64)> = (0..nb_jours)
         .map(|i| (premier + JourDuree::days(i as i64), 0))
         .collect();
-    for s in jeux.iter().flat_map(|j| &j.sessions) {
+    // Convertir une date en heure locale coûte cher : les sessions nettement
+    // antérieures à la période sont écartées sur leur seul horodatage.
+    let seuil = debut_du_jour(premier).saturating_sub(MARGE_FUSEAU);
+    for s in jeux
+        .iter()
+        .flat_map(|j| &j.sessions)
+        .filter(|s| s.debut >= seuil)
+    {
         if let Some(d) = date_locale(s.debut)
             && d >= premier
             && d <= aujourdhui
@@ -208,6 +226,38 @@ mod tests {
         assert_eq!(a.len(), 14);
         assert_eq!(a.last().unwrap(), &(auj, 120));
         assert_eq!(a.iter().map(|(_, s)| s).sum::<u64>(), 120);
+    }
+
+    #[test]
+    fn activite_aux_bords_de_la_periode() {
+        let jour = |j| NaiveDate::from_ymd_opt(2024, 6, j).unwrap();
+        let a_midi = |j| {
+            Local
+                .with_ymd_and_hms(2024, 6, j, 12, 0, 0)
+                .unwrap()
+                .timestamp() as u64
+        };
+        let dans_la_nuit = Local
+            .with_ymd_and_hms(2024, 6, 2, 0, 0, 30)
+            .unwrap()
+            .timestamp() as u64;
+        // Période du 2 au 15 juin : le 1er est juste avant, le 16 juste après.
+        let jeux = vec![jeu(
+            1,
+            &[
+                (a_midi(1), 1),
+                (dans_la_nuit, 10),
+                (a_midi(2), 100),
+                (a_midi(15), 1000),
+                (a_midi(16), 10_000),
+                (0, 100_000),
+            ],
+            &[],
+        )];
+        let a = activite_par_jour(&jeux, jour(15), 14);
+        assert_eq!(a.first().unwrap(), &(jour(2), 110));
+        assert_eq!(a.last().unwrap(), &(jour(15), 1000));
+        assert_eq!(a.iter().map(|(_, s)| s).sum::<u64>(), 1110);
     }
 
     #[test]

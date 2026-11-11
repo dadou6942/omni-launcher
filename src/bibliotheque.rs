@@ -7,6 +7,7 @@ use crate::icons::Genre;
 use crate::partie::Cible;
 use crate::platform;
 use crate::scan::{self, Candidat};
+use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
@@ -139,43 +140,37 @@ impl Bibliotheque {
                 Section::Collection(t) => j.a_tag(t),
             })
             .filter(|j| filtre.statut.is_none_or(|s| j.statut == s))
-            .filter(|j| {
-                let nom = j.nom.to_lowercase();
-                termes.iter().all(|t| {
-                    nom.contains(t.as_str())
-                        || j.tags.iter().any(|g| g.to_lowercase().contains(t.as_str()))
-                })
-            })
+            .filter(|j| correspond_a_la_recherche(j, &termes))
             .collect();
 
         let tri = match filtre.section {
             Section::Recents => Tri::DernierLancement,
             _ => self.config.tri,
         };
+        // Les clés sont calculées une fois par jeu, pas à chaque comparaison.
         match tri {
             Tri::Nom => jeux.sort_by_cached_key(|j| j.nom.to_lowercase()),
-            Tri::DernierLancement => jeux.sort_by(|a, b| {
-                b.dernier_lancement
-                    .cmp(&a.dernier_lancement)
-                    .then_with(|| a.nom.to_lowercase().cmp(&b.nom.to_lowercase()))
-            }),
-            Tri::DateAjout => {
-                jeux.sort_by(|a, b| b.ajoute_le.cmp(&a.ajoute_le).then(b.id.cmp(&a.id)))
+            Tri::DernierLancement => {
+                jeux.sort_by_cached_key(|j| (Reverse(j.dernier_lancement), j.nom.to_lowercase()))
             }
-            Tri::TempsDeJeu => jeux.sort_by(|a, b| {
-                b.temps_jeu
-                    .cmp(&a.temps_jeu)
-                    .then_with(|| a.nom.to_lowercase().cmp(&b.nom.to_lowercase()))
-            }),
+            Tri::DateAjout => jeux.sort_by_key(|j| (Reverse(j.ajoute_le), Reverse(j.id))),
+            Tri::TempsDeJeu => {
+                jeux.sort_by_cached_key(|j| (Reverse(j.temps_jeu), j.nom.to_lowercase()))
+            }
         }
         jeux
     }
 
     /// Sépare une liste en (favoris, autres), en gardant l'ordre.
     pub fn separer_favoris(&self, ids: &[u64]) -> (Vec<u64>, Vec<u64>) {
-        ids.iter()
-            .copied()
-            .partition(|&id| self.jeu(id).is_some_and(|j| j.favori))
+        let favoris: HashSet<u64> = self
+            .config
+            .jeux
+            .iter()
+            .filter(|j| j.favori)
+            .map(|j| j.id)
+            .collect();
+        ids.iter().partition(|id| favoris.contains(id))
     }
 
     // ------------------------------------------------------------------
@@ -489,6 +484,21 @@ impl Bibliotheque {
     }
 }
 
+/// `true` si chaque terme (déjà en minuscules) figure dans le nom ou un tag.
+fn correspond_a_la_recherche(jeu: &Jeu, termes: &[String]) -> bool {
+    if termes.is_empty() {
+        return true;
+    }
+    let nom = jeu.nom.to_lowercase();
+    termes.iter().all(|t| {
+        nom.contains(t.as_str())
+            || jeu
+                .tags
+                .iter()
+                .any(|g| g.to_lowercase().contains(t.as_str()))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -665,6 +675,19 @@ mod tests {
             std::hint::black_box(b.config.tags());
         }
         println!("tags : {:?} par appel", chrono.elapsed() / TOURS);
+        let aujourdhui = chrono::Local::now().date_naive();
+        let chrono = std::time::Instant::now();
+        for _ in 0..TOURS {
+            std::hint::black_box(crate::stats::activite_par_jour(
+                &b.config.jeux,
+                aujourdhui,
+                14,
+            ));
+        }
+        println!(
+            "activite_par_jour : {:?} par appel",
+            chrono.elapsed() / TOURS
+        );
         let chrono = std::time::Instant::now();
         for _ in 0..10 {
             b.sauver().unwrap();
