@@ -22,10 +22,12 @@ mod xmb;
 
 use crate::bibliotheque::{Bibliotheque, ErreurLancement, Filtre, Section};
 use crate::config::{
-    Affichage, Config, Dossiers, Jeu, Statut, TAILLE_TUILE_MAX, TAILLE_TUILE_MIN, Tri, cle_chemin,
-    maintenant,
+    Affichage, Chargement, Config, Dossiers, Jeu, Statut, TAILLE_TUILE_MAX, TAILLE_TUILE_MIN, Tri,
+    cle_chemin, maintenant,
 };
 use crate::icons::{self, ChargeurIcones, Genre};
+use crate::journal;
+use crate::maj;
 use crate::manette::{self, Commande, MsgManette};
 use crate::partie::{self, MsgPartie};
 use crate::platform;
@@ -212,7 +214,10 @@ pub struct App {
     scan: Option<ScanEnCours>,
     revue: Option<Revue>,
     notification: Option<Notification>,
-    suppressions: Vec<Receiver<Result<String, String>>>,
+    /// Une erreur a été notifiée pendant l'image en cours.
+    erreur_du_tour: bool,
+    /// Mises à la corbeille en cours : (jeu, message de fin ou d'échec).
+    suppressions: Vec<Receiver<(u64, Result<String, String>)>>,
     parties: Vec<PartieEnCours>,
     reduire_a: Option<Instant>,
     /// La taille de fenêtre mémorisée a été vérifiée au premier affichage.
@@ -235,15 +240,29 @@ pub struct App {
 impl App {
     pub fn nouveau(ctx: &egui::Context) -> Self {
         let dossiers = Dossiers::detecter();
-        let config = Config::charger(&dossiers.config);
+        journal::initialiser(&dossiers.racine);
+        journal::info(format_args!(
+            "Démarrage {}, données dans {}",
+            maj::VERSION_ACTUELLE,
+            dossiers.racine.display()
+        ));
+        let (config, illisible) = match Config::lire_fichier(&dossiers.config) {
+            Chargement::Lue(config) => (config, None),
+            Chargement::Absente | Chargement::Corrompue => (Config::default(), None),
+            Chargement::Illisible(raison) => (Config::default(), Some(raison)),
+        };
         theme::appliquer(ctx, config.theme, config.accent_perso);
         // Copie de la configuration telle qu'elle était au premier lancement du jour.
-        let _ = sauvegarde::sauvegarde_du_jour(&dossiers);
+        let copie = sauvegarde::sauvegarde_du_jour(&dossiers);
+        let _ = journal::noter("Sauvegarde du jour", copie);
         // La taille de fenêtre mémorisée ne doit pas rouvrir en plein écran.
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
 
         let manette = manette::demarrer(ctx.clone());
         let mut app = Self::avec_donnees(ctx, dossiers, config, manette);
+        if let Some(raison) = illisible {
+            app.bloquer_ecriture(raison);
+        }
         if app.bib.config.verifier_maj {
             app.chercher_maj(ctx, false);
         }
@@ -282,6 +301,7 @@ impl App {
             scan: None,
             revue: None,
             notification: None,
+            erreur_du_tour: false,
             suppressions: Vec::new(),
             parties: Vec::new(),
             reduire_a: None,
@@ -309,6 +329,16 @@ impl App {
     // Utilitaires
     // ------------------------------------------------------------------
 
+    /// `config.json` existe mais n'a pas pu être lu : la session continue sur
+    /// une bibliothèque vide, sans jamais remplacer le fichier.
+    fn bloquer_ecriture(&mut self, raison: String) {
+        self.notifier_erreur(format!(
+            "config.json est illisible ({raison}). Rien ne sera enregistré : \
+             fermez puis relancez Omni Launcher."
+        ));
+        self.bib.ecriture_bloquee = Some(raison);
+    }
+
     fn sauver(&mut self) {
         self.sauvegarde_differee = false;
         if let Err(e) = self.bib.sauver() {
@@ -317,6 +347,11 @@ impl App {
     }
 
     fn notifier(&mut self, texte: impl Into<String>) {
+        // Une erreur signalée pendant cette image reste visible : sans cela,
+        // « Jeu ajouté » recouvrirait aussitôt « Impossible d'enregistrer ».
+        if self.erreur_du_tour {
+            return;
+        }
         self.notification = Some(Notification {
             texte: texte.into(),
             erreur: false,
@@ -325,6 +360,7 @@ impl App {
     }
 
     fn notifier_erreur(&mut self, texte: impl Into<String>) {
+        self.erreur_du_tour = true;
         self.notification = Some(Notification {
             texte: texte.into(),
             erreur: true,
@@ -470,6 +506,7 @@ impl eframe::App for App {
     /// Tourne aussi quand la fenêtre est réduite : c'est ici qu'on suit les
     /// parties en cours et qu'on fait revenir le launcher à la fin.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.erreur_du_tour = false;
         if let Some(t) = self.reduire_a {
             if Instant::now() >= t {
                 self.reduire_a = None;
@@ -604,6 +641,72 @@ mod essais {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use essais::{app_de_test, config_de_reference};
+
+    #[test]
+    fn une_erreur_n_est_pas_recouverte_dans_la_meme_image() {
+        let mut app = app_de_test("erreur_visible", config_de_reference());
+        app.bib.ecriture_bloquee = Some("verrou".into());
+        app.sauver();
+        app.notifier("Jeu ajouté.");
+        let n = app.notification.as_ref().unwrap();
+        assert!(n.erreur, "{}", n.texte);
+        assert!(
+            n.texte
+                .starts_with("Impossible d'enregistrer la configuration")
+        );
+
+        // À l'image suivante, les messages ordinaires reprennent leur place.
+        app.erreur_du_tour = false;
+        app.notifier("Jeu ajouté.");
+        assert!(!app.notification.as_ref().unwrap().erreur);
+    }
+
+    #[test]
+    fn une_suppression_ratee_garde_le_jeu_dans_la_bibliotheque() {
+        let mut app = app_de_test("suppression_ratee", config_de_reference());
+        let absent = app.bib.dossiers.racine.join("dossier_qui_n_existe_pas");
+        app.supprimer(1, absent, &egui::Context::default());
+        assert!(
+            app.bib.jeu(1).is_some(),
+            "le jeu attend la fin de l'opération"
+        );
+
+        let limite = Instant::now() + Duration::from_secs(20);
+        while !app.suppressions.is_empty() && Instant::now() < limite {
+            app.erreur_du_tour = false;
+            app.suivre_suppressions();
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(app.suppressions.is_empty(), "la corbeille n'a pas répondu");
+        assert!(app.bib.jeu(1).is_some());
+        let n = app.notification.as_ref().unwrap();
+        assert!(
+            n.erreur
+                && n.texte
+                    .starts_with("Échec de la suppression de « Cité Néon »")
+        );
+    }
+
+    #[test]
+    fn config_illisible_bloque_l_ecriture_et_previent() {
+        let mut app = app_de_test("illisible", Config::default());
+        std::fs::write(&app.bib.dossiers.config, "contenu d'origine").unwrap();
+        app.bloquer_ecriture("accès refusé".into());
+        assert!(
+            app.notification
+                .as_ref()
+                .unwrap()
+                .texte
+                .contains("accès refusé")
+        );
+        app.sauver();
+        assert_eq!(
+            std::fs::read_to_string(&app.bib.dossiers.config).unwrap(),
+            "contenu d'origine"
+        );
+    }
 
     #[test]
     fn fenetre_minuscule_detectee() {

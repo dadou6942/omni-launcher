@@ -5,6 +5,7 @@ mod app;
 mod bibliotheque;
 mod config;
 mod icons;
+mod journal;
 mod maj;
 mod manette;
 mod partie;

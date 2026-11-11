@@ -1,0 +1,117 @@
+//! Journal de diagnostic : `omni_launcher.log` dans le dossier des données.
+//!
+//! Sert à comprendre après coup une erreur que l'interface ne montre pas
+//! (image illisible, sauvegarde du jour impossible, manette indisponible).
+//! Sans appel à [`initialiser`], par exemple dans les tests, rien n'est écrit.
+
+use chrono::Local;
+use std::fmt::Display;
+use std::fs::{self, File, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+
+const NOM_FICHIER: &str = "omni_launcher.log";
+/// Journal de la session précédente, gardé quand le fichier devient trop gros.
+const NOM_ANCIEN: &str = "omni_launcher.log.1";
+/// Au-delà, le journal est archivé au démarrage : il ne grossit pas sans fin.
+const TAILLE_MAX: u64 = 256 * 1024;
+
+static FICHIER: OnceLock<Mutex<File>> = OnceLock::new();
+
+/// Ouvre le journal dans `dossier`. Un échec est ignoré : le journal ne doit
+/// jamais empêcher l'application de démarrer.
+pub fn initialiser(dossier: &Path) {
+    let chemin = chemin(dossier);
+    archiver_si_trop_gros(&chemin, &dossier.join(NOM_ANCIEN), TAILLE_MAX);
+    if let Ok(fichier) = OpenOptions::new().create(true).append(true).open(&chemin) {
+        let _ = FICHIER.set(Mutex::new(fichier));
+    }
+}
+
+/// Emplacement du journal pour un dossier de données.
+fn chemin(dossier: &Path) -> PathBuf {
+    dossier.join(NOM_FICHIER)
+}
+
+pub fn info(message: impl Display) {
+    ecrire("INFO", &message);
+}
+
+/// Erreur sans conséquence visible : `contexte` dit ce qui était tenté.
+pub fn erreur(contexte: &str, cause: impl Display) {
+    ecrire("ERREUR", &format_args!("{contexte} : {cause}"));
+}
+
+/// Journalise l'erreur d'un résultat et le rend tel quel, pour les endroits
+/// où l'échec est toléré.
+pub fn noter<T, E: Display>(contexte: &str, resultat: Result<T, E>) -> Result<T, E> {
+    if let Err(e) = &resultat {
+        erreur(contexte, e);
+    }
+    resultat
+}
+
+fn ecrire(niveau: &str, message: &dyn Display) {
+    let Some(verrou) = FICHIER.get() else { return };
+    let Ok(mut fichier) = verrou.lock() else {
+        return;
+    };
+    let ligne = formater(&Local::now().format("%Y-%m-%d %H:%M:%S"), niveau, message);
+    let _ = fichier.write_all(ligne.as_bytes());
+}
+
+fn formater(date: &dyn Display, niveau: &str, message: &dyn Display) -> String {
+    // Une entrée par ligne, même si le message en contient plusieurs.
+    let message = message.to_string().replace(['\r', '\n'], " ");
+    format!("{date} [{niveau}] {message}\n")
+}
+
+fn archiver_si_trop_gros(chemin: &Path, ancien: &Path, taille_max: u64) {
+    let trop_gros = fs::metadata(chemin).is_ok_and(|m| m.len() > taille_max);
+    if trop_gros {
+        let _ = fs::rename(chemin, ancien);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn une_entree_par_ligne() {
+        assert_eq!(
+            formater(&"2024-01-02 03:04:05", "ERREUR", &"a\r\nb"),
+            "2024-01-02 03:04:05 [ERREUR] a  b\n"
+        );
+    }
+
+    #[test]
+    fn journal_trop_gros_archive() {
+        let dir = std::env::temp_dir().join(format!("omni_test_journal_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (courant, ancien) = (chemin(&dir), dir.join(NOM_ANCIEN));
+        fs::write(&courant, "0123456789").unwrap();
+
+        archiver_si_trop_gros(&courant, &ancien, 10);
+        assert!(
+            courant.exists() && !ancien.exists(),
+            "taille limite tolérée"
+        );
+
+        archiver_si_trop_gros(&courant, &ancien, 9);
+        assert!(!courant.exists());
+        assert_eq!(fs::read_to_string(&ancien).unwrap(), "0123456789");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sans_initialisation_rien_n_est_ecrit() {
+        // Ne doit ni paniquer ni créer de fichier.
+        info("démarrage");
+        erreur("essai", "cause");
+        assert_eq!(noter::<u8, &str>("essai", Err("cause")), Err("cause"));
+        assert_eq!(noter::<u8, &str>("essai", Ok(1)), Ok(1));
+    }
+}

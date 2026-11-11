@@ -56,6 +56,10 @@ pub struct Bibliotheque {
     pub config: Config,
     /// Jeux dont l'exécutable n'existe plus.
     pub manquants: HashSet<u64>,
+    /// Renseigné quand `config.json` existait sans pouvoir être lu : toute
+    /// écriture est alors refusée, elle remplacerait la vraie bibliothèque
+    /// par celle, vide, de cette session.
+    pub ecriture_bloquee: Option<String>,
 }
 
 impl Bibliotheque {
@@ -64,12 +68,19 @@ impl Bibliotheque {
             dossiers,
             config,
             manquants: HashSet::new(),
+            ecriture_bloquee: None,
         };
         bib.verifier_manquants();
         bib
     }
 
     pub fn sauver(&self) -> std::io::Result<()> {
+        if let Some(raison) = &self.ecriture_bloquee {
+            return Err(std::io::Error::other(format!(
+                "config.json n'a pas pu être lu au démarrage ({raison}), \
+                 il n'est pas remplacé pour ne pas perdre la bibliothèque"
+            )));
+        }
         self.config.sauvegarder(&self.dossiers.config)
     }
 
@@ -761,6 +772,22 @@ mod tests {
             ],
         );
         assert_eq!(b.separer_favoris(&[3, 2, 1]), (vec![2], vec![3, 1]));
+    }
+
+    #[test]
+    fn ecriture_refusee_si_le_fichier_n_a_pas_pu_etre_lu() {
+        let mut b = bib_test("bloquee", &[("A", Statut::Aucun, false, None)]);
+        fs::write(&b.dossiers.config, "contenu d'origine").unwrap();
+        b.ecriture_bloquee = Some("accès refusé".into());
+        let erreur = b.sauver().unwrap_err().to_string();
+        assert!(erreur.contains("accès refusé"), "{erreur}");
+        assert_eq!(
+            fs::read_to_string(&b.dossiers.config).unwrap(),
+            "contenu d'origine"
+        );
+        b.ecriture_bloquee = None;
+        b.sauver().unwrap();
+        assert!(Config::depuis_json(&fs::read_to_string(&b.dossiers.config).unwrap()).is_ok());
     }
 
     #[test]

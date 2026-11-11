@@ -1,6 +1,7 @@
 //! Configuration persistante : un seul fichier JSON qui remplace l'ancien
 //! dossier de raccourcis `.lnk`.
 
+use crate::journal;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
@@ -247,6 +248,20 @@ pub enum Theme {
     Clair,
 }
 
+/// Issue de la lecture de `config.json` au démarrage.
+#[derive(Debug)]
+pub enum Chargement {
+    Lue(Config),
+    /// Premier lancement : le fichier n'existe pas encore.
+    Absente,
+    /// Contenu invalide, copié en `.bak` : on repart d'une configuration vide.
+    Corrompue,
+    /// Le fichier existe mais n'a pas pu être lu (verrou, droits, encodage).
+    /// L'écraser ferait perdre la bibliothèque : voir
+    /// `Bibliotheque::ecriture_bloquee`.
+    Illisible(String),
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -275,14 +290,38 @@ impl Default for Config {
 }
 
 impl Config {
+    /// Configuration du fichier, ou configuration vide s'il n'est pas utilisable.
+    #[cfg(test)]
     pub fn charger(chemin: &Path) -> Self {
-        match fs::read_to_string(chemin) {
-            Ok(txt) => Self::depuis_json(&txt).unwrap_or_else(|_| {
-                // Fichier illisible : on le met de côté au lieu de l'écraser.
-                let _ = fs::copy(chemin, chemin.with_extension("json.bak"));
+        match Self::lire_fichier(chemin) {
+            Chargement::Lue(config) => config,
+            Chargement::Absente | Chargement::Corrompue | Chargement::Illisible(_) => {
                 Config::default()
-            }),
-            Err(_) => Config::default(),
+            }
+        }
+    }
+
+    /// Lit `config.json` en distinguant les cas où repartir de zéro est sûr
+    /// (premier lancement, fichier invalide mis de côté) de celui où le
+    /// fichier existe sans avoir pu être lu.
+    pub fn lire_fichier(chemin: &Path) -> Chargement {
+        let texte = match fs::read_to_string(chemin) {
+            Ok(texte) => texte,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Chargement::Absente,
+            Err(e) => {
+                journal::erreur("Lecture de config.json", &e);
+                return Chargement::Illisible(e.to_string());
+            }
+        };
+        match Self::depuis_json(&texte) {
+            Ok(config) => Chargement::Lue(config),
+            Err(e) => {
+                journal::erreur("config.json invalide, mis de côté en .bak", &e);
+                // Mis de côté au lieu d'être écrasé à la prochaine écriture.
+                let copie = fs::copy(chemin, chemin.with_extension("json.bak"));
+                let _ = journal::noter("Copie de config.json en .bak", copie);
+                Chargement::Corrompue
+            }
         }
     }
 
@@ -645,6 +684,35 @@ mod tests {
         c.sauvegarder(&d.config).unwrap();
         assert!(!d.config.with_extension("json.tmp").exists());
         assert!(Config::depuis_json(&fs::read_to_string(&d.config).unwrap()).is_ok());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lecture_distingue_absent_invalide_et_illisible() {
+        let dir = std::env::temp_dir().join(format!("omni_test_lecture_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let d = Dossiers::depuis_racine(dir.clone());
+        assert!(matches!(
+            Config::lire_fichier(&d.config),
+            Chargement::Absente
+        ));
+
+        Config::default().sauvegarder(&d.config).unwrap();
+        assert!(matches!(
+            Config::lire_fichier(&d.config),
+            Chargement::Lue(_)
+        ));
+
+        // Octets qui ne sont pas de l'UTF-8 : le fichier existe, sa lecture échoue.
+        fs::write(&d.config, [0xff, 0xfe, 0x00]).unwrap();
+        assert!(matches!(
+            Config::lire_fichier(&d.config),
+            Chargement::Illisible(_)
+        ));
+        assert!(
+            !d.config.with_extension("json.bak").exists(),
+            "rien n'est copié ni écrasé quand la lecture échoue"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

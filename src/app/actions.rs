@@ -268,7 +268,7 @@ impl App {
             }
         }
         if modifie {
-            let _ = self.bib.sauver();
+            let _ = journal::noter("Enregistrement à la fermeture", self.bib.sauver());
         }
     }
 
@@ -331,14 +331,13 @@ impl App {
     pub(super) fn supprimer(&mut self, id: u64, cible: PathBuf, ctx: &egui::Context) {
         let nom = self.bib.jeu(id).map(|j| j.nom.clone()).unwrap_or_default();
         let message = format!("Suppression de « {nom} » en cours…");
-        self.retirer(id);
         let (tx, rx) = channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let r = platform::mettre_a_la_corbeille(&cible)
                 .map(|_| format!("« {nom} » a été mis à la corbeille."))
                 .map_err(|e| format!("Échec de la suppression de « {nom} » : {e}"));
-            let _ = tx.send(r);
+            let _ = tx.send((id, r));
             ctx.request_repaint();
         });
         self.suppressions.push(rx);
@@ -355,10 +354,18 @@ impl App {
             Err(std::sync::mpsc::TryRecvError::Empty) => true,
             Err(_) => false,
         });
-        for m in messages {
-            match m {
-                Ok(t) => self.notifier(t),
-                Err(t) => self.notifier_erreur(t),
+        for (id, resultat) in messages {
+            match resultat {
+                // Le jeu ne quitte la bibliothèque qu'une fois ses fichiers
+                // partis : en cas d'échec, il reste là où il est sur le disque.
+                Ok(texte) => {
+                    self.retirer(id);
+                    self.notifier(texte);
+                }
+                Err(texte) => {
+                    journal::erreur("Mise à la corbeille", &texte);
+                    self.notifier_erreur(texte);
+                }
             }
         }
     }
