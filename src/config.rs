@@ -509,10 +509,12 @@ impl Dossiers {
             cle_api: racine.join("cle_steamgriddb.txt"),
             racine,
         };
-        let _ = fs::create_dir_all(&d.icones);
-        let _ = fs::create_dir_all(&d.cache);
-        let _ = fs::create_dir_all(&d.sauvegardes);
-        let _ = fs::create_dir_all(&d.jaquettes);
+        for dossier in [&d.icones, &d.cache, &d.sauvegardes, &d.jaquettes] {
+            let _ = journal::noter(
+                "Création d'un dossier de données",
+                fs::create_dir_all(dossier),
+            );
+        }
         d
     }
 }

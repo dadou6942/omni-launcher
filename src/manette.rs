@@ -1,6 +1,7 @@
 //! Lecture de la manette dans un thread dédié : les boutons sont traduits en
 //! commandes de navigation, avec répétition quand une direction est maintenue.
 
+use crate::journal;
 use eframe::egui;
 use gilrs::{Axis, Button, EventType, Gilrs};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -64,14 +65,21 @@ pub enum MsgManette {
 /// disponible, le canal reste simplement muet.
 pub fn demarrer(ctx: egui::Context) -> Receiver<MsgManette> {
     let (tx, rx) = channel();
-    let _ = std::thread::Builder::new()
+    let fil = std::thread::Builder::new()
         .name("manette".into())
         .spawn(move || boucle(&tx, &ctx));
+    let _ = journal::noter("Démarrage de la lecture des manettes", fil);
     rx
 }
 
 fn boucle(tx: &Sender<MsgManette>, ctx: &egui::Context) {
-    let Ok(mut gilrs) = Gilrs::new() else { return };
+    let mut gilrs = match Gilrs::new() {
+        Ok(gilrs) => gilrs,
+        Err(e) => {
+            journal::erreur("Manettes indisponibles", e);
+            return;
+        }
+    };
     let envoyer = |m: MsgManette| {
         let ok = tx.send(m).is_ok();
         ctx.request_repaint();

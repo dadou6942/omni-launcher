@@ -3,6 +3,7 @@
 //! un import, et export/import manuels.
 
 use crate::config::{Config, Dossiers};
+use crate::journal;
 use chrono::{Local, TimeZone};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -117,7 +118,10 @@ fn elaguer(dossier: &Path, max: usize) {
     let mut liste = fichiers(dossier);
     liste.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| b.0.cmp(&a.0)));
     for (chemin, _) in liste.into_iter().skip(max) {
-        let _ = fs::remove_file(chemin);
+        let _ = journal::noter(
+            "Suppression d'une ancienne sauvegarde",
+            fs::remove_file(chemin),
+        );
     }
 }
 
