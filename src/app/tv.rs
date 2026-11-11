@@ -362,9 +362,6 @@ impl App {
         portrait: bool,
         actions: &mut Vec<Action>,
     ) {
-        let Some(jeu) = self.bib.jeu(id).cloned() else {
-            return;
-        };
         let p = theme::p();
         let selectionne = self.tv.selection == Some(id);
         let (rect, reponse) = ui.allocate_exact_size(taille, Sense::click());
@@ -374,6 +371,10 @@ impl App {
         if !ui.is_rect_visible(rect) {
             return;
         }
+        // Après le test de visibilité : seules les tuiles affichées copient leur jeu.
+        let Some(jeu) = self.bib.jeu(id).cloned() else {
+            return;
+        };
         let peintre = ui.painter_at(rect.expand(4.0));
         if selectionne {
             peintre.rect_filled(rect, CornerRadius::same(14), p.bg_btn);
