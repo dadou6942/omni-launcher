@@ -2,447 +2,567 @@
 
 use super::*;
 
+/// Ce qu'une boîte de dialogue demande pour la fin de l'image.
+#[derive(Default)]
+struct Issue {
+    fermer: bool,
+    /// Appliquée après la fermeture de la boîte de dialogue.
+    action: Option<ActionDialogue>,
+    /// Appliquée sans fermer la boîte de dialogue (édition des tags).
+    modification: Option<ActionDialogue>,
+}
+
 impl App {
     pub(super) fn fenetre_dialogue(&mut self, ctx: &egui::Context) {
         let Some(dialogue) = &mut self.dialogue else {
             return;
         };
-        let p = theme::p();
-        let mut fermer = false;
-        let mut action: Option<ActionDialogue> = None;
-        // Action appliquée sans fermer la boîte de dialogue (édition des tags).
-        let mut modification: Option<ActionDialogue> = None;
+        let mut issue = Issue::default();
         // Une commande « Retour » de la manette ferme la boîte de dialogue.
         if let Some(i) = self.commandes.iter().position(|c| *c == Commande::Retour) {
             self.commandes.remove(i);
-            fermer = true;
+            issue.fermer = true;
         }
-
-        let nom = |id: &u64, jeux: &[Jeu]| {
-            jeux.iter()
-                .find(|j| j.id == *id)
-                .map(|j| j.nom.clone())
-                .unwrap_or_default()
-        };
-        let jeux = &self.bib.config.jeux;
+        let bibliotheque = &self.bib.config;
 
         let reponse = egui::Modal::new(egui::Id::unique("dialogue")).show(ctx, |ui| {
             ui.set_max_width(480.0);
             match dialogue {
-                Dialogue::Retirer(id) => {
-                    let id = *id;
-                    ui.heading("Retirer du launcher");
-                    ui.label(format!(
-                        "Retirer « {} » de la bibliothèque ?",
-                        nom(&id, jeux)
-                    ));
-                    ui.label(
-                        RichText::new("Le jeu reste installé sur votre ordinateur.")
-                            .color(p.fg_muted),
-                    );
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("Retirer").clicked() {
-                            action = Some(Box::new(move |app, _| app.retirer(id)));
-                        }
-                        if ui.button("Annuler").clicked() {
-                            fermer = true;
-                        }
-                    });
-                }
+                Dialogue::Retirer(id) => dialogue_retirer(ui, bibliotheque, id, &mut issue),
                 Dialogue::Supprimer { id, cible } => {
-                    let (id, cible) = (*id, cible.clone());
-                    ui.heading(RichText::new("Supprimer le jeu du disque").color(p.danger));
-                    ui.label(format!(
-                        "Le dossier suivant de « {} » va être envoyé à la corbeille :",
-                        nom(&id, jeux)
-                    ));
-                    ui.add_space(4.0);
-                    ui.label(
-                        RichText::new(cible.display().to_string())
-                            .color(p.accent)
-                            .strong(),
-                    );
-                    ui.add_space(4.0);
-                    ui.label(
-                        RichText::new("Vous pourrez le restaurer depuis la corbeille de Windows.")
-                            .color(p.fg_muted),
-                    );
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new("Mettre à la corbeille")
-                                        .color(theme::texte_sur(p.danger)),
-                                )
-                                .fill(p.danger),
-                            )
-                            .clicked()
-                        {
-                            action = Some(Box::new(move |app, ctx| app.supprimer(id, cible, ctx)));
-                        }
-                        if ui.button("Annuler").clicked() {
-                            fermer = true;
-                        }
-                    });
+                    dialogue_supprimer(ui, bibliotheque, id, cible, &mut issue)
                 }
                 Dialogue::SuppressionRefusee { id, raison } => {
-                    let id = *id;
-                    ui.heading("Suppression impossible");
-                    ui.label(format!(
-                        "Par sécurité, le dossier de « {} » ne sera pas supprimé :",
-                        nom(&id, jeux)
-                    ));
-                    ui.label(RichText::new(raison.as_str()).color(p.danger));
-                    ui.label(
-                        RichText::new("Vous pouvez le supprimer vous-même depuis l'Explorateur.")
-                            .color(p.fg_muted),
-                    );
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("Ouvrir l'emplacement").clicked() {
-                            action = Some(Box::new(move |app, ctx| {
-                                app.executer(Action::OuvrirEmplacement(id), ctx)
-                            }));
-                        }
-                        if ui.button("Retirer seulement du launcher").clicked() {
-                            action = Some(Box::new(move |app, _| app.retirer(id)));
-                        }
-                        if ui.button("Fermer").clicked() {
-                            fermer = true;
-                        }
-                    });
+                    dialogue_suppression_refusee(ui, bibliotheque, id, raison, &mut issue)
                 }
-                Dialogue::Introuvable(id) => {
-                    let id = *id;
-                    ui.heading("Jeu introuvable");
-                    ui.label(format!(
-                        "L'exécutable de « {} » n'existe plus :",
-                        nom(&id, jeux)
-                    ));
-                    if let Some(j) = jeux.iter().find(|j| j.id == id) {
-                        ui.label(RichText::new(j.exe.display().to_string()).color(p.fg_muted));
-                    }
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("Retirer du launcher").clicked() {
-                            action = Some(Box::new(move |app, _| app.retirer(id)));
-                        }
-                        if ui.button("Localiser l'exécutable…").clicked() {
-                            action = Some(Box::new(move |app, _| app.relocaliser(id)));
-                        }
-                        if ui.button("Fermer").clicked() {
-                            fermer = true;
-                        }
-                    });
-                }
+                Dialogue::Introuvable(id) => dialogue_introuvable(ui, bibliotheque, id, &mut issue),
                 Dialogue::RetirerIntrouvables { noms } => {
-                    ui.heading("Retirer les jeux introuvables");
-                    ui.label(format!(
-                        "{} jeu(x) seront retirés de la bibliothèque :",
-                        noms.len()
-                    ));
-                    egui::ScrollArea::vertical()
-                        .max_height(200.0)
-                        .show(ui, |ui| {
-                            for n in noms.iter() {
-                                ui.label(RichText::new(format!("•  {n}")).color(p.fg_muted));
-                            }
-                        });
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("Retirer").clicked() {
-                            action = Some(Box::new(|app, _| app.retirer_introuvables()));
-                        }
-                        if ui.button("Annuler").clicked() {
-                            fermer = true;
-                        }
-                    });
+                    dialogue_retirer_introuvables(ui, noms, &mut issue)
                 }
                 Dialogue::Arguments { id, texte } => {
-                    let id = *id;
-                    ui.heading("Arguments de lancement");
-                    ui.label(
-                        RichText::new(format!(
-                            "Pour « {} » (ex. -windowed -nointro)",
-                            nom(&id, jeux)
-                        ))
-                        .color(p.fg_muted),
-                    );
-                    let r = ui.add(egui::TextEdit::singleline(texte).desired_width(440.0));
-                    let entree = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("Enregistrer").clicked() || entree {
-                            let t = texte.clone();
-                            action = Some(Box::new(move |app, _| {
-                                app.bib.definir_arguments(id, &t);
-                                app.sauver();
-                            }));
-                        }
-                        if ui.button("Annuler").clicked() {
-                            fermer = true;
-                        }
-                    });
+                    dialogue_arguments(ui, bibliotheque, id, texte, &mut issue)
                 }
                 Dialogue::Tags { id, saisie } => {
-                    let id = *id;
-                    let Some(jeu) = jeux.iter().find(|j| j.id == id) else {
-                        fermer = true;
-                        return;
-                    };
-                    ui.heading("Tags");
-                    ui.label(RichText::new(format!("Pour « {} »", jeu.nom)).color(p.fg_muted));
-                    ui.add_space(6.0);
-
-                    ui.label(RichText::new("Tags du jeu").strong());
-                    if jeu.tags.is_empty() {
-                        ui.label(RichText::new("Aucun tag pour l'instant.").italics().color(p.fg_muted));
-                    }
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
-                        for t in &jeu.tags {
-                            if puce(ui, &format!("{t}  ×"), true)
-                                .on_hover_text("Retirer ce tag")
-                                .clicked()
-                            {
-                                let t = t.clone();
-                                modification = Some(Box::new(move |app, _| {
-                                    if let Some(j) = app.bib.config.jeu_mut(id) {
-                                        j.retirer_tag(&t);
-                                    }
-                                    app.sauver();
-                                }));
-                            }
-                        }
-                    });
-
-                    ui.add_space(8.0);
-                    ui.label(RichText::new("Nouveau tag").strong());
-                    let mut ajouter = false;
-                    ui.horizontal(|ui| {
-                        let r = ui.add(
-                            egui::TextEdit::singleline(saisie)
-                                .hint_text("Coop, Rétro, À finir…")
-                                .desired_width(280.0),
-                        );
-                        if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                            ajouter = true;
-                            r.request_focus();
-                        }
-                        if ui.add_enabled(!saisie.trim().is_empty(), egui::Button::new("Ajouter")).clicked() {
-                            ajouter = true;
-                        }
-                    });
-                    if ajouter && !saisie.trim().is_empty() {
-                        let t = std::mem::take(saisie);
-                        modification = Some(Box::new(move |app, _| {
-                            if let Some(j) = app.bib.config.jeu_mut(id) {
-                                j.ajouter_tag(&t);
-                            }
-                            app.sauver();
-                        }));
-                    }
-
-                    let tous_tags = self.bib.config.tags();
-                    let autres: Vec<&String> = tous_tags
-                        .iter()
-                        .map(|(t, _)| t)
-                        .filter(|t| !jeu.a_tag(t))
-                        .collect();
-                    if !autres.is_empty() {
-                        ui.add_space(8.0);
-                        ui.label(RichText::new("Tags existants").strong());
-                        ui.horizontal_wrapped(|ui| {
-                            ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
-                            for t in autres {
-                                if puce(ui, &format!("+ {t}"), false).clicked() {
-                                    let t = t.clone();
-                                    modification = Some(Box::new(move |app, _| {
-                                        if let Some(j) = app.bib.config.jeu_mut(id) {
-                                            j.ajouter_tag(&t);
-                                        }
-                                        app.sauver();
-                                    }));
-                                }
-                            }
-                        });
-                    }
-                    ui.add_space(12.0);
-                    if ui.button("Terminé").clicked() {
-                        fermer = true;
-                    }
+                    dialogue_tags(ui, bibliotheque, id, saisie, &mut issue)
                 }
                 Dialogue::Notes { id, statut, texte } => {
-                    let id = *id;
-                    ui.heading("Statut et notes");
-                    ui.label(RichText::new(format!("Pour « {} »", nom(&id, jeux))).color(p.fg_muted));
-                    ui.add_space(6.0);
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
-                        for s in Statut::TOUS {
-                            if puce(ui, s.libelle(), *statut == s).clicked() {
-                                *statut = s;
-                            }
-                        }
-                    });
-                    ui.add_space(8.0);
-                    ui.add(
-                        egui::TextEdit::multiline(texte)
-                            .hint_text("Vos notes : codes, mods, où vous en êtes…")
-                            .desired_width(440.0)
-                            .desired_rows(6),
-                    );
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("Enregistrer").clicked() {
-                            let (s, t) = (*statut, texte.clone());
-                            action = Some(Box::new(move |app, _| {
-                                app.bib.definir_statut(id, s);
-                                app.bib.definir_notes(id, &t);
-                                app.sauver();
-                            }));
-                        }
-                        if ui.button("Annuler").clicked() {
-                            fermer = true;
-                        }
-                    });
+                    dialogue_notes(ui, bibliotheque, id, statut, texte, &mut issue)
                 }
                 Dialogue::RenommerTag { ancien, texte } => {
-                    ui.heading("Renommer le tag");
-                    ui.label(
-                        RichText::new(format!("« {ancien} » sera renommé sur tous les jeux."))
-                            .color(p.fg_muted),
-                    );
-                    let r = ui.add(egui::TextEdit::singleline(texte).desired_width(300.0));
-                    let entree = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if (ui.button("Renommer").clicked() || entree) && !texte.trim().is_empty() {
-                            let (a, n) = (ancien.clone(), texte.trim().to_string());
-                            action = Some(Box::new(move |app, _| {
-                                if app.section == Section::Collection(a.clone()) {
-                                    app.section = Section::Collection(n.clone());
-                                }
-                                app.bib.config.renommer_tag(&a, &n);
-                                app.sauver();
-                            }));
-                        }
-                        if ui.button("Annuler").clicked() {
-                            fermer = true;
-                        }
-                    });
+                    dialogue_renommer_tag(ui, ancien, texte, &mut issue)
                 }
                 Dialogue::SupprimerTag(tag) => {
-                    let n = jeux.iter().filter(|j| j.a_tag(tag)).count();
-                    ui.heading("Supprimer le tag");
-                    ui.label(format!("Retirer le tag « {tag} » de {n} jeu(x) ?"));
-                    ui.label(RichText::new("Les jeux eux-mêmes ne sont pas touchés.").color(p.fg_muted));
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("Supprimer le tag").clicked() {
-                            let t = tag.clone();
-                            action = Some(Box::new(move |app, _| {
-                                app.bib.config.supprimer_tag(&t);
-                                app.sauver();
-                            }));
-                        }
-                        if ui.button("Annuler").clicked() {
-                            fermer = true;
-                        }
-                    });
+                    dialogue_supprimer_tag(ui, bibliotheque, tag, &mut issue)
                 }
-                Dialogue::Restaurer(info) => {
-                    ui.heading("Restaurer une sauvegarde");
-                    ui.label(format!(
-                        "Remplacer la bibliothèque et les réglages actuels par la sauvegarde du {} ?",
-                        sauvegarde::libelle_date(info.date)
-                    ));
-                    if let Some(n) = info.nb_jeux {
-                        ui.label(RichText::new(format!("Elle contient {n} jeu(x).")).color(p.fg_muted));
-                    }
-                    ui.label(
-                        RichText::new("Une copie de l'état actuel est faite avant, vous pourrez revenir en arrière.")
-                            .color(p.fg_muted),
-                    );
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("Restaurer").clicked() {
-                            let chemin = info.chemin.clone();
-                            action = Some(Box::new(move |app, ctx| match sauvegarde::lire(&chemin) {
-                                Ok(c) => {
-                                    app.remplacer_config(c, ctx);
-                                    app.notifier("Sauvegarde restaurée.");
-                                }
-                                Err(e) => app.notifier_erreur(e),
-                            }));
-                        }
-                        if ui.button("Annuler").clicked() {
-                            fermer = true;
-                        }
-                    });
-                }
+                Dialogue::Restaurer(info) => dialogue_restaurer(ui, info, &mut issue),
                 Dialogue::Importer {
                     config,
                     fichier,
                     nouveaux,
-                } => {
-                    let n = config.jeux.len();
-                    let nouveaux = *nouveaux;
-                    ui.heading("Importer une bibliothèque");
-                    ui.label(format!("« {fichier} » contient {n} jeu(x), dont {nouveaux} absent(s) de votre bibliothèque."));
-                    ui.label(
-                        RichText::new("Les icônes personnalisées ne font pas partie de l'export.")
-                            .color(p.fg_muted),
-                    );
-                    ui.add_space(10.0);
-                    ui.horizontal_wrapped(|ui| {
-                        if ui
-                            .add_enabled(
-                                nouveaux > 0,
-                                egui::Button::new(
-                                    RichText::new(format!("Ajouter les {nouveaux} jeu(x) manquant(s)"))
-                                        .color(p.sur_accent()),
-                                )
-                                .fill(p.accent),
-                            )
-                            .clicked()
-                        {
-                            let c = (**config).clone();
-                            action = Some(Box::new(move |app, _| {
-                                let n = app.bib.config.fusionner(c);
-                                app.sauver();
-                                app.bib.verifier_manquants();
-                                app.notifier(format!("{n} jeu(x) importé(s)."));
-                            }));
-                        }
-                        if ui.button("Tout remplacer (bibliothèque et réglages)").clicked() {
-                            let c = (**config).clone();
-                            action = Some(Box::new(move |app, ctx| {
-                                app.remplacer_config(c, ctx);
-                                app.notifier("Bibliothèque importée.");
-                            }));
-                        }
-                        if ui.button("Annuler").clicked() {
-                            fermer = true;
-                        }
-                    });
-                }
+                } => dialogue_importer(ui, config, fichier, nouveaux, &mut issue),
             }
         });
-
         if reponse.should_close() {
-            fermer = true;
+            issue.fermer = true;
         }
-        if let Some(m) = modification {
-            m(self, ctx);
+        if let Some(modification) = issue.modification {
+            modification(self, ctx);
         }
-        if let Some(a) = action {
+        if let Some(action) = issue.action {
             self.dialogue = None;
-            a(self, ctx);
-        } else if fermer {
+            action(self, ctx);
+        } else if issue.fermer {
             self.dialogue = None;
         }
     }
+}
+
+fn nom(id: &u64, jeux: &[Jeu]) -> String {
+    jeux.iter()
+        .find(|j| j.id == *id)
+        .map(|j| j.nom.clone())
+        .unwrap_or_default()
+}
+
+fn dialogue_retirer(ui: &mut egui::Ui, bibliotheque: &Config, id: &mut u64, issue: &mut Issue) {
+    let p = theme::p();
+    let jeux = &bibliotheque.jeux;
+    let id = *id;
+    ui.heading("Retirer du launcher");
+    ui.label(format!(
+        "Retirer « {} » de la bibliothèque ?",
+        nom(&id, jeux)
+    ));
+    ui.label(RichText::new("Le jeu reste installé sur votre ordinateur.").color(p.fg_muted));
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if ui.button("Retirer").clicked() {
+            issue.action = Some(Box::new(move |app, _| app.retirer(id)));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_supprimer(
+    ui: &mut egui::Ui,
+    bibliotheque: &Config,
+    id: &mut u64,
+    cible: &std::path::Path,
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    let jeux = &bibliotheque.jeux;
+    let (id, cible) = (*id, cible.to_path_buf());
+    ui.heading(RichText::new("Supprimer le jeu du disque").color(p.danger));
+    ui.label(format!(
+        "Le dossier suivant de « {} » va être envoyé à la corbeille :",
+        nom(&id, jeux)
+    ));
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new(cible.display().to_string())
+            .color(p.accent)
+            .strong(),
+    );
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new("Vous pourrez le restaurer depuis la corbeille de Windows.")
+            .color(p.fg_muted),
+    );
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if ui
+            .add(
+                egui::Button::new(
+                    RichText::new("Mettre à la corbeille").color(theme::texte_sur(p.danger)),
+                )
+                .fill(p.danger),
+            )
+            .clicked()
+        {
+            issue.action = Some(Box::new(move |app, ctx| app.supprimer(id, cible, ctx)));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_suppression_refusee(
+    ui: &mut egui::Ui,
+    bibliotheque: &Config,
+    id: &mut u64,
+    raison: &str,
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    let jeux = &bibliotheque.jeux;
+    let id = *id;
+    ui.heading("Suppression impossible");
+    ui.label(format!(
+        "Par sécurité, le dossier de « {} » ne sera pas supprimé :",
+        nom(&id, jeux)
+    ));
+    ui.label(RichText::new(raison).color(p.danger));
+    ui.label(
+        RichText::new("Vous pouvez le supprimer vous-même depuis l'Explorateur.").color(p.fg_muted),
+    );
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if ui.button("Ouvrir l'emplacement").clicked() {
+            issue.action = Some(Box::new(move |app, ctx| {
+                app.executer(Action::OuvrirEmplacement(id), ctx)
+            }));
+        }
+        if ui.button("Retirer seulement du launcher").clicked() {
+            issue.action = Some(Box::new(move |app, _| app.retirer(id)));
+        }
+        if ui.button("Fermer").clicked() {
+            issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_introuvable(ui: &mut egui::Ui, bibliotheque: &Config, id: &mut u64, issue: &mut Issue) {
+    let p = theme::p();
+    let jeux = &bibliotheque.jeux;
+    let id = *id;
+    ui.heading("Jeu introuvable");
+    ui.label(format!(
+        "L'exécutable de « {} » n'existe plus :",
+        nom(&id, jeux)
+    ));
+    if let Some(j) = jeux.iter().find(|j| j.id == id) {
+        ui.label(RichText::new(j.exe.display().to_string()).color(p.fg_muted));
+    }
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if ui.button("Retirer du launcher").clicked() {
+            issue.action = Some(Box::new(move |app, _| app.retirer(id)));
+        }
+        if ui.button("Localiser l'exécutable…").clicked() {
+            issue.action = Some(Box::new(move |app, _| app.relocaliser(id)));
+        }
+        if ui.button("Fermer").clicked() {
+            issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_retirer_introuvables(ui: &mut egui::Ui, noms: &[String], issue: &mut Issue) {
+    let p = theme::p();
+    ui.heading("Retirer les jeux introuvables");
+    ui.label(format!(
+        "{} jeu(x) seront retirés de la bibliothèque :",
+        noms.len()
+    ));
+    egui::ScrollArea::vertical()
+        .max_height(200.0)
+        .show(ui, |ui| {
+            for n in noms.iter() {
+                ui.label(RichText::new(format!("•  {n}")).color(p.fg_muted));
+            }
+        });
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if ui.button("Retirer").clicked() {
+            issue.action = Some(Box::new(|app, _| app.retirer_introuvables()));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_arguments(
+    ui: &mut egui::Ui,
+    bibliotheque: &Config,
+    id: &mut u64,
+    texte: &mut String,
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    let jeux = &bibliotheque.jeux;
+    let id = *id;
+    ui.heading("Arguments de lancement");
+    ui.label(
+        RichText::new(format!(
+            "Pour « {} » (ex. -windowed -nointro)",
+            nom(&id, jeux)
+        ))
+        .color(p.fg_muted),
+    );
+    let r = ui.add(egui::TextEdit::singleline(texte).desired_width(440.0));
+    let entree = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if ui.button("Enregistrer").clicked() || entree {
+            let t = texte.clone();
+            issue.action = Some(Box::new(move |app, _| {
+                app.bib.definir_arguments(id, &t);
+                app.sauver();
+            }));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_tags(
+    ui: &mut egui::Ui,
+    bibliotheque: &Config,
+    id: &mut u64,
+    saisie: &mut String,
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    let jeux = &bibliotheque.jeux;
+    let id = *id;
+    let Some(jeu) = jeux.iter().find(|j| j.id == id) else {
+        issue.fermer = true;
+        return;
+    };
+    ui.heading("Tags");
+    ui.label(RichText::new(format!("Pour « {} »", jeu.nom)).color(p.fg_muted));
+    ui.add_space(6.0);
+
+    ui.label(RichText::new("Tags du jeu").strong());
+    if jeu.tags.is_empty() {
+        ui.label(
+            RichText::new("Aucun tag pour l'instant.")
+                .italics()
+                .color(p.fg_muted),
+        );
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
+        for t in &jeu.tags {
+            if puce(ui, &format!("{t}  ×"), true)
+                .on_hover_text("Retirer ce tag")
+                .clicked()
+            {
+                let t = t.clone();
+                issue.modification = Some(Box::new(move |app, _| {
+                    if let Some(j) = app.bib.config.jeu_mut(id) {
+                        j.retirer_tag(&t);
+                    }
+                    app.sauver();
+                }));
+            }
+        }
+    });
+
+    ui.add_space(8.0);
+    ui.label(RichText::new("Nouveau tag").strong());
+    let mut ajouter = false;
+    ui.horizontal(|ui| {
+        let r = ui.add(
+            egui::TextEdit::singleline(saisie)
+                .hint_text("Coop, Rétro, À finir…")
+                .desired_width(280.0),
+        );
+        if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+            ajouter = true;
+            r.request_focus();
+        }
+        if ui
+            .add_enabled(!saisie.trim().is_empty(), egui::Button::new("Ajouter"))
+            .clicked()
+        {
+            ajouter = true;
+        }
+    });
+    if ajouter && !saisie.trim().is_empty() {
+        let t = std::mem::take(saisie);
+        issue.modification = Some(Box::new(move |app, _| {
+            if let Some(j) = app.bib.config.jeu_mut(id) {
+                j.ajouter_tag(&t);
+            }
+            app.sauver();
+        }));
+    }
+
+    let tous_tags = bibliotheque.tags();
+    let autres: Vec<&String> = tous_tags
+        .iter()
+        .map(|(t, _)| t)
+        .filter(|t| !jeu.a_tag(t))
+        .collect();
+    if !autres.is_empty() {
+        ui.add_space(8.0);
+        ui.label(RichText::new("Tags existants").strong());
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
+            for t in autres {
+                if puce(ui, &format!("+ {t}"), false).clicked() {
+                    let t = t.clone();
+                    issue.modification = Some(Box::new(move |app, _| {
+                        if let Some(j) = app.bib.config.jeu_mut(id) {
+                            j.ajouter_tag(&t);
+                        }
+                        app.sauver();
+                    }));
+                }
+            }
+        });
+    }
+    ui.add_space(12.0);
+    if ui.button("Terminé").clicked() {
+        issue.fermer = true;
+    }
+}
+
+fn dialogue_notes(
+    ui: &mut egui::Ui,
+    bibliotheque: &Config,
+    id: &mut u64,
+    statut: &mut Statut,
+    texte: &mut String,
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    let jeux = &bibliotheque.jeux;
+    let id = *id;
+    ui.heading("Statut et notes");
+    ui.label(RichText::new(format!("Pour « {} »", nom(&id, jeux))).color(p.fg_muted));
+    ui.add_space(6.0);
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
+        for s in Statut::TOUS {
+            if puce(ui, s.libelle(), *statut == s).clicked() {
+                *statut = s;
+            }
+        }
+    });
+    ui.add_space(8.0);
+    ui.add(
+        egui::TextEdit::multiline(texte)
+            .hint_text("Vos notes : codes, mods, où vous en êtes…")
+            .desired_width(440.0)
+            .desired_rows(6),
+    );
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if ui.button("Enregistrer").clicked() {
+            let (s, t) = (*statut, texte.clone());
+            issue.action = Some(Box::new(move |app, _| {
+                app.bib.definir_statut(id, s);
+                app.bib.definir_notes(id, &t);
+                app.sauver();
+            }));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_renommer_tag(
+    ui: &mut egui::Ui,
+    ancien: &mut String,
+    texte: &mut String,
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    ui.heading("Renommer le tag");
+    ui.label(
+        RichText::new(format!("« {ancien} » sera renommé sur tous les jeux.")).color(p.fg_muted),
+    );
+    let r = ui.add(egui::TextEdit::singleline(texte).desired_width(300.0));
+    let entree = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if (ui.button("Renommer").clicked() || entree) && !texte.trim().is_empty() {
+            let (a, n) = (ancien.clone(), texte.trim().to_string());
+            issue.action = Some(Box::new(move |app, _| {
+                if app.section == Section::Collection(a.clone()) {
+                    app.section = Section::Collection(n.clone());
+                }
+                app.bib.config.renommer_tag(&a, &n);
+                app.sauver();
+            }));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_supprimer_tag(
+    ui: &mut egui::Ui,
+    bibliotheque: &Config,
+    tag: &mut String,
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    let jeux = &bibliotheque.jeux;
+    let n = jeux.iter().filter(|j| j.a_tag(tag)).count();
+    ui.heading("Supprimer le tag");
+    ui.label(format!("Retirer le tag « {tag} » de {n} jeu(x) ?"));
+    ui.label(RichText::new("Les jeux eux-mêmes ne sont pas touchés.").color(p.fg_muted));
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if ui.button("Supprimer le tag").clicked() {
+            let t = tag.clone();
+            issue.action = Some(Box::new(move |app, _| {
+                app.bib.config.supprimer_tag(&t);
+                app.sauver();
+            }));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_restaurer(ui: &mut egui::Ui, info: &mut InfoSauvegarde, issue: &mut Issue) {
+    let p = theme::p();
+    ui.heading("Restaurer une sauvegarde");
+    ui.label(format!(
+        "Remplacer la bibliothèque et les réglages actuels par la sauvegarde du {} ?",
+        sauvegarde::libelle_date(info.date)
+    ));
+    if let Some(n) = info.nb_jeux {
+        ui.label(RichText::new(format!("Elle contient {n} jeu(x).")).color(p.fg_muted));
+    }
+    ui.label(
+        RichText::new(
+            "Une copie de l'état actuel est faite avant, vous pourrez revenir en arrière.",
+        )
+        .color(p.fg_muted),
+    );
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if ui.button("Restaurer").clicked() {
+            let chemin = info.chemin.clone();
+            issue.action = Some(Box::new(move |app, ctx| match sauvegarde::lire(&chemin) {
+                Ok(c) => {
+                    app.remplacer_config(c, ctx);
+                    app.notifier("Sauvegarde restaurée.");
+                }
+                Err(e) => app.notifier_erreur(e),
+            }));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_importer(
+    ui: &mut egui::Ui,
+    config: &mut Box<Config>,
+    fichier: &mut String,
+    nouveaux: &mut usize,
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    let n = config.jeux.len();
+    let nouveaux = *nouveaux;
+    ui.heading("Importer une bibliothèque");
+    ui.label(format!(
+        "« {fichier} » contient {n} jeu(x), dont {nouveaux} absent(s) de votre bibliothèque."
+    ));
+    ui.label(
+        RichText::new("Les icônes personnalisées ne font pas partie de l'export.")
+            .color(p.fg_muted),
+    );
+    ui.add_space(10.0);
+    ui.horizontal_wrapped(|ui| {
+        if ui
+            .add_enabled(
+                nouveaux > 0,
+                egui::Button::new(
+                    RichText::new(format!("Ajouter les {nouveaux} jeu(x) manquant(s)"))
+                        .color(p.sur_accent()),
+                )
+                .fill(p.accent),
+            )
+            .clicked()
+        {
+            let c = (**config).clone();
+            issue.action = Some(Box::new(move |app, _| {
+                let n = app.bib.config.fusionner(c);
+                app.sauver();
+                app.bib.verifier_manquants();
+                app.notifier(format!("{n} jeu(x) importé(s)."));
+            }));
+        }
+        if ui
+            .button("Tout remplacer (bibliothèque et réglages)")
+            .clicked()
+        {
+            let c = (**config).clone();
+            issue.action = Some(Box::new(move |app, ctx| {
+                app.remplacer_config(c, ctx);
+                app.notifier("Bibliothèque importée.");
+            }));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
 }
