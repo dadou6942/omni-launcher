@@ -72,6 +72,36 @@ impl Bibliotheque {
         self.config.sauvegarder(&self.dossiers.config)
     }
 
+    /// Recalcule le dossier des jeux importés depuis un dossier qui regroupait
+    /// plusieurs jeux (`collection/1234/Jeu/jeu.exe`) : ce dossier servait de
+    /// cible de suppression et de suivi pour tous. Une seule fois, après la
+    /// migration de la configuration. Renvoie le nombre de jeux corrigés.
+    pub fn reparer_dossiers_collections(&mut self) -> usize {
+        if !std::mem::take(&mut self.config.dossiers_a_reparer) {
+            return 0;
+        }
+        let mut corriges = 0;
+        for j in &mut self.config.jeux {
+            let Some(dossier) = j.cible_suppression.clone() else {
+                continue;
+            };
+            let exe_profond = j
+                .exe
+                .strip_prefix(&dossier)
+                .is_ok_and(|r| r.components().count() > 1);
+            if !exe_profond || !dossier.is_dir() {
+                continue;
+            }
+            if let Some(nouveau) = scan::dossier_du_jeu(&dossier, &j.exe)
+                && nouveau != dossier
+            {
+                j.cible_suppression = Some(nouveau);
+                corriges += 1;
+            }
+        }
+        corriges
+    }
+
     pub fn jeu(&self, id: u64) -> Option<&Jeu> {
         self.config.jeux.iter().find(|j| j.id == id)
     }
@@ -465,6 +495,37 @@ mod tests {
             config.jeux.push(j);
         }
         Bibliotheque::nouvelle(Dossiers::depuis_racine(dir), config)
+    }
+
+    #[test]
+    fn dossier_de_collection_repare_une_seule_fois() {
+        let base = std::env::temp_dir().join(format!("omni_bib_coll_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let coll = base.join("cFindergames");
+        for rel in ["5132/Well Dweller/Well Dweller/WellDweller.exe", "5329/Underkeep/Underkeep/underkeep.exe"] {
+            let p = coll.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(&p, b"x").unwrap();
+        }
+        let ancien = format!(
+            r#"{{"version":5,"prochain_id":3,"jeux":[
+            {{"id":1,"nom":"Well Dweller","exe":{exe1:?},"cible_suppression":{coll:?}}},
+            {{"id":2,"nom":"Underkeep","exe":{exe2:?},"cible_suppression":{coll:?}}}]}}"#,
+            exe1 = coll.join("5132/Well Dweller/Well Dweller/WellDweller.exe"),
+            exe2 = coll.join("5329/Underkeep/Underkeep/underkeep.exe"),
+        );
+        let config = Config::depuis_json(&ancien).unwrap();
+        let mut b = Bibliotheque::nouvelle(Dossiers::depuis_racine(base.join("donnees")), config);
+
+        assert_eq!(b.reparer_dossiers_collections(), 2);
+        assert_eq!(b.config.jeux[0].cible_suppression, Some(coll.join("5132")));
+        assert_eq!(b.config.jeux[1].cible_suppression, Some(coll.join("5329")));
+        // Déjà fait : ni deuxième passage, ni réparation pour une config à jour.
+        b.config.jeux[0].cible_suppression = Some(coll.clone());
+        assert_eq!(b.reparer_dossiers_collections(), 0);
+        let a_jour = Config::depuis_json(&ancien.replace(r#""version":5"#, r#""version":6"#)).unwrap();
+        assert!(!a_jour.dossiers_a_reparer);
+        let _ = fs::remove_dir_all(&base);
     }
 
     fn filtre<'a>(section: &'a Section, recherche: &'a str) -> Filtre<'a> {

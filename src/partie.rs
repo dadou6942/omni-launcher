@@ -17,6 +17,10 @@ const INTERVALLE: Duration = Duration::from_secs(3);
 /// Relevés consécutifs sans processus avant de considérer la partie finie :
 /// tolère un lanceur qui passe la main au jeu.
 const ABSENCES_AVANT_FIN: u32 = 4;
+/// Un jeu vu moins longtemps que cela qui disparaît passe sans doute la main
+/// (Steam, OnlineFix… ferment le jeu et le relancent, parfois après le
+/// démarrage de Steam) : on l'attend alors jusqu'à [`DELAI_DETECTION`].
+const DUREE_RELAIS_MAX: u64 = 60;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MsgPartie {
@@ -141,10 +145,14 @@ impl Suivi {
                 .then_some(MsgPartie::NonDetectee),
             (false, Some(debut)) => {
                 self.absences += 1;
-                (self.absences >= ABSENCES_AVANT_FIN).then_some(MsgPartie::Fin {
-                    debut,
-                    fin: self.dernier_vu.max(debut),
-                })
+                let vu_brievement = self.dernier_vu.saturating_sub(debut) < DUREE_RELAIS_MAX;
+                let relais_expire =
+                    horloge.saturating_sub(self.dernier_vu) >= DELAI_DETECTION.as_secs();
+                (self.absences >= ABSENCES_AVANT_FIN && (!vu_brievement || relais_expire))
+                    .then_some(MsgPartie::Fin {
+                        debut,
+                        fin: self.dernier_vu.max(debut),
+                    })
             }
         }
     }
@@ -216,6 +224,45 @@ mod tests {
         assert_eq!(
             s.releve(false, 309, t0),
             Some(MsgPartie::Fin { debut: 103, fin: 206 })
+        );
+    }
+
+    #[test]
+    fn relance_lente_par_steam_meme_partie() {
+        // Le jeu se ferme au bout de 7 s, Steam le relance 40 s plus tard.
+        let t0 = Instant::now();
+        let mut s = Suivi::nouveau(t0);
+        assert_eq!(s.releve(true, 1000, t0), Some(MsgPartie::Debut(1000)));
+        assert_eq!(s.releve(true, 1007, t0), None);
+        for h in (1010..1047).step_by(3) {
+            assert_eq!(s.releve(false, h, t0), None, "fin prématurée à {h}");
+        }
+        assert_eq!(s.releve(true, 1050, t0), None);
+        assert_eq!(s.releve(true, 3000, t0), None);
+        for h in [3003, 3006, 3009] {
+            assert_eq!(s.releve(false, h, t0), None);
+        }
+        assert_eq!(
+            s.releve(false, 3012, t0),
+            Some(MsgPartie::Fin { debut: 1000, fin: 3000 })
+        );
+    }
+
+    #[test]
+    fn partie_courte_finit_apres_le_delai_de_relais() {
+        let t0 = Instant::now();
+        let mut s = Suivi::nouveau(t0);
+        assert_eq!(s.releve(true, 1000, t0), Some(MsgPartie::Debut(1000)));
+        assert_eq!(s.releve(true, 1020, t0), None);
+        let limite = 1020 + DELAI_DETECTION.as_secs();
+        let mut h = 1023;
+        while h < limite {
+            assert_eq!(s.releve(false, h, t0), None);
+            h += 3;
+        }
+        assert_eq!(
+            s.releve(false, h, t0),
+            Some(MsgPartie::Fin { debut: 1000, fin: 1020 })
         );
     }
 

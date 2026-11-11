@@ -30,6 +30,11 @@ pub const POLICE_SECTION: f32 = 18.0;
 pub const POLICE_TITRE: f32 = 28.0;
 pub const POLICE_XMB: f32 = 22.0;
 
+/// Taille de la fenêtre au premier lancement, en points.
+pub const TAILLE_FENETRE: [f32; 2] = [1200.0, 800.0];
+/// Taille minimale de la fenêtre, en points.
+pub const TAILLE_MIN_FENETRE: [f32; 2] = [640.0, 420.0];
+
 /// Durées d'animation, en secondes.
 pub const DUREE_RAPIDE: f32 = 0.15;
 pub const DUREE_NORMALE: f32 = 0.25;

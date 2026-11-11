@@ -22,8 +22,8 @@ use eframe::egui;
 fn main() -> eframe::Result<()> {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Omni Launcher")
-        .with_inner_size([1200.0, 800.0])
-        .with_min_inner_size([640.0, 420.0])
+        .with_inner_size(theme::TAILLE_FENETRE)
+        .with_min_inner_size(theme::TAILLE_MIN_FENETRE)
         .with_drag_and_drop(true);
 
     if let Some(icone) = charger_icone_fenetre() {

@@ -3,6 +3,20 @@
 use super::*;
 
 const ECART_TUILES: f32 = 14.0;
+/// Place autour de l'image d'une tuile : marges latérales, et titre dessous.
+pub(super) const MARGE_TUILE: Vec2 = Vec2::new(24.0, 56.0);
+
+/// Nombre de colonnes et taille des tuiles : autant de colonnes que la taille
+/// choisie le permet, puis les tuiles s'élargissent pour occuper toute la
+/// largeur, sans bande vide à droite.
+fn dimensions_grille(largeur: f32, cote: f32, ratio: f32) -> (usize, Vec2) {
+    let pas = cote + MARGE_TUILE.x + ECART_TUILES;
+    let colonnes = (((largeur + ECART_TUILES) / pas).floor() as usize).max(1);
+    let n = colonnes as f32;
+    let largeur_tuile = ((largeur - ECART_TUILES * (n - 1.0)) / n).max(cote + MARGE_TUILE.x);
+    let cote_reel = largeur_tuile - MARGE_TUILE.x;
+    (colonnes, Vec2::new(largeur_tuile, cote_reel * ratio + MARGE_TUILE.y))
+}
 
 impl App {
     /// Jeux affichés, favoris en tête comme à l'écran.
@@ -178,15 +192,12 @@ impl App {
     /// Seules les rangées visibles sont construites : la place des autres est
     /// réservée, ce qui garde un défilement fluide sur une grande bibliothèque.
     fn grille(&mut self, ui: &mut egui::Ui, ids: &[u64], actions: &mut Vec<Action>) {
-        let cote = self.bib.config.taille_tuile;
-        let hauteur = match self.bib.config.affichage {
-            Affichage::Jaquettes => cote * RATIO_JAQUETTE,
-            Affichage::Grille | Affichage::Liste => cote,
+        let ratio = match self.bib.config.affichage {
+            Affichage::Jaquettes => RATIO_JAQUETTE,
+            Affichage::Grille | Affichage::Liste => 1.0,
         };
-        let taille = Vec2::new(cote + 24.0, hauteur + 56.0);
         let largeur = ui.available_width();
-        let colonnes =
-            (((largeur + ECART_TUILES) / (taille.x + ECART_TUILES)).floor() as usize).max(1);
+        let (colonnes, taille) = dimensions_grille(largeur, self.bib.config.taille_tuile, ratio);
 
         for ligne in ids.chunks(colonnes) {
             let (rect, _) = ui.allocate_exact_size(Vec2::new(largeur, taille.y), Sense::hover());
@@ -203,5 +214,30 @@ impl App {
             }
             ui.add_space(ECART_TUILES);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tuiles_occupent_toute_la_largeur() {
+        let largeur = 1100.0;
+        let (colonnes, taille) = dimensions_grille(largeur, 140.0, 1.5);
+        assert_eq!(colonnes, 6);
+        let occupe = taille.x * colonnes as f32 + ECART_TUILES * (colonnes as f32 - 1.0);
+        assert!((occupe - largeur).abs() < 0.01, "{occupe}");
+        // L'image garde ses proportions en s'élargissant.
+        let cote = taille.x - MARGE_TUILE.x;
+        assert!(cote >= 140.0);
+        assert!((taille.y - MARGE_TUILE.y - cote * 1.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn fenetre_etroite_garde_une_colonne() {
+        let (colonnes, taille) = dimensions_grille(100.0, 140.0, 1.0);
+        assert_eq!(colonnes, 1);
+        assert_eq!(taille.x, 140.0 + MARGE_TUILE.x);
     }
 }

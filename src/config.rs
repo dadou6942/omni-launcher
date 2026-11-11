@@ -196,7 +196,10 @@ pub enum Glyphes {
     PlayStation,
 }
 
-pub const VERSION_CONFIG: u32 = 5;
+pub const VERSION_CONFIG: u32 = 6;
+/// Avant cette version, un dossier regroupant plusieurs jeux pouvait être pris
+/// pour un seul jeu à l'import : leurs dossiers sont recalculés au chargement.
+const VERSION_DOSSIERS_COLLECTIONS: u32 = 6;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -226,6 +229,10 @@ pub struct Config {
     pub accent_perso: Option<[u8; 3]>,
     pub prochain_id: u64,
     pub jeux: Vec<Jeu>,
+    /// Les dossiers des jeux importés sont à recalculer (configuration
+    /// antérieure à [`VERSION_DOSSIERS_COLLECTIONS`]). Jamais enregistré.
+    #[serde(skip)]
+    pub dossiers_a_reparer: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -262,6 +269,7 @@ impl Default for Config {
             accent_perso: None,
             prochain_id: 1,
             jeux: Vec::new(),
+            dossiers_a_reparer: false,
         }
     }
 }
@@ -283,6 +291,7 @@ impl Config {
     /// leur valeur par défaut.
     pub fn depuis_json(txt: &str) -> Result<Self, serde_json::Error> {
         let mut config: Config = serde_json::from_str(txt)?;
+        config.dossiers_a_reparer = config.version < VERSION_DOSSIERS_COLLECTIONS;
         config.version = VERSION_CONFIG;
         config.taille_tuile = config
             .taille_tuile

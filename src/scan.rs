@@ -1,14 +1,18 @@
-//! Scan d'un dossier de jeux : chaque sous-dossier est considéré comme un jeu.
+//! Scan d'un dossier de jeux : chaque sous-dossier est considéré comme un jeu,
+//! sauf s'il regroupe lui-même plusieurs jeux (voir [`regrouper`]).
 //! Tous les `.exe` utiles sont proposés, le plus probable est pré-coché, et
 //! les exécutables parasites (désinstalleurs, redistribuables, crash
 //! reporters…) sont écartés.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use walkdir::WalkDir;
 
-const PROFONDEUR_MAX: usize = 6;
-const ENTREES_MAX_PAR_JEU: usize = 50_000;
+/// Profondeur de parcours depuis chaque entrée du dossier scanné : laisse la
+/// place à un dossier de collection (`collection/1234/Jeu/Jeu/jeu.exe`).
+const PROFONDEUR_MAX: usize = 8;
+const ENTREES_MAX_PAR_JEU: usize = 200_000;
 
 #[derive(Debug, Clone)]
 pub struct Candidat {
@@ -94,6 +98,30 @@ const DOSSIERS_PARASITES: &[&str] = &[
     "engine",
     "$recycle.bin",
     "system volume information",
+];
+
+/// Sous-dossiers qui font partie d'un jeu sans en être un : un dossier dont
+/// les exe se répartissent entre eux reste un seul jeu.
+const DOSSIERS_TECHNIQUES: &[&str] = &[
+    "bin",
+    "bin32",
+    "bin64",
+    "binaries",
+    "x64",
+    "x86",
+    "win32",
+    "win64",
+    "game",
+    "launcher",
+    "tools",
+    "utils",
+    "data",
+    "content",
+    "plugins",
+    "mods",
+    "dlc",
+    "extras",
+    "ffmpeg",
 ];
 
 /// Mots qui font baisser la priorité sans exclure l'exe.
@@ -304,56 +332,162 @@ pub fn scanner(
             continue;
         }
 
-        let mut exes: Vec<(PathBuf, i32)> = WalkDir::new(&chemin)
-            .max_depth(PROFONDEUR_MAX)
-            .into_iter()
-            .filter_entry(|e| {
-                !(e.file_type().is_dir()
-                    && e.depth() > 0
-                    && est_dossier_parasite(&e.file_name().to_string_lossy()))
-            })
-            .take(ENTREES_MAX_PAR_JEU)
-            .filter_map(Result::ok)
-            .filter(|e| e.file_type().is_file() && est_exe(e.path()) && !est_exe_parasite(e.path()))
-            .map(|e| {
-                let taille = e.metadata().map(|m| m.len()).unwrap_or(0);
-                let s = score(e.path(), &chemin, taille);
-                (e.into_path(), s)
-            })
-            .collect();
-
-        if exes.is_empty() {
-            continue;
-        }
-        // Meilleur score en premier, puis ordre alphabétique pour la stabilité.
-        exes.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-
-        let nom_jeu = embellir_nom(&nom_entree);
-        let plusieurs = exes.len() > 1;
-        for (rang, (exe, _)) in exes.into_iter().enumerate() {
-            let doublon = deja_present(&exe);
-            let nom = if rang == 0 {
-                nom_jeu.clone()
-            } else {
-                let stem = exe
-                    .file_stem()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned();
-                format!("{nom_jeu} – {}", embellir_nom(&stem))
-            };
-            resultats.push(Candidat {
-                exe,
-                nom,
-                cible_suppression: chemin.clone(),
-                coche: !doublon && (rang == 0 || !plusieurs),
-                groupe: nom_jeu.clone(),
-                doublon,
-            });
+        for (prefixe, exes) in regrouper(lister_exes(&chemin), 0) {
+            let dossier_jeu = chemin.join(&prefixe);
+            let dossier_nom = dossier_du_nom(&chemin, &prefixe, &exes);
+            ajouter_jeu(&mut resultats, &chemin, &dossier_jeu, &dossier_nom, exes, &deja_present);
         }
     }
     progression(total, total, "");
     resultats
+}
+
+/// Exe utiles sous `dossier`, en chemins relatifs, avec leur taille.
+fn lister_exes(dossier: &Path) -> Vec<(PathBuf, u64)> {
+    WalkDir::new(dossier)
+        .max_depth(PROFONDEUR_MAX)
+        .into_iter()
+        .filter_entry(|e| {
+            !(e.file_type().is_dir()
+                && e.depth() > 0
+                && est_dossier_parasite(&e.file_name().to_string_lossy()))
+        })
+        .take(ENTREES_MAX_PAR_JEU)
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_file() && est_exe(e.path()) && !est_exe_parasite(e.path()))
+        .filter_map(|e| {
+            let taille = e.metadata().map(|m| m.len()).unwrap_or(0);
+            let relatif = e.path().strip_prefix(dossier).ok()?.to_path_buf();
+            Some((relatif, taille))
+        })
+        .collect()
+}
+
+fn composant(p: &Path, niveau: usize) -> Option<String> {
+    p.components()
+        .nth(niveau)
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+}
+
+fn prefixe(p: &Path, niveau: usize) -> PathBuf {
+    p.components().take(niveau).collect()
+}
+
+/// Répartit les exe (relatifs au dossier scanné) entre les jeux. Renvoie, pour
+/// chaque jeu, son dossier (relatif) et ses exe.
+///
+/// Un dossier est une collection de jeux s'il ne contient aucun exe
+/// directement et qu'au moins deux de ses sous-dossiers non techniques en
+/// contiennent : chacun de ces sous-dossiers est alors examiné à son tour.
+fn regrouper(exes: Vec<(PathBuf, u64)>, niveau: usize) -> Vec<(PathBuf, Vec<(PathBuf, u64)>)> {
+    let Some((premier, _)) = exes.first() else {
+        return Vec::new();
+    };
+    let ici = prefixe(premier, niveau);
+    let exe_direct = exes.iter().any(|(p, _)| p.components().count() == niveau + 1);
+    if exe_direct {
+        return vec![(ici, exes)];
+    }
+    let mut groupes: BTreeMap<String, Vec<(PathBuf, u64)>> = BTreeMap::new();
+    for e in exes {
+        let cle = composant(&e.0, niveau).unwrap_or_default().to_lowercase();
+        groupes.entry(cle).or_default().push(e);
+    }
+    let jeux_distincts = groupes
+        .keys()
+        .filter(|n| !DOSSIERS_TECHNIQUES.contains(&n.as_str()))
+        .count();
+    if jeux_distincts < 2 {
+        return vec![(ici, groupes.into_values().flatten().collect())];
+    }
+    groupes
+        .into_values()
+        .flat_map(|g| regrouper(g, niveau + 1))
+        .collect()
+}
+
+/// Dossier qui donne son nom au jeu. Un dossier sans lettre (`5288`, numéro
+/// de collection) cède la place au dossier unique qu'il contient.
+fn dossier_du_nom(racine: &Path, dossier_jeu: &Path, exes: &[(PathBuf, u64)]) -> PathBuf {
+    let mut relatif = dossier_jeu.to_path_buf();
+    loop {
+        let absolu = racine.join(&relatif);
+        let sans_lettre = absolu
+            .file_name()
+            .is_some_and(|n| !n.to_string_lossy().chars().any(char::is_alphabetic));
+        let niveau = relatif.components().count();
+        let suivant = exes.first().and_then(|(p, _)| composant(p, niveau));
+        let tous_dedans = suivant.as_deref().is_some_and(|s| {
+            exes.iter().all(|(p, _)| {
+                p.components().count() > niveau + 1 && composant(p, niveau).as_deref() == Some(s)
+            })
+        });
+        match suivant {
+            Some(s) if sans_lettre && tous_dedans => relatif.push(s),
+            _ => return absolu,
+        }
+    }
+}
+
+/// Ajoute les candidats d'un jeu, l'exe le plus probable en premier.
+fn ajouter_jeu(
+    resultats: &mut Vec<Candidat>,
+    racine: &Path,
+    dossier_jeu: &Path,
+    dossier_nom: &Path,
+    exes: Vec<(PathBuf, u64)>,
+    deja_present: &impl Fn(&Path) -> bool,
+) {
+    let mut exes: Vec<(PathBuf, i32)> = exes
+        .into_iter()
+        .map(|(relatif, taille)| {
+            let exe = racine.join(relatif);
+            let s = score(&exe, dossier_nom, taille);
+            (exe, s)
+        })
+        .collect();
+    // Meilleur score en premier, puis ordre alphabétique pour la stabilité.
+    exes.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+
+    let nom_jeu = embellir_nom(
+        &dossier_nom
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    );
+    let plusieurs = exes.len() > 1;
+    for (rang, (exe, _)) in exes.into_iter().enumerate() {
+        let doublon = deja_present(&exe);
+        let nom = if rang == 0 {
+            nom_jeu.clone()
+        } else {
+            let stem = exe
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+            format!("{nom_jeu} – {}", embellir_nom(&stem))
+        };
+        resultats.push(Candidat {
+            exe,
+            nom,
+            cible_suppression: dossier_jeu.to_path_buf(),
+            coche: !doublon && (rang == 0 || !plusieurs),
+            groupe: nom_jeu.clone(),
+            doublon,
+        });
+    }
+}
+
+/// Dossier du jeu auquel appartient `exe`, en traitant `dossier` comme une
+/// entrée de scan. Sert à réparer les jeux importés quand un dossier de
+/// collection était pris pour un seul jeu.
+pub fn dossier_du_jeu(dossier: &Path, exe: &Path) -> Option<PathBuf> {
+    let relatif = exe.strip_prefix(dossier).ok()?;
+    regrouper(lister_exes(dossier), 0)
+        .into_iter()
+        .find(|(_, exes)| exes.iter().any(|(p, _)| p == relatif))
+        .map(|(prefixe, _)| dossier.join(prefixe))
 }
 
 #[cfg(test)]
@@ -447,6 +581,45 @@ mod tests {
         let tetris = r.iter().find(|c| c.nom == "Tetris").unwrap();
         assert_eq!(tetris.cible_suppression, base.join("Tetris.exe"));
 
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn dossier_collection_separe_chaque_jeu() {
+        let base = std::env::temp_dir().join(format!("omni_test_coll_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        creer(&base, "cFindergames/5288/Moon Sweepers/Moon Sweepers/MoonSweepers.exe", 1000);
+        creer(&base, "cFindergames/5288/Moon Sweepers/cfinder_log.log", 10);
+        creer(&base, "cFindergames/5132/Well Dweller/Well Dweller/WellDweller.exe", 1000);
+        creer(&base, "cFindergames/5329/Underkeep/Underkeep/underkeep.exe", 1000);
+        creer(&base, "cFindergames/5329/Underkeep/Underkeep/BsSndRpt64.exe", 100);
+        // Jeu sans exe à la racine, réparti entre dossiers techniques : un seul jeu.
+        creer(&base, "Crusader Kings III/binaries/ck3.exe", 1000);
+        creer(&base, "Crusader Kings III/launcher/dowser.exe", 100);
+
+        let annule = AtomicBool::new(false);
+        let r = scanner(&base, |_| false, |_, _, _| {}, &annule);
+
+        let jeu = |nom: &str| r.iter().find(|c| c.nom == nom).unwrap_or_else(|| panic!("{nom} absent : {r:?}"));
+        let coll = base.join("cFindergames");
+        assert_eq!(jeu("Moon Sweepers").cible_suppression, coll.join("5288"));
+        assert_eq!(jeu("Well Dweller").cible_suppression, coll.join("5132"));
+        let underkeep = jeu("Underkeep");
+        assert_eq!(underkeep.cible_suppression, coll.join("5329"));
+        assert!(underkeep.exe.ends_with("underkeep.exe"));
+        assert!(underkeep.coche);
+        let ck3 = jeu("Crusader Kings III");
+        assert_eq!(ck3.cible_suppression, base.join("Crusader Kings III"));
+        assert!(r.iter().all(|c| c.cible_suppression != coll), "{r:?}");
+
+        assert_eq!(
+            dossier_du_jeu(&coll, &coll.join("5132/Well Dweller/Well Dweller/WellDweller.exe")),
+            Some(coll.join("5132"))
+        );
+        assert_eq!(
+            dossier_du_jeu(&base.join("Crusader Kings III"), &base.join("Crusader Kings III/binaries/ck3.exe")),
+            Some(base.join("Crusader Kings III"))
+        );
         let _ = fs::remove_dir_all(&base);
     }
 

@@ -178,6 +178,8 @@ pub struct App {
     suppressions: Vec<Receiver<Result<String, String>>>,
     parties: Vec<PartieEnCours>,
     reduire_a: Option<Instant>,
+    /// La taille de fenêtre mémorisée a été vérifiée au premier affichage.
+    fenetre_verifiee: bool,
     /// Une modification attend la fin d'un glisser pour être enregistrée.
     sauvegarde_differee: bool,
     sauvegardes: Vec<InfoSauvegarde>,
@@ -205,8 +207,10 @@ impl App {
 
         let icones = ChargeurIcones::nouveau(ctx, &dossiers);
         let cle_sgdb = steamgriddb::lire_cle(&dossiers);
+        let mut bib = Bibliotheque::nouvelle(dossiers, config);
+        let dossiers_repares = bib.reparer_dossiers_collections();
         let mut app = Self {
-            bib: Bibliotheque::nouvelle(dossiers, config),
+            bib,
             icones,
             vue: Vue::Bibliotheque,
             recherche: String::new(),
@@ -225,6 +229,7 @@ impl App {
             suppressions: Vec::new(),
             parties: Vec::new(),
             reduire_a: None,
+            fenetre_verifiee: false,
             sauvegarde_differee: false,
             sauvegardes: Vec::new(),
             manette: manette::demarrer(ctx.clone()),
@@ -238,6 +243,9 @@ impl App {
             lot_visuels: None,
             maj: mises_a_jour::EtatMaj::Inconnu,
         };
+        if dossiers_repares > 0 {
+            app.sauver();
+        }
         if app.bib.config.verifier_maj {
             app.chercher_maj(ctx, false);
         }
@@ -654,6 +662,32 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             }
+        }
+    }
+
+    /// Au premier affichage, rend une taille normale à une fenêtre minuscule.
+    ///
+    /// eframe mémorise la géométrie même quand la fenêtre est réduite (elle
+    /// l'est pendant une partie) : Windows donne alors une taille nulle, que
+    /// le lancement suivant restaure en 64 × 64 sans tenir compte du minimum.
+    fn verifier_taille_fenetre(&mut self, ctx: &egui::Context) {
+        if self.fenetre_verifiee {
+            return;
+        }
+        self.fenetre_verifiee = true;
+        let (interieur, ecran, reduite) = ctx.input(|i| {
+            let v = i.viewport();
+            (v.inner_rect, v.monitor_size, v.minimized == Some(true))
+        });
+        let Some(interieur) = interieur else { return };
+        if reduite || !fenetre_trop_petite(interieur.size()) {
+            return;
+        }
+        let taille = egui::Vec2::from(theme::TAILLE_FENETRE);
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(taille));
+        if let Some(ecran) = ecran {
+            let coin = ((ecran - taille) / 2.0).max(egui::Vec2::ZERO);
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(coin.to_pos2()));
         }
     }
 
@@ -1098,7 +1132,7 @@ impl App {
     fn tuile(&mut self, ui: &mut egui::Ui, id: u64, taille: Vec2, actions: &mut Vec<Action>) {
         let p = theme::p();
         let manquant = self.bib.manquants.contains(&id);
-        let cote = self.bib.config.taille_tuile;
+        let cote = taille.x - contenu::MARGE_TUILE.x;
 
         let (rect, reponse) = ui.allocate_exact_size(taille, Sense::click());
         if !ui.is_rect_visible(rect) {
@@ -1126,7 +1160,7 @@ impl App {
 
         let zone_icone = egui::Rect::from_min_size(
             rect.min + Vec2::new(12.0, 10.0),
-            Vec2::new(cote, taille.y - 56.0),
+            Vec2::new(cote, taille.y - contenu::MARGE_TUILE.y),
         );
         if self.bib.config.affichage == Affichage::Jaquettes {
             self.dessiner_jaquette(ui, &jeu, zone_icone, manquant);
@@ -1998,6 +2032,12 @@ fn carte(ui: &mut egui::Ui, titre: &str, contenu: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(14.0);
 }
 
+/// Fenêtre plus petite que le minimum autorisé, sur l'un des deux axes.
+fn fenetre_trop_petite(taille: egui::Vec2) -> bool {
+    let [largeur, hauteur] = theme::TAILLE_MIN_FENETRE;
+    taille.x < largeur || taille.y < hauteur
+}
+
 impl eframe::App for App {
     /// Tourne aussi quand la fenêtre est réduite : c'est ici qu'on suit les
     /// parties en cours et qu'on fait revenir le launcher à la fin.
@@ -2028,6 +2068,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         let p = theme::p();
 
+        self.verifier_taille_fenetre(&ctx);
         self.icones.recevoir(&ctx);
         self.suivre_scan();
         self.suivre_suppressions();
@@ -2082,6 +2123,14 @@ impl eframe::App for App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fenetre_minuscule_detectee() {
+        assert!(fenetre_trop_petite(egui::vec2(64.0, 64.0)));
+        assert!(fenetre_trop_petite(egui::vec2(1200.0, 100.0)));
+        assert!(!fenetre_trop_petite(egui::Vec2::from(theme::TAILLE_MIN_FENETRE)));
+        assert!(!fenetre_trop_petite(egui::Vec2::from(theme::TAILLE_FENETRE)));
+    }
 
     #[test]
     fn apercu_des_notes_sur_une_ligne() {

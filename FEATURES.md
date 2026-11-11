@@ -54,6 +54,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Progression du scan et annulation | Fenêtre de scan | [~] | [~] |
 | Bibliothèque Steam reconnue (`steamapps\common`) | Scan | [~] | [~] |
 | Désinstalleurs, redistribuables et outils de plantage écartés | Scan | [~] | [~] |
+| Dossier regroupant plusieurs jeux : chaque jeu détecté séparément | Scan | [~] | [~] |
 | Exe principal pré-coché | Revue du scan | [~] | [x] |
 | Revue : tout cocher, tout décocher, uniquement les principaux | Revue du scan | [~] | [x] |
 | Revue : corriger les noms avant import | Revue du scan | [~] | [~] |
