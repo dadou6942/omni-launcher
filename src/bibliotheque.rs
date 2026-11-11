@@ -536,6 +536,119 @@ mod tests {
         }
     }
 
+    /// Quatre jeux aux noms, dates et temps de jeu tous différents.
+    fn bib_des_tris(nom: &str) -> Bibliotheque {
+        let mut b = bib_test(
+            nom,
+            &[
+                ("bravo", Statut::EnCours, true, Some(300)),
+                ("Alpha", Statut::Aucun, false, None),
+                ("delta", Statut::EnCours, false, Some(300)),
+                ("Charlie", Statut::Termine, true, Some(900)),
+            ],
+        );
+        for (j, (ajout, temps)) in b
+            .config
+            .jeux
+            .iter_mut()
+            .zip([(50, 10), (70, 0), (70, 10), (20, 99)])
+        {
+            j.ajoute_le = ajout;
+            j.temps_jeu = temps;
+        }
+        b
+    }
+
+    #[test]
+    fn chaque_tri_donne_son_ordre() {
+        let mut b = bib_des_tris("ordres");
+        let tout = Section::Tout;
+        let mut ordre = |tri| {
+            b.config.tri = tri;
+            b.lister(filtre(&tout, ""))
+        };
+        // Nom : sans tenir compte de la casse.
+        assert_eq!(ordre(Tri::Nom), vec![2, 1, 4, 3]);
+        // Plus récent d'abord, jamais lancés à la fin, égalités par nom.
+        assert_eq!(ordre(Tri::DernierLancement), vec![4, 1, 3, 2]);
+        // Plus récent d'abord, égalités par identifiant décroissant.
+        assert_eq!(ordre(Tri::DateAjout), vec![3, 2, 1, 4]);
+        // Plus joué d'abord, égalités par nom.
+        assert_eq!(ordre(Tri::TempsDeJeu), vec![4, 1, 3, 2]);
+    }
+
+    #[test]
+    fn recents_ignore_le_tri_choisi_et_les_jamais_lances() {
+        let mut b = bib_des_tris("recents_tri");
+        b.config.tri = Tri::Nom;
+        assert_eq!(b.lister(filtre(&Section::Recents, "")), vec![4, 1, 3]);
+    }
+
+    #[test]
+    fn recherche_sans_casse_tous_les_termes_et_statut() {
+        let mut b = bib_des_tris("recherche");
+        b.config.jeux[3].ajouter_tag("Rétro");
+        let tout = Section::Tout;
+        assert_eq!(b.lister(filtre(&tout, "ALPHA")), vec![2]);
+        assert_eq!(b.lister(filtre(&tout, "  char   RÉTRO ")), vec![4]);
+        assert_eq!(b.lister(filtre(&tout, "a")), vec![2, 1, 4, 3]);
+        let en_cours = Filtre {
+            section: &Section::Favoris,
+            recherche: "",
+            statut: Some(Statut::EnCours),
+        };
+        assert_eq!(b.lister(en_cours), vec![1]);
+        let jeux: Vec<u64> = b.lister_jeux(filtre(&tout, "l")).iter().map(|j| j.id).collect();
+        assert_eq!(jeux, b.lister(filtre(&tout, "l")));
+    }
+
+    #[test]
+    fn favoris_separes_en_gardant_l_ordre() {
+        let b = bib_des_tris("separer");
+        let (favoris, autres) = b.separer_favoris(&[3, 4, 99, 2, 1]);
+        assert_eq!(favoris, vec![4, 1]);
+        assert_eq!(autres, vec![3, 99, 2]);
+    }
+
+    /// Mesure de référence, à lancer à la main :
+    /// `cargo test --release mesure_ -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "mesure de performance, pas une vérification"]
+    fn mesure_lister_et_sauver_sur_1000_jeux() {
+        const JEUX: usize = 1000;
+        const SESSIONS: u64 = 200;
+        const TOURS: u32 = 200;
+        let mut b = bib_test("mesure", &[]);
+        for i in 0..JEUX {
+            let id = b.config.nouvel_id();
+            let exe = PathBuf::from(format!("C:/absent/jeu{i}.exe"));
+            let mut j = Jeu::nouveau(id, format!("Jeu numéro {i:04}"), exe, None);
+            j.favori = i % 7 == 0;
+            for k in 0..SESSIONS {
+                j.ajouter_session(k * 1000, 600);
+            }
+            b.config.jeux.push(j);
+        }
+        let tout = Section::Tout;
+        let chrono = std::time::Instant::now();
+        for _ in 0..TOURS {
+            let ids = b.lister(filtre(&tout, ""));
+            std::hint::black_box(b.separer_favoris(&ids));
+        }
+        println!("lister + separer_favoris : {:?} par appel", chrono.elapsed() / TOURS);
+        let chrono = std::time::Instant::now();
+        for _ in 0..TOURS {
+            std::hint::black_box(b.config.tags());
+        }
+        println!("tags : {:?} par appel", chrono.elapsed() / TOURS);
+        let chrono = std::time::Instant::now();
+        for _ in 0..10 {
+            b.sauver().unwrap();
+        }
+        println!("sauver : {:?} par appel", chrono.elapsed() / 10);
+        let _ = fs::remove_dir_all(&b.dossiers.racine);
+    }
+
     #[test]
     fn liste_triee_par_nom_et_recherche_sur_les_tags() {
         let mut b = bib_test(

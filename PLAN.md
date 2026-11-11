@@ -1,0 +1,72 @@
+# Plan d'optimisation d'Omni Launcher
+
+Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans changement de comportement visible. Branche : `refactor/optimisation`.
+
+État : phase 4 en cours. Étapes 0 faite, 1 presque faite (reste le chronométrage `lister`/`sauver`), 2 commencée (config, tris, filtres, pages XMB faits ; restent scan, stats, sauvegardes, palette, filtres Grille). Mettre à jour la colonne « État » de chaque étape au fil du travail.
+
+## Décisions prises (phase 2)
+
+| Sujet | Décision |
+|---|---|
+| Travail non commité sur `main` | Commité sur `main` avant de créer la branche |
+| Bugs | Corriger ceux qui font perdre des données ; lister les autres dans le rapport |
+| Écriture de `config.json` | Rester synchrone, supprimer les écritures inutiles ; thread dédié seulement si la mesure dépasse 16 ms sur 1 000 jeux, et après accord |
+| Listes recalculées | Optimisations locales ; cache par révision seulement si la mesure le justifie, et après accord |
+| Vérification des fichiers | Corriger le cas « à chaque image » ; démarrage en arrière-plan seulement si mesuré lent, et après accord |
+| Jaquettes | Versions réduites mises en cache dans `cache_icones/` |
+| Structure | Découper `app.rs` et `xmb.rs` en sous-modules de `src/app/`, mutualiser XMB et Grille |
+| Journal | `donnees/omni_launcher.log`, taille plafonnée, sans dépendance |
+| Formatage | Un commit isolé `cargo fmt` |
+| Code mort, docs | Supprimer le code mort confirmé ; fusionner `repo_map.md` dans `ARCHITECTURE.md` ; commiter `CLAUDE.md`, `docs/`, `.claude/` |
+
+## Règles pendant le travail
+
+- Un objectif par commit, message en français, `cargo test` vert (code de sortie vérifié) et `cargo clippy` sans nouvel avertissement après chaque étape.
+- Un test qui casse : corriger l'étape ou l'annuler, jamais contourner le test.
+- Aucune dépendance ajoutée, aucun champ de `config.json` modifié, aucun texte d'interface modifié hors étape 9.
+- Compiler la release avec `--target-dir target/v3` si l'exe tourne.
+
+## Étapes, de la plus sûre à la plus risquée
+
+| N° | Étape | Fichiers | Gain attendu | Vérification | État |
+|---|---|---|---|---|---|
+| 0 | Commit du travail en cours sur `main`, création de la branche | 9 fichiers modifiés | Base propre | `git status` vide, 99 tests verts | fait |
+| 1 | Mesures de départ : démarrage, processeur au repos (bureau et plein écran), temps de `lister` et de `sauver` sur 1 000 jeux, taille de l'exe | aucun (skill `tester-interface`, tests chronométrés) | Chiffres de référence | Tableau noté dans ce fichier | en cours |
+| 2 | Filet de sécurité : tests de caractérisation | modules `#[cfg(test)]` de `bibliotheque.rs`, `config.rs`, `scan.rs`, `stats.rs`, `sauvegarde.rs`, `app/xmb/pages.rs`, `app/palette.rs`, `app/tv.rs` | Comportement figé avant tout changement | Les nouveaux tests passent sur le code inchangé | en cours |
+| 3 | `cargo fmt` | tout `src/` | Diffs lisibles ensuite | Tests verts ; diff de formatage seulement | à faire |
+| 4 | Constantes nommées à la place des valeurs en dur, valeurs identiques | `theme.rs`, `app.rs`, `app/*.rs`, `app/xmb/*.rs`, `scan.rs`, `icons.rs` | Lisibilité, règle de `CLAUDE.md` respectée | Tests verts ; captures avant/après identiques | à faire |
+| 5 | Découpage de `app.rs` (dialogues, revue de scan, tuile, exécution des actions) et de `xmb.rs`, sans changer le code déplacé | `app.rs`, `app/xmb.rs`, nouveaux fichiers dans `src/app/` | Fichiers sous 800 lignes | Compilation, tests verts, déplacements purs dans le diff | à faire |
+| 6 | Suppression de duplication : visuels d'un jeu, texte tronqué, réception de canal, en-tête horloge/manette, tables de touches, liste des introuvables | `app/*.rs`, `app/xmb.rs`, `app/tv.rs`, `bibliotheque.rs` | Moins de code, une seule source par comportement | Tests verts, captures identiques | à faire |
+| 7 | Fonctions longues découpées (`fenetre_dialogue`, `executer`, `parametres`, `appliquer_interne`, `commande_xmb`, `boucle`…) | `app/*.rs`, `app/xmb.rs`, `manette.rs`, `bibliotheque.rs`, `scan.rs` | Fonctions courtes à responsabilité unique | Tests verts, captures identiques | à faire |
+| 8 | Code mort supprimé après confirmation par le compilateur ; commentaires périmés corrigés ; commentaires `SAFETY` sur les blocs `unsafe` | `app.rs`, `app/barre.rs`, `app/contenu.rs`, `app/xmb.rs`, `app/tv.rs`, `platform.rs` | Code plus petit et plus juste | Compilation sans avertissement, tests verts | à faire |
+| 9 | Erreurs avalées traitées et journal `omni_launcher.log` ; bugs de perte de données : config illisible, suppression avant corbeille, erreur de sauvegarde recouverte | `config.rs`, `bibliotheque.rs`, `app.rs`, `sauvegarde.rs`, `icons.rs`, `manette.rs`, nouveau `journal.rs` | Plus de perte silencieuse, diagnostic possible | Un test par bug, écrit avant la correction | à faire |
+| 10 | I/O inutiles : une écriture pour un retrait groupé, clé non réécrite si inchangée, `is_file` et comparaison d'import calculés à l'ouverture du dialogue | `app.rs`, `bibliotheque.rs`, `app/visuels.rs` | Plus de gel dans ces dialogues | Tests verts, mesure avant/après | à faire |
+| 11 | Calculs par image : index `id → jeu`, emprunts au lieu de clones de `Jeu`, minuscules calculées une fois, `filtres_tv` et `separer_favoris` appelés une fois, `tags()` hors des boucles | `bibliotheque.rs`, `config.rs`, `app.rs`, `app/contenu.rs`, `app/liste.rs`, `app/detail.rs`, `app/tv.rs`, `app/xmb.rs`, `app/xmb/pages.rs`, `stats.rs` | Moins de processeur sur grosse bibliothèque | Tests de caractérisation (ordre et contenu identiques), `perf.py` avant/après | à faire |
+| 12 | Cache disque des jaquettes et bannières réduites dans `cache_icones/` | `icons.rs` | Images affichées plus vite après le premier lancement | Tests du cache (clé, invalidation par date et taille), captures identiques | à faire |
+| 13 | Conditionnel, après mesure et accord : écriture en thread dédié, cache par révision, vérification du démarrage en arrière-plan | `config.rs`, `bibliotheque.rs`, `app.rs` | Selon la mesure | Décidé au cas par cas | en attente |
+| 14 | Documentation : `README.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `CHANGELOG.md`, `.gitignore`, `.claude/settings.json` | fichiers cités, `docs/repo_map.md` supprimé | Reprise facile par un humain ou une IA | Relecture, commandes du `CLAUDE.md` exécutées | à faire |
+| 15 | Vérification et rapport : `FEATURES.md` repassé point par point, build release, mesures finales, checklist manuelle | aucun | Preuve que rien n'a changé | Tableau avant/après | à faire |
+
+## Mesures
+
+À remplir à l'étape 1, puis à l'étape 15.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Taille de l'exe | 10 253 312 octets | |
+| Tests | 99 réussis, 2 ignorés (111 après le filet de sécurité) | |
+| Démarrage jusqu'à la fenêtre (1 000 jeux) | 122 à 141 ms (bureau), 111 à 119 ms (plein écran) | |
+| Processeur au repos, bureau | 0 à 1 % d'un cœur, 144 Mo | |
+| Processeur au repos, plein écran | 6 à 7 % d'un cœur, 225 Mo | |
+| `lister` sur 1 000 jeux | à mesurer : `cargo test --release mesure_ -- --ignored --nocapture` | |
+| `sauver` sur 1 000 jeux | | |
+
+## Bugs connus laissés tels quels (à reporter dans le rapport)
+
+« 1 jeux » ; compteurs des puces de statut globaux ; lot d'images annoncé « interrompu » à tort ; seconde page de recherche empilée en XMB ; glyphes LB/RB avec une manette PlayStation en Grille ; `Crashlands.exe` écarté par le scan ; nom de manette périmé après débranchement ; glisser-déposer actif sous une modale.
+
+## Idées pour plus tard
+
+- Intégration Steam (manifestes `.acf`, lancement `steam://`).
+- Annulation du scan à l'intérieur d'un dossier, pas seulement entre deux dossiers.
+- Refus d'ouvrir un `config.json` écrit par une version plus récente, au lieu de le traiter comme corrompu.

@@ -738,3 +738,108 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::essais::{app_de_test, config_de_reference, verifier_reference};
+
+    fn ligne(e: &Element) -> String {
+        let visuel = match e.visuel {
+            Visuel::Jeu(id) => format!("jeu {id}"),
+            Visuel::Glyphe(g) => g.to_string(),
+        };
+        let effet = match &e.effet {
+            Effet::Aucun => "-".to_string(),
+            Effet::Action(a) => format!("{a:?}"),
+            Effet::Ouvrir(p) => format!("Ouvrir({p:?})"),
+            Effet::Saisir(titre, initial, s) => format!("Saisir({titre:?}, {initial:?}, {s:?})"),
+            Effet::Interne(i) => format!("{i:?}"),
+        };
+        format!("  {visuel} | {} | {} | {effet}", e.titre, e.detail)
+    }
+
+    fn bloc(titre: &str, elements: &[Element]) -> String {
+        let lignes: Vec<String> = elements.iter().map(ligne).collect();
+        format!("[{titre}]
+{}
+", lignes.join("
+"))
+    }
+
+    /// Tout le contenu du menu plein écran sur la bibliothèque de référence :
+    /// titres, détails, glyphes, effets et ordre des éléments.
+    #[test]
+    fn contenu_des_pages_fige() {
+        let mut app = app_de_test("pages", config_de_reference());
+        app.recherche = "coop".into();
+        let racine = app.bib.dossiers.racine.display().to_string();
+        let mut texte = String::new();
+        for categorie in [
+            Categorie::Jeux,
+            Categorie::Recents,
+            Categorie::Favoris,
+            Categorie::Collections,
+            Categorie::Parametres,
+            Categorie::Quitter,
+        ] {
+            texte += &bloc(&format!("{categorie:?}"), &app.elements_categorie(categorie));
+        }
+        let pages = [
+            Page::Collection("Coop".into()),
+            Page::ParStatut(Statut::EnCours),
+            Page::Recherche,
+            Page::OptionsJeu(1),
+            Page::OptionsJeu(3),
+            Page::StatutJeu(1),
+            Page::TagsJeu(1),
+            Page::ImagesJeu(1),
+            Page::Tri,
+            Page::Bibliotheque,
+            Page::Apparence,
+            Page::Themes,
+            Page::Accents,
+            Page::TaillesTuile,
+            Page::PleinEcran,
+            Page::StyleEcran,
+            Page::ChoixGlyphes,
+            Page::Images,
+            Page::Tags,
+            Page::OptionsTag("Coop".into()),
+            Page::Sauvegardes,
+            Page::Donnees,
+            Page::MisesAJour,
+            Page::Statistiques,
+            Page::Astuces,
+            Page::Revue,
+            Page::Dialogue,
+        ];
+        for p in &pages {
+            let titre = format!("{p:?} : {}", app.titre_page_xmb(p));
+            texte += &bloc(&titre, &app.elements_page(p));
+        }
+        let texte = texte
+            .replace(&racine, "<donnees>")
+            .replace(maj::VERSION_ACTUELLE, "<version>");
+        verifier_reference("src/app/xmb/pages_reference.txt", &texte);
+    }
+
+    #[test]
+    fn bibliotheque_vide_et_recherche_sans_resultat() {
+        let mut app = app_de_test("pages_vide", Config::default());
+        let titres = |e: Vec<Element>| e.into_iter().map(|e| e.titre).collect::<Vec<_>>();
+        assert_eq!(
+            titres(app.elements_categorie(Categorie::Jeux))[0],
+            "Aucun jeu dans la bibliothèque"
+        );
+        assert_eq!(
+            titres(app.elements_categorie(Categorie::Collections)),
+            ["Aucune collection"]
+        );
+        app.recherche = "zzz".into();
+        assert_eq!(
+            titres(app.elements_page(&Page::Recherche)),
+            ["Aucun résultat pour « zzz »"]
+        );
+    }
+}

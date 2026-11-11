@@ -492,6 +492,177 @@ fn dossier_inscriptible(d: &Path) -> bool {
 mod tests {
     use super::*;
 
+    /// Format exact de `config.json` : noms et ordre des champs, variantes
+    /// d'enum, options à `null`. Toute différence casserait la compatibilité
+    /// avec les fichiers des utilisateurs.
+    const JSON_DE_REFERENCE: &str = r#"{
+  "version": 6,
+  "taille_tuile": 140.0,
+  "fermer_apres_lancement": true,
+  "tri": "TempsDeJeu",
+  "affichage": "Jaquettes",
+  "afficher_recents": true,
+  "verifier_maj": true,
+  "barre_repliee": false,
+  "style_plein_ecran": "Xmb",
+  "glyphes": "PlayStation",
+  "fond_anime": true,
+  "sons": true,
+  "demarrer_plein_ecran": false,
+  "bascule_manette": false,
+  "dernier_dossier_scan": null,
+  "theme": "OledNoir",
+  "accent_perso": [
+    10,
+    20,
+    30
+  ],
+  "prochain_id": 2,
+  "jeux": [
+    {
+      "id": 1,
+      "nom": "Jeu",
+      "exe": "C:/Jeux/jeu.exe",
+      "arguments": "-fenetre",
+      "favori": true,
+      "icone_perso": null,
+      "cible_suppression": "C:/Jeux",
+      "ajoute_le": 100,
+      "dernier_lancement": 200,
+      "temps_jeu": 60,
+      "nb_lancements": 1,
+      "sessions": [
+        {
+          "debut": 200,
+          "duree": 60
+        }
+      ],
+      "tags": [
+        "Coop"
+      ],
+      "statut": "AJouer",
+      "notes": "note",
+      "jaquette": "1_jaquette_5.png",
+      "banniere": null
+    }
+  ]
+}"#;
+
+    fn config_de_reference() -> Config {
+        let mut jeu = Jeu::nouveau(
+            1,
+            "Jeu".into(),
+            PathBuf::from("C:/Jeux/jeu.exe"),
+            Some(PathBuf::from("C:/Jeux")),
+        );
+        jeu.arguments = "-fenetre".into();
+        jeu.favori = true;
+        jeu.ajoute_le = 100;
+        jeu.dernier_lancement = Some(200);
+        jeu.nb_lancements = 1;
+        jeu.ajouter_session(200, 60);
+        jeu.ajouter_tag("Coop");
+        jeu.statut = Statut::AJouer;
+        jeu.notes = "note".into();
+        jeu.jaquette = Some("1_jaquette_5.png".into());
+        Config {
+            tri: Tri::TempsDeJeu,
+            affichage: Affichage::Jaquettes,
+            glyphes: Glyphes::PlayStation,
+            theme: Theme::OledNoir,
+            accent_perso: Some([10, 20, 30]),
+            prochain_id: 2,
+            jeux: vec![jeu],
+            ..Config::default()
+        }
+    }
+
+    #[test]
+    fn format_du_fichier_fige() {
+        let json = serde_json::to_string_pretty(&config_de_reference()).unwrap();
+        assert_eq!(json, JSON_DE_REFERENCE);
+    }
+
+    #[test]
+    fn fichier_de_reference_relu_a_l_identique() {
+        let relu = Config::depuis_json(JSON_DE_REFERENCE).unwrap();
+        assert_eq!(relu.jeux, config_de_reference().jeux);
+        assert_eq!(
+            serde_json::to_string_pretty(&relu).unwrap(),
+            JSON_DE_REFERENCE
+        );
+        assert!(!relu.dossiers_a_reparer);
+    }
+
+    #[test]
+    fn fichier_vide_prend_les_valeurs_par_defaut() {
+        let c = Config::depuis_json("{}").unwrap();
+        assert_eq!(c.version, VERSION_CONFIG);
+        assert_eq!(c.taille_tuile, 140.0);
+        assert!(c.fermer_apres_lancement && c.afficher_recents && c.verifier_maj);
+        assert!(c.fond_anime && c.sons);
+        assert!(!c.barre_repliee && !c.demarrer_plein_ecran && !c.bascule_manette);
+        assert_eq!(c.tri, Tri::Nom);
+        assert_eq!(c.affichage, Affichage::Grille);
+        assert_eq!(c.style_plein_ecran, StylePleinEcran::Xmb);
+        assert_eq!(c.glyphes, Glyphes::Auto);
+        assert_eq!(c.theme, Theme::Omni);
+        assert_eq!(c.accent_perso, None);
+        assert_eq!(c.dernier_dossier_scan, None);
+        assert_eq!(c.prochain_id, 1);
+        assert!(c.jeux.is_empty());
+    }
+
+    #[test]
+    fn jeu_minimal_et_champs_inconnus_acceptes() {
+        let c = Config::depuis_json(
+            r#"{"version":4,"inconnu":1,"taille_tuile":999,"prochain_id":1,
+            "jeux":[{"id":7,"nom":"A","exe":"C:/a.exe","futur":true}]}"#,
+        )
+        .unwrap();
+        assert_eq!(c.version, VERSION_CONFIG);
+        assert!(c.dossiers_a_reparer);
+        assert_eq!(c.taille_tuile, TAILLE_TUILE_MAX);
+        assert_eq!(c.prochain_id, 8);
+        let j = &c.jeux[0];
+        assert_eq!((j.temps_jeu, j.nb_lancements, j.ajoute_le), (0, 0, 0));
+        assert_eq!(j.statut, Statut::Aucun);
+        assert!(j.tags.is_empty() && j.sessions.is_empty() && !j.favori);
+    }
+
+    #[test]
+    fn fichier_corrompu_copie_en_bak_et_ecriture_sans_reste() {
+        let dir = std::env::temp_dir().join(format!("omni_test_bak_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let d = Dossiers::depuis_racine(dir.clone());
+        fs::write(&d.config, "{ pas du json").unwrap();
+
+        let c = Config::charger(&d.config);
+        assert!(c.jeux.is_empty());
+        let bak = d.config.with_extension("json.bak");
+        assert_eq!(fs::read_to_string(&bak).unwrap(), "{ pas du json");
+
+        c.sauvegarder(&d.config).unwrap();
+        assert!(!d.config.with_extension("json.tmp").exists());
+        assert!(Config::depuis_json(&fs::read_to_string(&d.config).unwrap()).is_ok());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn emplacements_des_donnees_figes() {
+        let racine = std::env::temp_dir().join(format!("omni_test_dos_{}", std::process::id()));
+        let d = Dossiers::depuis_racine(racine.clone());
+        assert_eq!(d.config, racine.join("config.json"));
+        assert_eq!(d.icones, racine.join("icones"));
+        assert_eq!(d.cache, racine.join("cache_icones"));
+        assert_eq!(d.sauvegardes, racine.join("sauvegardes"));
+        assert_eq!(d.jaquettes, racine.join("jaquettes"));
+        assert_eq!(d.cle_api, racine.join("cle_steamgriddb.txt"));
+        assert!(d.icones.is_dir() && d.cache.is_dir());
+        assert!(d.sauvegardes.is_dir() && d.jaquettes.is_dir());
+        let _ = fs::remove_dir_all(&racine);
+    }
+
     #[test]
     fn aller_retour_json() {
         let dir = std::env::temp_dir().join(format!("omni_test_cfg_{}", std::process::id()));

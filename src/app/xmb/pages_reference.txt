@@ -1,0 +1,179 @@
+[Jeux]
+  jeu 2 | aventure polaire |  | Lancer(2)
+  jeu 1 | Cité Néon |  | Lancer(1)
+  jeu 4 | Dernier Train |  | Lancer(4)
+  jeu 3 | Forêt Perdue |  | Lancer(3)
+[Recents]
+  jeu 1 | Cité Néon |  | Lancer(1)
+  jeu 2 | aventure polaire |  | Lancer(2)
+[Favoris]
+  jeu 1 | Cité Néon |  | Lancer(1)
+  jeu 4 | Dernier Train |  | Lancer(4)
+[Collections]
+  🏷 | Coop | 2 jeu(x) | Ouvrir(Collection("Coop"))
+  🏷 | Rétro | 1 jeu(x) | Ouvrir(Collection("Rétro"))
+  • | À jouer | 1 jeu(x) | Ouvrir(ParStatut(AJouer))
+  • | En cours | 1 jeu(x) | Ouvrir(ParStatut(EnCours))
+  • | Terminé | 1 jeu(x) | Ouvrir(ParStatut(Termine))
+[Parametres]
+  🏠 | Bibliothèque | Ajouter, scanner, trier, vérifier | Ouvrir(Bibliotheque)
+  🖼 | Apparence | Thème et couleur d'accent | Ouvrir(Apparence)
+  🎮 | Plein écran et manette | Style, boutons, fond, sons, démarrage | Ouvrir(PleinEcran)
+  🖼 | Jaquettes et bannières | Clé SteamGridDB, images manquantes | Ouvrir(Images)
+  🏷 | Tags | Renommer ou supprimer | Ouvrir(Tags)
+  🗁 | Sauvegardes | Restaurer, exporter, importer | OuvrirSauvegardes
+  ⬆ | Mises à jour | Version <version> | Ouvrir(MisesAJour)
+  🗁 | Données | Dossier des données, cache d'icônes | Ouvrir(Donnees)
+  📊 | Statistiques | Temps de jeu et classements | Ouvrir(Statistiques)
+  ❓ | Astuces |  | Ouvrir(Astuces)
+[Quitter]
+  🏠 | Revenir au mode bureau | Quitte le plein écran | ModeBureau
+  × | Quitter Omni Launcher |  | Quitter
+[Collection("Coop") : Coop]
+  jeu 2 | aventure polaire |  | Lancer(2)
+  jeu 1 | Cité Néon |  | Lancer(1)
+[ParStatut(EnCours) : En cours]
+  jeu 1 | Cité Néon |  | Lancer(1)
+[Recherche : Recherche : coop]
+  jeu 2 | aventure polaire |  | Lancer(2)
+  jeu 1 | Cité Néon |  | Lancer(1)
+[OptionsJeu(1) : Cité Néon]
+  ▶ | Lancer |  | Lancer(1)
+  ⭐ | Retirer des favoris |  | BasculerFavori(1)
+  • | Statut | En cours | Ouvrir(StatutJeu(1))
+  📝 | Notes | Reprendre au chapitre 3 | Saisir("Notes", "Reprendre au chapitre 3", Notes(1))
+  🏷 | Tags | Coop, Rétro | Ouvrir(TagsJeu(1))
+  ✏ | Renommer |  | Saisir("Renommer", "Cité Néon", Renommer(1))
+  🖼 | Jaquette et bannière |  | Ouvrir(ImagesJeu(1))
+  🖼 | Modifier l'icône |  | Ouvrir(Fichiers(Icone(1), None))
+  ⚙ | Arguments de lancement | -fenetre | Saisir("Arguments de lancement", "-fenetre", Arguments(1))
+  🗁 | Ouvrir l'emplacement | C:/absent/cite.exe | OuvrirEmplacement(1)
+  ☰ | Trier la bibliothèque | Nom | Ouvrir(Tri)
+  ➖ | Retirer du launcher | Le jeu reste installé | DemanderRetrait(1)
+  🗑 | Supprimer le jeu du disque | Envoi à la corbeille | DemanderSuppression(1)
+[OptionsJeu(3) : Forêt Perdue]
+  ▶ | Lancer |  | Lancer(3)
+  ⭐ | Ajouter aux favoris |  | BasculerFavori(3)
+  • | Statut | À jouer | Ouvrir(StatutJeu(3))
+  📝 | Notes |  | Saisir("Notes", "", Notes(3))
+  🏷 | Tags |  | Ouvrir(TagsJeu(3))
+  ✏ | Renommer |  | Saisir("Renommer", "Forêt Perdue", Renommer(3))
+  🖼 | Jaquette et bannière |  | Ouvrir(ImagesJeu(3))
+  🖼 | Modifier l'icône |  | Ouvrir(Fichiers(Icone(3), None))
+  ⚙ | Arguments de lancement |  | Saisir("Arguments de lancement", "", Arguments(3))
+  🗁 | Ouvrir l'emplacement | C:/absent/foret.exe | OuvrirEmplacement(3)
+  ☰ | Trier la bibliothèque | Nom | Ouvrir(Tri)
+  ➖ | Retirer du launcher | Le jeu reste installé | DemanderRetrait(3)
+  🗑 | Supprimer le jeu du disque | Envoi à la corbeille | DemanderSuppression(3)
+[StatutJeu(1) : Cité Néon : statut]
+  ○ | Aucun statut |  | Statut(1, Aucun)
+  ○ | À jouer |  | Statut(1, AJouer)
+  ● | En cours |  | Statut(1, EnCours)
+  ○ | Terminé |  | Statut(1, Termine)
+  ○ | Abandonné |  | Statut(1, Abandonne)
+[TagsJeu(1) : Cité Néon : tags]
+  + | Nouveau tag |  | Saisir("Nouveau tag", "", NouveauTag(1))
+  ● | Coop | 2 jeu(x) | BasculerTag(1, "Coop")
+  ● | Rétro | 1 jeu(x) | BasculerTag(1, "Rétro")
+[ImagesJeu(1) : Cité Néon : images]
+  • | SteamGridDB | Ajoutez votre clé dans Paramètres, Jaquettes et bannières | -
+  🖼 | Jaquette : choisir une image | Aucune | Ouvrir(Fichiers(Image(1, Jaquette), None))
+  🖼 | Bannière : choisir une image | Aucune | Ouvrir(Fichiers(Image(1, Banniere), None))
+[Tri : Trier par]
+  ● | Nom |  | ChangerTri(Nom)
+  ○ | Récents |  | ChangerTri(DernierLancement)
+  ○ | Date d'ajout |  | ChangerTri(DateAjout)
+  ○ | Temps de jeu |  | ChangerTri(TempsDeJeu)
+[Bibliotheque : Bibliothèque]
+  • | 4 jeux | Dont 2 favoris | -
+  + | Ajouter un jeu | Choisir un exécutable | Ouvrir(Fichiers(Ajouter, None))
+  🗁 | Scanner un dossier |  | Ouvrir(Fichiers(Scanner, None))
+  🔄 | Re-scanner le dernier dossier | Aucun dossier scanné | Rescanner
+  ☰ | Trier par | Nom | Ouvrir(Tri)
+  ☰ | Taille des tuiles | 140 px | Ouvrir(TaillesTuile)
+  ● | Section « Joués récemment » | Activé | Reglage(Recents)
+  ● | Fermer le launcher à la fin de la partie | En mode bureau uniquement | Reglage(FermerFin)
+  ✔ | Vérifier les jeux introuvables |  | VerifierIntrouvables
+  🗑 | Retirer les jeux introuvables |  | RetirerIntrouvables
+[Apparence : Apparence]
+  🖼 | Thème | Omni | Ouvrir(Themes)
+  ● | Couleur d'accent |  | Ouvrir(Accents)
+[Themes : Thème]
+  ● | Omni |  | ChangerTheme(Omni)
+  ○ | OLED noir |  | ChangerTheme(OledNoir)
+  ○ | Nord |  | ChangerTheme(Nord)
+  ○ | Dracula |  | ChangerTheme(Dracula)
+  ○ | Catppuccin |  | ChangerTheme(Catppuccin)
+  ○ | Synthwave |  | ChangerTheme(Synthwave)
+  ○ | Clair |  | ChangerTheme(Clair)
+[Accents : Couleur d'accent]
+  ● | Couleur du thème |  | Accent(None)
+  ○ | Vert tilleul |  | Accent(Some([222, 255, 154]))
+  ○ | Bleu |  | Accent(Some([90, 169, 255]))
+  ○ | Violet |  | Accent(Some([185, 140, 255]))
+  ○ | Rose |  | Accent(Some([255, 126, 182]))
+  ○ | Orange |  | Accent(Some([255, 168, 90]))
+  ○ | Rouge |  | Accent(Some([255, 107, 107]))
+  ✏ | Couleur libre | Code hexadécimal, par exemple ff8800 | Saisir("Couleur libre", "", Accent)
+[TaillesTuile : Taille des tuiles]
+  ○ | 90 px |  | Taille(90.0)
+  ○ | 120 px |  | Taille(120.0)
+  ● | 140 px |  | Taille(140.0)
+  ○ | 180 px |  | Taille(180.0)
+  ○ | 220 px |  | Taille(220.0)
+[PleinEcran : Plein écran et manette]
+  ☰ | Style du plein écran | Menu XMB | Ouvrir(StyleEcran)
+  🎮 | Boutons affichés | Automatique | Ouvrir(ChoixGlyphes)
+  ● | Fond animé | Activé | Reglage(FondAnime)
+  ● | Sons de navigation | Activé | Reglage(Sons)
+  ○ | Démarrer en plein écran | Désactivé | Reglage(DemarrerPleinEcran)
+  ○ | Plein écran quand une manette est branchée | Désactivé | Reglage(BasculeManette)
+[StyleEcran : Style du plein écran]
+  ● | Menu XMB | Catégories et liste verticale | Style(Xmb)
+  ○ | Grille | Grandes tuiles | Style(Grille)
+[ChoixGlyphes : Boutons affichés]
+  ● | Automatique | Selon la manette branchée | Glyphes(Auto)
+  ○ | Xbox | A, B, X, Y | Glyphes(Xbox)
+  ○ | PlayStation | Croix, rond, carré, triangle | Glyphes(PlayStation)
+[Images : Jaquettes et bannières]
+  ✏ | Clé d'API SteamGridDB | Aucune clé | Saisir("Clé d'API SteamGridDB", "", CleApi)
+  🗁 | Obtenir une clé | Ouvre SteamGridDB dans le navigateur | OuvrirPageCle
+  ⬇ | Récupérer les images manquantes | Prend le premier résultat de chaque jeu | RecupererImages
+[Tags : Tags]
+  🏷 | Coop | 2 jeu(x) | Ouvrir(OptionsTag("Coop"))
+  🏷 | Rétro | 1 jeu(x) | Ouvrir(OptionsTag("Rétro"))
+[OptionsTag("Coop") : Coop]
+  ✏ | Renommer le tag |  | Saisir("Renommer le tag", "Coop", RenommerTag("Coop"))
+  🗑 | Supprimer le tag | Les jeux ne sont pas touchés | SupprimerTag("Coop")
+[Sauvegardes : Sauvegardes]
+  ⬆ | Exporter la bibliothèque | Choisir un dossier | Ouvrir(Fichiers(Exporter, None))
+  ⬇ | Importer une bibliothèque | Choisir un fichier .json | Ouvrir(Fichiers(Importer, None))
+  🗁 | Ouvrir le dossier des sauvegardes |  | OuvrirSauvegardes
+[Donnees : Données]
+  • | Emplacement | <donnees> | -
+  🗁 | Ouvrir le dossier des données |  | OuvrirDonnees
+  🗑 | Vider le cache d'icônes |  | ViderCache
+[MisesAJour : Mises à jour]
+  • | Version installée : <version> |  | -
+  🔄 | Vérifier maintenant |  | VerifierMaj
+  ○ | Vérifier au démarrage | Désactivé | Reglage(VerifierMaj)
+[Statistiques : Statistiques]
+  • | Temps de jeu total | 2 h 10 | -
+  • | 7 derniers jours | 0 min | -
+  • | Parties mesurées | 3 | -
+  • | Jeux joués | 2 / 4 | -
+  • | 14 derniers jours | 0 min | -
+  • | Plus joué : Cité Néon | 2 h | -
+  • | Plus joué : aventure polaire | 10 min | -
+  • | Tag : Coop | 2 h 10 | -
+  • | Tag : Rétro | 2 h | -
+  • | Jeux jamais lancés | 2 | -
+[Astuces : Astuces]
+  • | Options d'un jeu | Bouton d'options sur un jeu | -
+  • | Recherche | Bouton de recherche, avec le clavier virtuel | -
+  • | Catégories | Gâchettes hautes, ou gauche et droite | -
+  • | Suppression | Le dossier du jeu part à la corbeille : c'est récupérable | -
+[Revue : Jeux trouvés]
+
+[Dialogue : Confirmation]
+  × | Annuler |  | FermerDialogue
