@@ -6,6 +6,7 @@
 //!   jamais, les tuiles affichent une lettre en attendant.
 
 use crate::config::{Dossiers, cle_chemin};
+use crate::journal;
 use crate::platform;
 use eframe::egui;
 use std::collections::{HashMap, VecDeque};
@@ -105,7 +106,7 @@ impl ChargeurIcones {
                         let image = match &d.source {
                             Source::Perso(p) => charger_image_fichier(p),
                             Source::Exe(p) => charger_icone_exe(p, &cache),
-                            Source::Visuel(p, max) => decoder_image(p, *max),
+                            Source::Visuel(p, max) => charger_visuel(p, *max, &cache),
                         };
                         if tx
                             .send(Reponse {
@@ -265,15 +266,49 @@ fn fnv1a(donnees: &[u8]) -> u64 {
 }
 
 fn cle_cache(exe: &Path) -> Option<String> {
-    let meta = std::fs::metadata(exe).ok()?;
+    cle_cache_variante(exe, "")
+}
+
+/// Clé de cache d'un fichier : change dès que le fichier est modifié ou
+/// remplacé. `variante` distingue plusieurs images tirées du même fichier ;
+/// vide, elle redonne les noms des icônes déjà en cache.
+fn cle_cache_variante(fichier: &Path, variante: &str) -> Option<String> {
+    let meta = std::fs::metadata(fichier).ok()?;
     let modif = meta
         .modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let texte = format!("{}|{}|{}", cle_chemin(exe), modif, meta.len());
+    let texte = format!("{}|{}|{}{variante}", cle_chemin(fichier), modif, meta.len());
     Some(format!("{:016x}", fnv1a(texte.as_bytes())))
+}
+
+/// Jaquette ou bannière réduite à `max`. La version réduite est gardée dans
+/// le cache : la relire évite de décoder puis de réduire l'original à chaque
+/// lancement. Une image déjà assez petite est lue directement.
+fn charger_visuel(
+    chemin: &Path,
+    max: (u32, u32),
+    dossier_cache: &Path,
+) -> Option<egui::ColorImage> {
+    let variante = format!("|{}x{}", max.0, max.1);
+    let fichier_cache =
+        cle_cache_variante(chemin, &variante).map(|cle| dossier_cache.join(format!("{cle}.png")));
+    if let Some(image) = fichier_cache.as_deref().and_then(lire_image) {
+        return Some(vers_color_image(image.to_rgba8()));
+    }
+
+    let originale = lire_image(chemin)?;
+    if !depasse(&originale, max) {
+        return Some(vers_color_image(originale.to_rgba8()));
+    }
+    let reduite = reduire(originale, max).to_rgba8();
+    if let Some(fichier) = &fichier_cache {
+        let ecriture = reduite.save(fichier);
+        let _ = journal::noter("Écriture d'une image réduite en cache", ecriture);
+    }
+    Some(vers_color_image(reduite))
 }
 
 fn charger_icone_exe(exe: &Path, dossier_cache: &Path) -> Option<egui::ColorImage> {
@@ -287,7 +322,8 @@ fn charger_icone_exe(exe: &Path, dossier_cache: &Path) -> Option<egui::ColorImag
     let brute = platform::extraire_icone(exe, TAILLE_ICONE)?;
     let rgba = image::RgbaImage::from_raw(brute.largeur, brute.hauteur, brute.pixels)?;
     let rgba = rogner_transparence(rgba);
-    let _ = rgba.save(&fichier_cache);
+    let ecriture = rgba.save(&fichier_cache);
+    let _ = journal::noter("Écriture d'une icône en cache", ecriture);
     Some(vers_color_image(rgba))
 }
 
@@ -297,19 +333,32 @@ fn charger_image_fichier(chemin: &Path) -> Option<egui::ColorImage> {
     decoder_image(chemin, (TAILLE_ICONE, TAILLE_ICONE))
 }
 
-fn decoder_image(chemin: &Path, (largeur, hauteur): (u32, u32)) -> Option<egui::ColorImage> {
-    let img = image::ImageReader::open(chemin)
+fn decoder_image(chemin: &Path, max: (u32, u32)) -> Option<egui::ColorImage> {
+    let image = lire_image(chemin)?;
+    let image = if depasse(&image, max) {
+        reduire(image, max)
+    } else {
+        image
+    };
+    Some(vers_color_image(image.to_rgba8()))
+}
+
+fn lire_image(chemin: &Path) -> Option<image::DynamicImage> {
+    image::ImageReader::open(chemin)
         .ok()?
         .with_guessed_format()
         .ok()?
         .decode()
-        .ok()?;
-    let img = if img.width() > largeur || img.height() > hauteur {
-        img.resize(largeur, hauteur, image::imageops::FilterType::Lanczos3)
-    } else {
-        img
-    };
-    Some(vers_color_image(img.to_rgba8()))
+        .ok()
+}
+
+fn depasse(image: &image::DynamicImage, (largeur, hauteur): (u32, u32)) -> bool {
+    image.width() > largeur || image.height() > hauteur
+}
+
+/// Réduit en gardant les proportions, pour tenir dans `max`.
+fn reduire(image: image::DynamicImage, (largeur, hauteur): (u32, u32)) -> image::DynamicImage {
+    image.resize(largeur, hauteur, image::imageops::FilterType::Lanczos3)
 }
 
 /// Les icônes 256 px agrandies depuis une petite source ont souvent une
@@ -374,6 +423,109 @@ pub fn importer_icone(source: &Path, id: u64, dossiers: &Dossiers) -> Result<Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn image_de_test(largeur: u32, hauteur: u32) -> image::RgbaImage {
+        image::RgbaImage::from_fn(largeur, hauteur, |x, y| {
+            image::Rgba([
+                (x * 7 % 256) as u8,
+                (y * 5 % 256) as u8,
+                ((x + y) % 256) as u8,
+                255,
+            ])
+        })
+    }
+
+    fn nb_fichiers(dossier: &Path) -> usize {
+        std::fs::read_dir(dossier).unwrap().flatten().count()
+    }
+
+    #[test]
+    fn visuel_reduit_mis_en_cache_et_relu_a_l_identique() {
+        let dir = std::env::temp_dir().join(format!("omni_test_visuel_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cache = dir.join("cache");
+        std::fs::create_dir_all(&cache).unwrap();
+        let source = dir.join("jaquette.png");
+        image_de_test(320, 480).save(&source).unwrap();
+
+        // Référence : le décodage direct, tel qu'il se faisait sans cache.
+        let direct = decoder_image(&source, JAQUETTE_MAX).unwrap();
+        let premier = charger_visuel(&source, JAQUETTE_MAX, &cache).unwrap();
+        assert_eq!(premier.size, [300, 450]);
+        assert!(
+            premier == direct,
+            "première lecture différente du décodage direct"
+        );
+        assert_eq!(nb_fichiers(&cache), 1);
+
+        // Deuxième appel : même image, relue depuis le cache.
+        let second = charger_visuel(&source, JAQUETTE_MAX, &cache).unwrap();
+        assert!(second == direct, "relecture du cache différente");
+        assert_eq!(nb_fichiers(&cache), 1);
+
+        // Image déjà assez petite pour la taille demandée : lue directement.
+        let grande = charger_visuel(&source, GRANDE_JAQUETTE_MAX, &cache).unwrap();
+        assert_eq!(grande.size, [320, 480]);
+        assert_eq!(nb_fichiers(&cache), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn visuel_absent_puis_remplace() {
+        let dir = std::env::temp_dir().join(format!("omni_test_visuel2_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cache = dir.join("cache");
+        std::fs::create_dir_all(&cache).unwrap();
+        let source = dir.join("banniere.png");
+        assert!(charger_visuel(&source, BANNIERE_MAX, &cache).is_none());
+
+        image_de_test(1000, 320).save(&source).unwrap();
+        let avant = cle_cache_variante(&source, "|960x310").unwrap();
+        assert!(charger_visuel(&source, BANNIERE_MAX, &cache).is_some());
+        // Fichier remplacé (taille différente) : la clé change, l'ancienne
+        // entrée n'est plus relue.
+        image_de_test(980, 330).save(&source).unwrap();
+        assert_ne!(cle_cache_variante(&source, "|960x310").unwrap(), avant);
+        let apres = charger_visuel(&source, BANNIERE_MAX, &cache).unwrap();
+        assert!(apres == decoder_image(&source, BANNIERE_MAX).unwrap());
+        // Les icônes gardent leurs noms de cache d'origine.
+        assert_eq!(cle_cache(&source), cle_cache_variante(&source, ""));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `cargo test --release mesure_ -- --ignored --nocapture`
+    #[test]
+    #[ignore = "mesure de performance, pas une vérification"]
+    fn mesure_chargement_d_une_jaquette() {
+        const TOURS: u32 = 20;
+        let dir = std::env::temp_dir().join(format!("omni_test_visuel3_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cache = dir.join("cache");
+        std::fs::create_dir_all(&cache).unwrap();
+        let source = dir.join("jaquette.jpg");
+        image::DynamicImage::ImageRgba8(image_de_test(600, 900))
+            .to_rgb8()
+            .save(&source)
+            .unwrap();
+        let chrono = std::time::Instant::now();
+        for _ in 0..TOURS {
+            std::hint::black_box(decoder_image(&source, JAQUETTE_MAX));
+        }
+        println!(
+            "jaquette sans cache : {:?} par image",
+            chrono.elapsed() / TOURS
+        );
+        charger_visuel(&source, JAQUETTE_MAX, &cache);
+        let chrono = std::time::Instant::now();
+        for _ in 0..TOURS {
+            std::hint::black_box(charger_visuel(&source, JAQUETTE_MAX, &cache));
+        }
+        println!(
+            "jaquette avec cache : {:?} par image",
+            chrono.elapsed() / TOURS
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn rognage_centre() {
