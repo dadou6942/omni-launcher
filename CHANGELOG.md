@@ -1,0 +1,46 @@
+# Journal des modifications
+
+## Non publié
+
+Optimisation interne. Les fonctionnalités, l'interface et le format de `config.json` ne changent pas.
+
+### Plus rapide
+
+- Statistiques : le calcul d'activité ne convertit plus que les sessions de la période affichée (90 ms à 0,6 ms sur 1 000 jeux de 200 sessions).
+- Bibliothèque : filtrage, tris et favoris recalculés deux à trois fois plus vite.
+- Jaquettes et bannières : la version réduite est gardée dans `cache_icones` (26,7 ms à 3,3 ms par image après le premier affichage).
+- Grille plein écran : les jeux hors de l'écran ne sont plus copiés à chaque image.
+- Dialogues « Retirer les introuvables » et « Importer » : plus d'accès disque ni de comparaison à chaque image.
+- Retrait groupé des jeux introuvables : une seule écriture de `config.json`.
+
+### Corrigé
+
+- Un `config.json` présent mais illisible (verrouillé, mal encodé) n'est plus remplacé par une bibliothèque vide.
+- « Supprimer du disque » : si la mise à la corbeille échoue, le jeu reste dans la bibliothèque.
+- Une erreur d'enregistrement n'est plus recouverte par le message qui suit.
+
+### Ajouté
+
+- Journal de diagnostic `omni_launcher.log` dans le dossier des données, archivé au-delà de 256 Ko.
+
+### Interne
+
+- `app.rs`, `xmb.rs` et `pages.rs` découpés en modules plus courts ; une fonction par boîte de dialogue.
+- Code formaté avec `cargo fmt`.
+- 37 tests ajoutés, dont le format exact de `config.json`, le contenu des menus du plein écran et les commandes de la palette.
+
+## 3.0.0
+
+Nouvelle interface : mode bureau (barre latérale, palette `Ctrl+K`, panneau de détail) et plein écran XMB utilisable à la manette.
+
+## 2.2.0
+
+Jaquettes et bannières, vue liste, « Joués récemment », notes et statut, vérification des mises à jour.
+
+## 2.1.0
+
+Temps de jeu, statistiques, tags, sauvegardes, mode manette et thèmes.
+
+## 2.0.0
+
+Réécriture complète en Rust.

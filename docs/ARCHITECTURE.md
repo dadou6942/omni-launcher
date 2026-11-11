@@ -1,0 +1,88 @@
+# Architecture
+
+Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu immédiat : l'interface est redessinée à chaque image à partir de l'état).
+
+## Modules
+
+| Module | Responsabilité |
+|---|---|
+| `main.rs` | Fenêtre, icône, lancement d'eframe |
+| `config.rs` | Format de `config.json`, migrations, lecture, écriture atomique, emplacements des données |
+| `bibliotheque.rs` | Logique métier : lister, filtrer, trier, ajouter, lancer, retirer, garde-fous de suppression |
+| `scan.rs` | Parcours d'un dossier, exclusion des exécutables parasites, choix de l'exe principal |
+| `partie.rs` | Suivi d'une partie : un fil par jeu lancé, relevé des processus toutes les 3 s |
+| `icons.rs` | Chargement des icônes, jaquettes et bannières en arrière-plan, cache disque |
+| `sauvegarde.rs` | Copie du jour, copies de sécurité, export, import |
+| `stats.rs` | Calculs des statistiques et libellés de durée |
+| `steamgriddb.rs`, `maj.rs`, `reseau.rs` | Images SteamGridDB, version publiée sur GitHub, HTTP bloquant |
+| `platform.rs` | Appels Windows : lancement, icônes, processus, corbeille. Seul fichier avec du code `unsafe` |
+| `manette.rs`, `sons.rs` | Lecture de la manette (fil dédié), sons générés |
+| `journal.rs` | Journal de diagnostic `omni_launcher.log` |
+| `theme.rs` | Couleurs, espacements, polices, durées, thèmes |
+| `app.rs` | État `App`, types `Action` et `Dialogue`, boucle d'une image |
+| `app/` | Interface, un fichier par zone (tableau suivant) |
+
+### Interface (`src/app/`)
+
+| Fichier | Contenu |
+|---|---|
+| `actions.rs` | `executer` : effet de chaque `Action`, lancement, suivi des parties, suppression |
+| `ajout.rs` | Ajout d'exécutables, scan, fenêtre de revue |
+| `donnees.rs` | Sauvegardes, export, import |
+| `entrees.rs` | Manette, raccourcis clavier, glisser-déposer |
+| `dialogues.rs` | Une fonction par boîte de dialogue du bureau |
+| `tuile.rs` | Tuile d'un jeu, menu contextuel, infobulle |
+| `barre.rs`, `contenu.rs`, `liste.rs`, `detail.rs` | Barres, grille virtualisée, vue liste, panneau de détail |
+| `palette.rs`, `parametres.rs`, `statistiques.rs`, `visuels.rs`, `mises_a_jour.rs` | Palette `Ctrl+K`, vues et fenêtres correspondantes |
+| `tv.rs` | Plein écran en grille, et aiguillage des commandes vers le style choisi |
+| `xmb.rs` | Plein écran XMB : état, navigation, cadence d'affichage |
+| `xmb/dessin.rs`, `xmb/effets.rs` | Dessin du menu, effets des éléments |
+| `xmb/pages.rs`, `xmb/pages/` | Contenu des pages : types, puis `jeu`, `reglages`, `modales` |
+| `xmb/clavier.rs`, `xmb/fichiers.rs`, `xmb/fond.rs` | Clavier virtuel, navigateur de dossiers, vagues |
+
+## Flux principaux
+
+### Démarrage
+
+1. `Dossiers::detecter` choisit `donnees\` à côté de l'exe, sinon `%APPDATA%\OmniLauncher`.
+2. `Config::lire_fichier` lit `config.json` et distingue quatre cas : lu, absent, invalide (copié en `.bak`), illisible.
+3. `sauvegarde_du_jour` copie la configuration si la copie du jour n'existe pas.
+4. `App::avec_donnees` construit l'état : fils de chargement d'images, vérification des exécutables manquants.
+5. Si l'option est active, un fil cherche une nouvelle version.
+
+### Une image
+
+`logic` traite les parties en cours, la manette et l'enregistrement différé. `ui` dessine la vue et remplit une liste d'`Action`. Les actions sont exécutées en fin d'image par `executer`.
+
+### Scan d'un dossier
+
+Un fil parcourt le dossier (`scan::scanner`) et envoie sa progression par un canal. Le résultat passe par la fenêtre de revue avant import. L'annulation est testée entre deux dossiers de premier niveau.
+
+### Lancement d'un jeu
+
+`Bibliotheque::lancer` vérifie l'exécutable, note les processus déjà présents et lance le jeu. Un fil de `partie.rs` relève ensuite les processus du dossier du jeu : début à la première détection, fin après quatre relevés sans processus. Un jeu vu moins de 60 s puis disparu est attendu jusqu'à 90 s (relais par un autre lanceur). La durée est ajoutée au jeu et enregistrée.
+
+### Images
+
+Les demandes partent dans une file lue par 1 à 4 fils. Les icônes d'exécutable et les jaquettes réduites sont gardées en PNG dans `cache_icones\`, sous une clé qui change quand le fichier source change. Au plus 12 grandes jaquettes restent en mémoire vidéo.
+
+## Décisions de conception
+
+| Décision | Raison |
+|---|---|
+| egui plutôt que Slint ou Tauri | Exe unique, dessin libre pour les vagues, aucune réécriture métier |
+| Logique métier dans `bibliotheque.rs` | Le bureau et le plein écran appellent le même code |
+| Actions collectées puis exécutées en fin d'image | Le dessin emprunte l'état en lecture ; les modifications attendent |
+| Collections = tags | Le format de `config.json` ne change pas |
+| Écriture de `config.json` par fichier temporaire puis renommage | Jamais de fichier à moitié écrit |
+| Écriture refusée si `config.json` existait sans pouvoir être lu | Enregistrer remplacerait la vraie bibliothèque par une bibliothèque vide |
+| Un jeu ne quitte la bibliothèque qu'après sa mise à la corbeille | En cas d'échec, il reste visible là où il est sur le disque |
+| Clé SteamGridDB hors de `config.json` | Elle ne part ni dans les sauvegardes ni dans les exports |
+| Sons générés et joués par l'API Windows | Pas de dépendance audio |
+| Plein écran plafonné à 30 images par seconde au repos | Sans plafond, il occupe un cœur entier |
+| Références de test dans `src/app/*_reference.txt` | Le contenu des menus est figé sans capture d'écran |
+| Écriture de `config.json` sur le fil d'interface | Simple et sûr ; un fil dédié reste à décider (45 ms mesurés sur une très grosse bibliothèque) |
+
+## Données
+
+Tout est dans le dossier des données : `config.json`, `config.json.bak`, `cle_steamgriddb.txt`, `omni_launcher.log`, `icones\`, `jaquettes\`, `cache_icones\`, `sauvegardes\`. Le format exact de `config.json` est figé par le test `format_du_fichier_fige` de `config.rs`.

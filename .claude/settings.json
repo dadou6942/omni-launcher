@@ -1,0 +1,16 @@
+{
+  "enabledPlugins": {
+    "ecc@ecc": false
+  },
+  "permissions": {
+    "deny": [
+      "Read(./target/**)",
+      "Read(./.git/**)",
+      "Read(./donnees/**)",
+      "Read(./Cargo.lock)",
+      "Read(./.venv/**)",
+      "Read(./venv/**)",
+      "Read(./**/__pycache__/**)"
+    ]
+  }
+}

@@ -1,2 +1,18 @@
+# Compilation
 /target
+
+# Données locales de l'application (bibliothèque, clé SteamGridDB, journal)
 /donnees
+
+# Éditeurs et système
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+Desktop.ini
+
+# Python des scripts de test
+__pycache__/
+*.pyc
+.venv/
+venv/
