@@ -1,0 +1,82 @@
+//! Sauvegardes, export et import de la bibliothèque.
+
+use super::*;
+
+impl App {
+    pub(super) fn rafraichir_sauvegardes(&mut self) {
+        self.sauvegardes = sauvegarde::lister(&self.bib.dossiers.sauvegardes);
+    }
+
+    /// Remplace toute la configuration (restauration ou import).
+    pub(super) fn remplacer_config(&mut self, mut nouvelle: Config, ctx: &egui::Context) {
+        if let Err(e) = sauvegarde::sauvegarde_immediate(&self.bib.dossiers, "avant-remplacement") {
+            self.notifier_erreur(format!(
+                "Copie de sécurité impossible, opération annulée : {e}"
+            ));
+            return;
+        }
+        self.bib.oublier_images_absentes(&mut nouvelle);
+        self.bib.config = nouvelle;
+        self.section = Section::Tout;
+        self.filtre_statut = None;
+        self.selection = None;
+        self.renommage = None;
+        self.icones.tout_invalider();
+        self.bib.verifier_manquants();
+        self.appliquer_theme(ctx);
+        self.sauver();
+        self.rafraichir_sauvegardes();
+    }
+
+    pub(super) fn exporter(&mut self) {
+        let nom = format!(
+            "omni_launcher_{}.json",
+            chrono::Local::now().format("%Y-%m-%d")
+        );
+        let Some(chemin) = rfd::FileDialog::new()
+            .set_title("Exporter la bibliothèque")
+            .set_file_name(nom)
+            .add_filter("Configuration Omni Launcher", &["json"])
+            .save_file()
+        else {
+            return;
+        };
+        self.exporter_vers(&chemin);
+    }
+
+    pub(super) fn exporter_vers(&mut self, chemin: &std::path::Path) {
+        match sauvegarde::exporter(&self.bib.config, chemin) {
+            Ok(()) => self.notifier(format!(
+                "Bibliothèque exportée ({} jeux).",
+                self.bib.config.jeux.len()
+            )),
+            Err(e) => self.notifier_erreur(format!("Export impossible : {e}")),
+        }
+    }
+
+    pub(super) fn choisir_import(&mut self) {
+        let Some(chemin) = rfd::FileDialog::new()
+            .set_title("Importer une bibliothèque")
+            .add_filter("Configuration Omni Launcher", &["json"])
+            .pick_file()
+        else {
+            return;
+        };
+        self.lire_import(&chemin);
+    }
+
+    pub(super) fn lire_import(&mut self, chemin: &std::path::Path) {
+        match sauvegarde::lire(chemin) {
+            Ok(config) => {
+                self.dialogue = Some(Dialogue::Importer {
+                    config: Box::new(config),
+                    fichier: chemin
+                        .file_name()
+                        .map(|f| f.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                });
+            }
+            Err(e) => self.notifier_erreur(e),
+        }
+    }
+}

@@ -1,0 +1,369 @@
+//! Exécution des actions de l'utilisateur, lancement des jeux et suivi des parties.
+
+use super::*;
+
+impl App {
+    pub(super) fn executer(&mut self, action: Action, ctx: &egui::Context) {
+        match action {
+            Action::Selectionner(id) => self.selection = Some(id),
+            Action::FermerDetail => self.selection = None,
+            Action::AllerSection(section) => {
+                self.vue = Vue::Bibliotheque;
+                self.section = section;
+                self.filtre_statut = None;
+            }
+            Action::Ouvrir(vue) => {
+                if vue == Vue::Parametres {
+                    self.rafraichir_sauvegardes();
+                }
+                self.vue = vue;
+            }
+            Action::Ajouter => self.choisir_exe(),
+            Action::Scanner => self.choisir_dossier_scan(ctx),
+            Action::Rescanner => match self.bib.config.dernier_dossier_scan.clone() {
+                Some(d) => self.lancer_scan(d, ctx),
+                None => self.notifier("Aucun dossier scanné pour l'instant."),
+            },
+            Action::BasculerPleinEcran => self.commandes.push(Commande::BasculerPleinEcran),
+            Action::BasculerBarre => {
+                self.bib.config.barre_repliee = !self.bib.config.barre_repliee;
+                self.sauver();
+            }
+            Action::Palette => self.palette = Some(palette::EtatPalette::default()),
+            Action::Aide => self.aide_ouverte = true,
+            Action::ChangerAffichage(a) => {
+                self.bib.config.affichage = a;
+                self.sauver();
+            }
+            Action::ChangerTri(t) => {
+                self.bib.config.tri = t;
+                self.sauver();
+            }
+            Action::ChangerTheme(t) => {
+                self.bib.config.theme = t;
+                self.bib.config.accent_perso = None;
+                self.appliquer_theme(ctx);
+                self.sauver();
+            }
+            Action::Exporter => self.exporter(),
+            Action::Importer => self.choisir_import(),
+            Action::VerifierIntrouvables => {
+                self.bib.verifier_manquants();
+                let n = self.bib.manquants.len();
+                self.notifier(match n {
+                    0 => "Tous les jeux sont présents.".to_string(),
+                    n => format!("{n} jeu(x) introuvable(s)."),
+                });
+            }
+            Action::RetirerIntrouvables => {
+                self.bib.verifier_manquants();
+                if self.bib.manquants.is_empty() {
+                    self.notifier("Tous les jeux sont présents.");
+                } else {
+                    self.dialogue = Some(Dialogue::RetirerIntrouvables);
+                }
+            }
+            Action::RecupererImages => {
+                if self.cle_sgdb.trim().is_empty() {
+                    self.notifier("Ajoutez d'abord votre clé SteamGridDB dans les paramètres.");
+                } else {
+                    self.lancer_lot(ctx);
+                }
+            }
+            Action::VerifierMaj => {
+                self.chercher_maj(ctx, true);
+                self.notifier("Recherche d'une mise à jour…");
+            }
+            Action::OuvrirDonnees => {
+                let racine = self.bib.dossiers.racine.clone();
+                if let Err(e) = platform::ouvrir_dossier(&racine) {
+                    self.notifier_erreur(e);
+                }
+            }
+            Action::OuvrirSauvegardes => {
+                let dossier = self.bib.dossiers.sauvegardes.clone();
+                if let Err(e) = platform::ouvrir_dossier(&dossier) {
+                    self.notifier_erreur(e);
+                }
+            }
+            Action::OuvrirPageCle => {
+                if let Err(e) = platform::ouvrir_url(steamgriddb::PAGE_CLE_API) {
+                    self.notifier_erreur(e);
+                }
+            }
+            Action::ViderCache => self.vider_cache(),
+            Action::Quitter => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Action::Lancer(id) => self.lancer(id, ctx),
+            Action::BasculerFavori(id) => {
+                self.bib.basculer_favori(id);
+                self.sauver();
+            }
+            Action::DebuterRenommage(id) => {
+                if let Some(j) = self.bib.jeu(id) {
+                    self.renommage = Some(Renommage {
+                        id,
+                        texte: j.nom.clone(),
+                        premiere_frame: true,
+                    });
+                }
+            }
+            Action::Renommer(id, nom) => {
+                if self.bib.renommer(id, &nom) {
+                    self.sauver();
+                }
+            }
+            Action::ChangerIcone(id) => self.changer_icone(id),
+            Action::RetablirIcone(id) => {
+                self.bib.changer_icone(id, None);
+                self.icones.invalider(id);
+                self.sauver();
+            }
+            Action::OuvrirEmplacement(id) => {
+                if let Some(exe) = self.bib.jeu(id).map(|j| j.exe.clone())
+                    && let Err(e) = platform::ouvrir_dans_explorateur(&exe)
+                {
+                    self.notifier_erreur(format!("Impossible d'ouvrir l'emplacement : {e}"));
+                }
+            }
+            Action::EditerArguments(id) => {
+                if let Some(j) = self.bib.jeu(id) {
+                    self.dialogue = Some(Dialogue::Arguments {
+                        id,
+                        texte: j.arguments.clone(),
+                    });
+                }
+            }
+            Action::EditerTags(id) => {
+                self.dialogue = Some(Dialogue::Tags {
+                    id,
+                    saisie: String::new(),
+                });
+            }
+            Action::EditerNotes(id) => {
+                if let Some(j) = self.bib.jeu(id) {
+                    self.dialogue = Some(Dialogue::Notes {
+                        id,
+                        statut: j.statut,
+                        texte: j.notes.clone(),
+                    });
+                }
+            }
+            Action::EditerVisuels(id) => self.ouvrir_visuels(id),
+            Action::DemanderRetrait(id) => self.dialogue = Some(Dialogue::Retirer(id)),
+            Action::DemanderSuppression(id) => {
+                let Some(jeu) = self.bib.jeu(id) else { return };
+                self.dialogue = Some(match self.bib.verifier_suppression(jeu) {
+                    Ok(cible) => Dialogue::Supprimer { id, cible },
+                    Err(raison) => Dialogue::SuppressionRefusee { id, raison },
+                });
+            }
+        }
+    }
+
+    pub(super) fn lancer(&mut self, id: u64, ctx: &egui::Context) {
+        // Un jeu vient de partir : une touche maintenue ne le relance pas.
+        if self.reduire_a.is_some() {
+            return;
+        }
+        let suivi_existant = self.parties.iter().any(|p| p.id == id);
+        match self.bib.lancer(id, suivi_existant) {
+            Ok(lancement) => {
+                self.sauver();
+                self.notifier(format!("Lancement de « {} »…", lancement.nom));
+                if !suivi_existant {
+                    self.parties.push(PartieEnCours {
+                        id,
+                        nom: lancement.nom,
+                        debut: None,
+                        reception: partie::surveiller(lancement.cible, ctx.clone()),
+                    });
+                }
+                // Le launcher s'efface pendant la partie et revient à la fin.
+                self.reduire_a = Some(Instant::now() + DELAI_REDUCTION);
+                ctx.request_repaint_after(DELAI_REDUCTION);
+            }
+            Err(ErreurLancement::JeuInconnu) => {}
+            Err(ErreurLancement::Introuvable) => self.dialogue = Some(Dialogue::Introuvable(id)),
+            Err(ErreurLancement::Refus { nom, raison }) => {
+                self.notifier_erreur(format!("Impossible de lancer « {nom} » : {raison}"));
+            }
+        }
+    }
+
+    /// Relève les messages des parties en cours. Appelé même quand la
+    /// fenêtre est réduite (voir [`eframe::App::logic`]).
+    pub(super) fn suivre_parties(&mut self, ctx: &egui::Context) {
+        if self.parties.is_empty() {
+            return;
+        }
+        let mut terminees = Vec::new();
+        let mut messages = Vec::new();
+        for (i, p) in self.parties.iter_mut().enumerate() {
+            while let Ok(m) = p.reception.try_recv() {
+                match m {
+                    MsgPartie::Debut(t) => p.debut = Some(t),
+                    MsgPartie::Fin { debut, fin } => {
+                        terminees.push(i);
+                        messages.push((p.id, p.nom.clone(), Some((debut, fin))));
+                    }
+                    MsgPartie::NonDetectee => {
+                        terminees.push(i);
+                        messages.push((p.id, p.nom.clone(), None));
+                    }
+                }
+            }
+        }
+        if terminees.is_empty() {
+            return;
+        }
+        for i in terminees.into_iter().rev() {
+            self.parties.remove(i);
+        }
+
+        for (id, nom, mesure) in messages {
+            // Retour sur le jeu qui vient de se fermer, dans tous les modes.
+            self.selection = Some(id);
+            self.xmb.retrouver_jeu(id);
+            self.tv.retrouver_jeu(id);
+            match mesure {
+                Some((debut, fin)) => {
+                    let duree = fin.saturating_sub(debut);
+                    if let Some(j) = self.bib.config.jeu_mut(id) {
+                        j.ajouter_session(debut, duree);
+                    }
+                    self.sauver();
+                    self.notifier(format!(
+                        "Partie de « {nom} » terminée : {}.",
+                        stats::duree(duree)
+                    ));
+                }
+                None => self.notifier(format!(
+                    "Le temps de jeu de « {nom} » n'a pas pu être mesuré (jeu non détecté)."
+                )),
+            }
+        }
+
+        if self.parties.is_empty() {
+            self.reduire_a = None;
+            // En plein écran, le launcher revient toujours sur le jeu.
+            if self.bib.config.fermer_apres_lancement && !self.mode_tv {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            } else {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            }
+        }
+    }
+
+    /// Enregistre le temps des parties encore en cours (fermeture du launcher).
+    pub(super) fn enregistrer_parties_en_cours(&mut self) {
+        let fin = maintenant();
+        let mut modifie = false;
+        for p in std::mem::take(&mut self.parties) {
+            if let Some(debut) = p.debut
+                && let Some(j) = self.bib.config.jeu_mut(p.id)
+            {
+                j.ajouter_session(debut, fin.saturating_sub(debut));
+                modifie = true;
+            }
+        }
+        if modifie {
+            let _ = self.bib.sauver();
+        }
+    }
+
+    pub(super) fn changer_icone(&mut self, id: u64) {
+        let Some(nom_jeu) = self.bib.jeu(id).map(|j| j.nom.clone()) else {
+            return;
+        };
+        let Some(fichier) = rfd::FileDialog::new()
+            .set_title(format!("Nouvelle icône pour {nom_jeu}"))
+            .add_filter("Images", &["png", "jpg", "jpeg", "ico", "bmp", "webp"])
+            .pick_file()
+        else {
+            return;
+        };
+        self.adopter_icone(id, &fichier);
+    }
+
+    pub(super) fn adopter_icone(&mut self, id: u64, fichier: &std::path::Path) {
+        match icons::importer_icone(fichier, id, &self.bib.dossiers) {
+            Ok(nouveau) => {
+                self.bib.changer_icone(id, Some(nouveau));
+                self.icones.invalider(id);
+                self.sauver();
+            }
+            Err(e) => self.notifier_erreur(e),
+        }
+    }
+
+    pub(super) fn retirer(&mut self, id: u64) {
+        if self.bib.retirer(id).is_some() {
+            self.icones.invalider(id);
+            self.sauver();
+        }
+    }
+
+    pub(super) fn supprimer(&mut self, id: u64, cible: PathBuf, ctx: &egui::Context) {
+        let nom = self.bib.jeu(id).map(|j| j.nom.clone()).unwrap_or_default();
+        let message = format!("Suppression de « {nom} » en cours…");
+        self.retirer(id);
+        let (tx, rx) = channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let r = platform::mettre_a_la_corbeille(&cible)
+                .map(|_| format!("« {nom} » a été mis à la corbeille."))
+                .map_err(|e| format!("Échec de la suppression de « {nom} » : {e}"));
+            let _ = tx.send(r);
+            ctx.request_repaint();
+        });
+        self.suppressions.push(rx);
+        self.notifier(message);
+    }
+
+    pub(super) fn suivre_suppressions(&mut self) {
+        let mut messages = Vec::new();
+        self.suppressions.retain(|rx| match rx.try_recv() {
+            Ok(m) => {
+                messages.push(m);
+                false
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => true,
+            Err(_) => false,
+        });
+        for m in messages {
+            match m {
+                Ok(t) => self.notifier(t),
+                Err(t) => self.notifier_erreur(t),
+            }
+        }
+    }
+
+    pub(super) fn vider_cache(&mut self) {
+        if let Ok(entrees) = std::fs::read_dir(&self.bib.dossiers.cache) {
+            for e in entrees.flatten() {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+        self.icones.tout_invalider();
+        self.notifier("Cache d'icônes vidé, les icônes vont être ré-extraites.");
+    }
+
+    /// Permet de pointer vers le nouvel emplacement d'un jeu déplacé.
+    pub(super) fn relocaliser(&mut self, id: u64) {
+        let Some(fichier) = rfd::FileDialog::new()
+            .set_title("Nouvel emplacement de l'exécutable")
+            .add_filter("Exécutables", &["exe"])
+            .pick_file()
+        else {
+            return;
+        };
+        self.adopter_exe(id, fichier);
+    }
+
+    pub(super) fn adopter_exe(&mut self, id: u64, fichier: PathBuf) {
+        self.bib.relocaliser(id, fichier);
+        self.icones.invalider(id);
+        self.sauver();
+    }
+}

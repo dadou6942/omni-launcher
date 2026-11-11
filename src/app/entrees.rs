@@ -1,0 +1,130 @@
+//! Manette, raccourcis clavier et glisser-déposer.
+
+use super::*;
+
+impl App {
+    /// Relève la manette. Les commandes reçues pendant que le launcher n'a
+    /// pas le focus (en pleine partie, par exemple) sont ignorées.
+    pub(super) fn suivre_manette(&mut self, ctx: &egui::Context) {
+        let actif = ctx.input(|i| {
+            let v = i.viewport();
+            v.focused != Some(false) && v.minimized != Some(true)
+        });
+        while let Ok(m) = self.manette.try_recv() {
+            match m {
+                MsgManette::Connectee(nom, famille) => {
+                    self.manette_connectee = Some((nom, famille));
+                    if self.bib.config.bascule_manette && !self.mode_tv && self.parties.is_empty() {
+                        self.basculer_mode_tv(ctx);
+                    }
+                }
+                MsgManette::Deconnectee => self.manette_connectee = None,
+                MsgManette::Commande(c) if actif => self.commandes.push(c),
+                MsgManette::Commande(_) => {}
+            }
+        }
+    }
+
+    pub(super) fn basculer_mode_tv(&mut self, ctx: &egui::Context) {
+        if self.mode_tv {
+            self.sortir_pages();
+        }
+        self.mode_tv = !self.mode_tv;
+        self.renommage = None;
+        self.palette = None;
+        self.aide_ouverte = false;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.mode_tv));
+        if self.mode_tv {
+            self.tv.entrer();
+        }
+    }
+
+    pub(super) fn raccourcis_bureau(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        let libre = self.dialogue.is_none()
+            && self.palette.is_none()
+            && !self.aide_ouverte
+            && self.scan.is_none()
+            && !self.lot_en_cours()
+            && self.revue.is_none()
+            && self.edition_visuels.is_none();
+        if !libre {
+            return;
+        }
+        let saisie = ctx.memory(|m| m.focused().is_some());
+        ctx.input(|i| {
+            if i.modifiers.command {
+                let raccourcis = [
+                    (Key::K, Action::Palette),
+                    (Key::N, Action::Ajouter),
+                    (Key::O, Action::Scanner),
+                    (Key::B, Action::BasculerBarre),
+                ];
+                for (touche, action) in raccourcis {
+                    if i.key_pressed(touche) {
+                        actions.push(action);
+                    }
+                }
+            } else if i.key_pressed(Key::F1) {
+                actions.push(Action::Aide);
+            } else if !saisie {
+                if i.key_pressed(Key::Enter)
+                    && let Some(id) = self.selection
+                {
+                    actions.push(Action::Lancer(id));
+                }
+                if i.key_pressed(Key::Escape) {
+                    actions.push(Action::FermerDetail);
+                }
+            }
+        });
+    }
+
+    pub(super) fn raccourcis_clavier(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        let (ctrl_f, f11, deposes) = ctx.input(|i| {
+            (
+                i.modifiers.command && i.key_pressed(Key::F),
+                i.key_pressed(Key::F11),
+                i.raw
+                    .dropped_files
+                    .iter()
+                    .map(|f| f.path().to_path_buf())
+                    .filter(|p| !p.as_os_str().is_empty())
+                    .collect::<Vec<_>>(),
+            )
+        });
+        if f11 {
+            self.commandes.push(Commande::BasculerPleinEcran);
+        }
+        if ctrl_f && !self.mode_tv {
+            self.vue = Vue::Bibliotheque;
+            self.focus_recherche = true;
+        }
+        if !self.mode_tv {
+            self.raccourcis_bureau(ctx, actions);
+        }
+        if !deposes.is_empty() {
+            let (dossiers, fichiers): (Vec<PathBuf>, Vec<PathBuf>) =
+                deposes.into_iter().partition(|p| p.is_dir());
+            let exes: Vec<PathBuf> = fichiers
+                .into_iter()
+                .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")))
+                .collect();
+            if !exes.is_empty() {
+                self.ajouter_exes(exes);
+            }
+            if let Some(d) = dossiers.into_iter().next() {
+                self.lancer_scan(d, ctx);
+            }
+        }
+    }
+
+    pub(super) fn traiter_commandes(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        for c in std::mem::take(&mut self.commandes) {
+            if c == Commande::BasculerPleinEcran || (c == Commande::Parametres && !self.mode_tv) {
+                self.basculer_mode_tv(ctx);
+            } else if self.mode_tv {
+                self.commande_tv(c, ctx, actions);
+            }
+        }
+    }
+}
