@@ -1,0 +1,199 @@
+//! Pages qui remplacent les fenêtres du bureau : navigateur de fichiers, revue du scan, confirmations.
+
+use super::*;
+
+impl App {
+    pub(super) fn elements_fichiers(&mut self, but: &But, dossier: Option<&Path>) -> Vec<Element> {
+        let extensions = but.extensions();
+        let entrees: Vec<EntreeFichier> = match self.xmb.cache_fichiers(dossier) {
+            Some(e) => e,
+            None => {
+                let e = match dossier {
+                    Some(d) => fichiers::lister(d, extensions),
+                    None => fichiers::lecteurs(),
+                };
+                self.xmb.memoriser_fichiers(dossier, e.clone());
+                e
+            }
+        };
+        let mut liste = Vec::new();
+        if let (true, Some(d)) = (but.cherche_un_dossier(), dossier) {
+            let titre = match but {
+                But::Exporter => "Exporter ici",
+                _ => "Scanner ce dossier",
+            };
+            liste.push(interne(
+                "✔",
+                titre,
+                d.display().to_string(),
+                Interne::Selection(but.clone(), d.to_path_buf()),
+            ));
+        }
+        liste.extend(entrees.into_iter().map(|e| {
+            let (glyphe, effet) = if e.dossier {
+                ("🗁", Interne::Entrer(but.clone(), e.chemin))
+            } else {
+                ("▶", Interne::Selection(but.clone(), e.chemin))
+            };
+            interne(glyphe, e.nom, "", effet)
+        }));
+        if liste.is_empty() {
+            liste.push(info("Rien à afficher ici", ""));
+        }
+        liste
+    }
+
+    pub(super) fn elements_revue(&self) -> Vec<Element> {
+        let Some(revue) = &self.revue else {
+            return Vec::new();
+        };
+        let n = revue.candidats.iter().filter(|c| c.coche).count();
+        let mut e = vec![
+            interne(
+                "✔",
+                format!("Importer {n} jeu(x)"),
+                "",
+                Interne::ImporterRevue,
+            ),
+            interne("●", "Tout cocher", "", Interne::ToutCocher(true)),
+            interne("○", "Tout décocher", "", Interne::ToutCocher(false)),
+            interne("●", "Uniquement les principaux", "", Interne::Principaux),
+            interne("×", "Annuler", "", Interne::AnnulerRevue),
+        ];
+        e.extend(revue.candidats.iter().enumerate().map(|(i, c)| {
+            let detail = if c.doublon {
+                "Déjà dans la bibliothèque".to_string()
+            } else {
+                format!("{}  ·  Options pour renommer", c.groupe)
+            };
+            let effet = if c.doublon {
+                Effet::Aucun
+            } else {
+                Effet::Interne(Interne::BasculerCandidat(i))
+            };
+            el(coche(c.coche), c.nom.clone(), detail, effet)
+        }));
+        e
+    }
+
+    pub(super) fn elements_dialogue(&self) -> Vec<Element> {
+        let nom = |id: u64| self.bib.jeu(id).map(|j| j.nom.clone()).unwrap_or_default();
+        let annuler = interne("×", "Annuler", "", Interne::FermerDialogue);
+        match &self.dialogue {
+            Some(Dialogue::Retirer(id)) => vec![
+                info(
+                    format!("Retirer « {} » ?", nom(*id)),
+                    "Le jeu reste installé sur votre ordinateur",
+                ),
+                interne("➖", "Retirer", "", Interne::ConfirmerRetrait(*id)),
+                annuler,
+            ],
+            Some(Dialogue::Supprimer { id, cible }) => vec![
+                info(
+                    format!("Supprimer « {} » ?", nom(*id)),
+                    format!("{} part à la corbeille", cible.display()),
+                ),
+                interne(
+                    "🗑",
+                    "Mettre à la corbeille",
+                    "",
+                    Interne::ConfirmerSuppression(*id, cible.clone()),
+                ),
+                annuler,
+            ],
+            Some(Dialogue::SuppressionRefusee { id, raison }) => vec![
+                info(
+                    format!("Suppression de « {} » impossible", nom(*id)),
+                    raison.clone(),
+                ),
+                interne(
+                    "➖",
+                    "Retirer seulement du launcher",
+                    "",
+                    Interne::ConfirmerRetrait(*id),
+                ),
+                action(
+                    "🗁",
+                    "Ouvrir l'emplacement",
+                    "",
+                    Action::OuvrirEmplacement(*id),
+                ),
+                annuler,
+            ],
+            Some(Dialogue::Introuvable(id)) => vec![
+                info(
+                    format!("« {} » est introuvable", nom(*id)),
+                    "L'exécutable n'existe plus",
+                ),
+                page(
+                    "🗁",
+                    "Localiser l'exécutable",
+                    "",
+                    Page::Fichiers(But::Localiser(*id), None),
+                ),
+                interne(
+                    "➖",
+                    "Retirer du launcher",
+                    "",
+                    Interne::ConfirmerRetrait(*id),
+                ),
+                annuler,
+            ],
+            Some(Dialogue::SupprimerTag(t)) => {
+                let n = self.bib.config.jeux.iter().filter(|j| j.a_tag(t)).count();
+                vec![
+                    info(
+                        format!("Retirer le tag « {t} » de {n} jeu(x) ?"),
+                        "Les jeux eux-mêmes ne sont pas touchés",
+                    ),
+                    interne(
+                        "🗑",
+                        "Supprimer le tag",
+                        "",
+                        Interne::ConfirmerSuppressionTag(t.clone()),
+                    ),
+                    annuler,
+                ]
+            }
+            Some(Dialogue::RetirerIntrouvables) => vec![
+                info(
+                    format!(
+                        "Retirer {} jeu(x) introuvable(s) ?",
+                        self.bib.ids_introuvables().len()
+                    ),
+                    "",
+                ),
+                interne("➖", "Retirer", "", Interne::ConfirmerIntrouvables),
+                annuler,
+            ],
+            Some(Dialogue::Restaurer(s)) => vec![
+                info(
+                    format!(
+                        "Restaurer la sauvegarde du {} ?",
+                        sauvegarde::libelle_date(s.date)
+                    ),
+                    "Une copie de l'état actuel est faite avant",
+                ),
+                interne(
+                    "↺",
+                    "Restaurer",
+                    "",
+                    Interne::ConfirmerRestauration(s.chemin.clone()),
+                ),
+                annuler,
+            ],
+            Some(Dialogue::Importer { config, fichier }) => vec![
+                info(format!("« {fichier} » : {} jeu(x)", config.jeux.len()), ""),
+                interne("+", "Ajouter les jeux manquants", "", Interne::ImportFusion),
+                interne(
+                    "↺",
+                    "Tout remplacer",
+                    "Bibliothèque et réglages",
+                    Interne::ImportRemplacer,
+                ),
+                annuler,
+            ],
+            _ => vec![annuler],
+        }
+    }
+}
