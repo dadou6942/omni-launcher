@@ -1,0 +1,47 @@
+[sans saisie]
+  Ajouter un jeu | Ctrl+N | Ajouter
+  Scanner un dossier | Ctrl+O | Scanner
+  Re-scanner le dernier dossier |  | Rescanner
+  Aller à : Bibliothèque |  | AllerSection(Tout)
+  Aller à : Récents |  | AllerSection(Recents)
+  Aller à : Favoris |  | AllerSection(Favoris)
+  Ouvrir les statistiques |  | Ouvrir(Statistiques)
+  Ouvrir les paramètres |  | Ouvrir(Parametres)
+  Mode plein écran | F11 | BasculerPleinEcran
+  Replier ou déplier la barre latérale | Ctrl+B | BasculerBarre
+  Raccourcis clavier | F1 | Aide
+  Vérifier les jeux introuvables |  | VerifierIntrouvables
+  Retirer les jeux introuvables |  | RetirerIntrouvables
+  Récupérer les images manquantes |  | RecupererImages
+  Exporter la bibliothèque |  | Exporter
+  Importer une bibliothèque |  | Importer
+  Ouvrir le dossier des données |  | OuvrirDonnees
+  Ouvrir le dossier des sauvegardes |  | OuvrirSauvegardes
+  Vider le cache d'icônes |  | ViderCache
+  Vérifier les mises à jour |  | VerifierMaj
+  Quitter |  | Quitter
+  Vue : Icônes |  | ChangerAffichage(Grille)
+  Vue : Jaquettes |  | ChangerAffichage(Jaquettes)
+  Vue : Liste |  | ChangerAffichage(Liste)
+  Trier par : Nom |  | ChangerTri(Nom)
+  Trier par : Récents |  | ChangerTri(DernierLancement)
+  Trier par : Date d'ajout |  | ChangerTri(DateAjout)
+  Trier par : Temps de jeu |  | ChangerTri(TempsDeJeu)
+  Thème : Omni |  | ChangerTheme(Omni)
+  Thème : OLED noir |  | ChangerTheme(OledNoir)
+  Thème : Nord |  | ChangerTheme(Nord)
+  Thème : Dracula |  | ChangerTheme(Dracula)
+  Thème : Catppuccin |  | ChangerTheme(Catppuccin)
+  Thème : Synthwave |  | ChangerTheme(Synthwave)
+  Thème : Clair |  | ChangerTheme(Clair)
+  Collection : Coop |  | AllerSection(Collection("Coop"))
+  Collection : Rétro |  | AllerSection(Collection("Rétro"))
+[jeu 1 sélectionné, « favoris »]
+  Cité Néon : Retirer des favoris |  | BasculerFavori(1)
+  Aller à : Favoris |  | AllerSection(Favoris)
+[« foret »]
+  Lancer Forêt Perdue |  | Lancer(3)
+[« theme o »]
+  Thème : Omni |  | ChangerTheme(Omni)
+  Thème : OLED noir |  | ChangerTheme(OledNoir)
+  Thème : Nord |  | ChangerTheme(Nord)

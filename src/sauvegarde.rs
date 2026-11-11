@@ -151,6 +151,36 @@ mod tests {
     }
 
     #[test]
+    fn copie_immediate_nommee_et_filtree() {
+        let dir = std::env::temp_dir().join(format!("omni_test_immediate_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let d = Dossiers::depuis_racine(dir.clone());
+        sauvegarde_immediate(&d, "avant_import").unwrap();
+        assert!(fichiers(&d.sauvegardes).is_empty(), "pas de config, pas de copie");
+
+        Config::default().sauvegarder(&d.config).unwrap();
+        fs::write(d.sauvegardes.join("autre.json"), "{}").unwrap();
+        fs::write(d.sauvegardes.join("config_illisible.json"), "pas du json").unwrap();
+        sauvegarde_immediate(&d, "avant_import").unwrap();
+
+        let liste = lister(&d.sauvegardes);
+        assert_eq!(liste.len(), 2, "seuls les fichiers config_*.json comptent");
+        let nom = |s: &InfoSauvegarde| s.chemin.file_name().unwrap().to_string_lossy().into_owned();
+        let copie = liste.iter().map(nom).find(|n| n.ends_with("_avant_import.json")).unwrap();
+        assert_eq!(copie.len(), "config_2024-01-01_120000_avant_import.json".len());
+        let illisible = liste.iter().find(|s| nom(s) == "config_illisible.json").unwrap();
+        assert_eq!(illisible.nb_jeux, None);
+        assert!(d.sauvegardes.join("autre.json").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn date_de_sauvegarde_lisible() {
+        let ts = Local.with_ymd_and_hms(2024, 3, 9, 7, 5, 0).unwrap().timestamp() as u64;
+        assert_eq!(libelle_date(ts), "09/03/2024 à 07:05");
+    }
+
+    #[test]
     fn export_puis_lecture() {
         let dir = std::env::temp_dir().join(format!("omni_test_export_{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();

@@ -624,6 +624,91 @@ mod tests {
     }
 
     #[test]
+    fn scan_annule_ou_dossier_absent_ne_renvoie_rien() {
+        let base = std::env::temp_dir().join(format!("omni_test_annule_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        assert!(scanner(&base, |_| false, |_, _, _| {}, &AtomicBool::new(false)).is_empty());
+        creer(&base, "Jeu/Jeu.exe", 100);
+        let r = scanner(&base, |_| false, |_, _, _| {}, &AtomicBool::new(true));
+        assert!(r.is_empty(), "{r:?}");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    /// Résultat complet d'un scan, dans l'ordre présenté à l'utilisateur.
+    #[test]
+    fn resultat_du_scan_fige() {
+        let base = std::env::temp_dir().join(format!("omni_test_fige_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        creer(&base, "zeta_jeu/Zeta.exe", 300);
+        creer(&base, "Hollow Knight/hollow_knight.exe", 1000);
+        creer(&base, "Hollow Knight/unins000.exe", 1000);
+        creer(&base, "Stray/Stray.exe", 500);
+        creer(&base, "Stray/Hk_project/Binaries/Win64/Stray-Win64-Shipping.exe", 5000);
+        creer(&base, "Multi/Launcher.exe", 100);
+        creer(&base, "Multi/Game.exe", 9000);
+        creer(&base, "Multi/Editor.exe", 200);
+        creer(&base, "Tetris.exe", 100);
+        creer(&base, "Deja/Deja.exe", 100);
+        let deja = base.join("Deja/Deja.exe");
+        let relatif = |p: &Path| p.strip_prefix(&base).unwrap().to_string_lossy().replace('\\', "/");
+        let mut etapes = Vec::new();
+        let r = scanner(
+            &base,
+            |p| p == deja,
+            |fait, total, nom| etapes.push(format!("{fait}/{total} {nom}")),
+            &AtomicBool::new(false),
+        );
+        let lignes: Vec<String> = r
+            .iter()
+            .map(|c| {
+                format!(
+                    "{} | {} | {} | {} | coche={} doublon={}",
+                    c.nom,
+                    relatif(&c.exe),
+                    relatif(&c.cible_suppression),
+                    c.groupe,
+                    c.coche,
+                    c.doublon
+                )
+            })
+            .collect();
+        assert_eq!(lignes, ATTENDU_SCAN);
+        assert_eq!(etapes, ATTENDU_ETAPES);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    const ATTENDU_SCAN: [&str; 9] = [
+        "Deja | Deja/Deja.exe | Deja | Deja | coche=false doublon=true",
+        "Hollow Knight | Hollow Knight/hollow_knight.exe | Hollow Knight | Hollow Knight | coche=true doublon=false",
+        "Multi | Multi/Game.exe | Multi | Multi | coche=true doublon=false",
+        "Multi – Launcher | Multi/Launcher.exe | Multi | Multi | coche=false doublon=false",
+        "Multi – Editor | Multi/Editor.exe | Multi | Multi | coche=false doublon=false",
+        "Stray | Stray/Stray.exe | Stray | Stray | coche=true doublon=false",
+        "Stray – Stray | Stray/Hk_project/Binaries/Win64/Stray-Win64-Shipping.exe | Stray | Stray | coche=false doublon=false",
+        "Tetris | Tetris.exe | Tetris.exe | (fichiers isolés) | coche=true doublon=false",
+        "zeta jeu | zeta_jeu/Zeta.exe | zeta_jeu | zeta jeu | coche=true doublon=false",
+    ];
+    const ATTENDU_ETAPES: [&str; 7] = [
+        "0/6 Deja",
+        "1/6 Hollow Knight",
+        "2/6 Multi",
+        "3/6 Stray",
+        "4/6 Tetris.exe",
+        "5/6 zeta_jeu",
+        "6/6 ",
+    ];
+
+    #[test]
+    fn noms_embellis() {
+        assert_eq!(embellir_nom("DOOMEternal"), "DOOMEternal");
+        assert_eq!(embellir_nom("game-win64-shipping"), "game");
+        assert_eq!(embellir_nom("My.Game.v1.2"), "My Game v1 2");
+        assert_eq!(embellir_nom("  espace  "), "espace");
+        assert_eq!(embellir_nom("Jeu2Final"), "Jeu2Final");
+        assert_eq!(embellir_nom("x"), "x");
+    }
+
+    #[test]
     fn bibliotheque_steam() {
         let base = std::env::temp_dir().join(format!("omni_test_steam_{}", std::process::id()));
         fs::create_dir_all(base.join("steamapps/common")).unwrap();

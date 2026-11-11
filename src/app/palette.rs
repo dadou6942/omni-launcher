@@ -274,6 +274,44 @@ pub(super) fn tableau_raccourcis(ui: &mut egui::Ui) {
 mod tests {
     use super::*;
 
+    use crate::app::essais::{app_de_test, config_de_reference, verifier_reference};
+
+    fn lignes(entrees: &[EntreePalette]) -> String {
+        entrees
+            .iter()
+            .map(|e| format!("  {} | {} | {:?}\n", e.libelle, e.raccourci, e.action))
+            .collect()
+    }
+
+    /// Commandes de la palette, dans l'ordre : sans saisie, avec un jeu
+    /// sélectionné, puis en tapant le nom d'un jeu.
+    #[test]
+    fn commandes_de_la_palette_figees() {
+        let mut app = app_de_test("palette", config_de_reference());
+        let mut texte = format!("[sans saisie]\n{}", lignes(&app.resultats_palette("")));
+        app.selection = Some(1);
+        texte += &format!(
+            "[jeu 1 sélectionné, « favoris »]\n{}",
+            lignes(&app.resultats_palette("favoris"))
+        );
+        app.selection = None;
+        texte += &format!("[« foret »]\n{}", lignes(&app.resultats_palette("foret")));
+        texte += &format!("[« theme o »]\n{}", lignes(&app.resultats_palette("theme o")));
+        verifier_reference("src/app/palette_reference.txt", &texte);
+    }
+
+    #[test]
+    fn palette_limitee_a_soixante_resultats() {
+        let mut config = Config::default();
+        for i in 0..100 {
+            let id = config.nouvel_id();
+            let exe = PathBuf::from(format!("C:/{i}.exe"));
+            config.jeux.push(Jeu::nouveau(id, format!("Jeu {i}"), exe, None));
+        }
+        let app = app_de_test("palette_max", config);
+        assert_eq!(app.resultats_palette("jeu").len(), RESULTATS_MAX);
+    }
+
     #[test]
     fn tous_les_mots_doivent_correspondre() {
         assert!(correspond("Vérifier les mises à jour", "mises jour"));

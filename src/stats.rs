@@ -114,6 +114,54 @@ mod tests {
     }
 
     #[test]
+    fn durees_aux_limites() {
+        assert_eq!(duree(1), "< 1 min");
+        assert_eq!(duree(59), "< 1 min");
+        assert_eq!(duree(60), "1 min");
+        assert_eq!(duree(3599), "59 min");
+        assert_eq!(duree(3600), "1 h");
+        assert_eq!(duree(100 * 3600 + 60), "100 h 01");
+    }
+
+    #[test]
+    fn il_y_a_a_chaque_palier() {
+        // Midi, pour qu'un changement d'heure ne décale pas le jour.
+        let midi = Local.with_ymd_and_hms(2024, 6, 15, 12, 0, 0).unwrap().timestamp() as u64;
+        let avant = |jours: u64| il_y_a(midi - jours * 86400, midi);
+        assert_eq!(il_y_a(midi + 86400, midi), "aujourd'hui");
+        assert_eq!(avant(1), "hier");
+        assert_eq!(avant(2), "il y a 2 jours");
+        assert_eq!(avant(30), "il y a 30 jours");
+        assert_eq!(avant(31), "il y a 1 mois");
+        assert_eq!(avant(364), "il y a 12 mois");
+        assert_eq!(avant(365), "il y a 1 an(s)");
+        assert_eq!(avant(800), "il y a 2 an(s)");
+    }
+
+    #[test]
+    fn libelles_des_jours() {
+        let jour = |j| libelle_jour(NaiveDate::from_ymd_opt(2024, 1, j).unwrap());
+        assert_eq!(jour(1), "lun. 1");
+        assert_eq!(jour(7), "dim. 7");
+        assert_eq!(jour(31), "mer. 31");
+    }
+
+    #[test]
+    fn classements_a_egalite() {
+        let jeux = vec![
+            jeu(5, &[(1, 100)], &["b", "A"]),
+            jeu(2, &[(1, 100)], &["a"]),
+            jeu(9, &[], &["a"]),
+        ];
+        // Égalité de temps : identifiant croissant ; tag : première écriture gardée.
+        assert_eq!(plus_joues(&jeux, 10), vec![(2, 100), (5, 100)]);
+        assert_eq!(
+            temps_par_tag(&jeux),
+            vec![("A".to_string(), 200), ("b".to_string(), 100)]
+        );
+    }
+
+    #[test]
     fn format_duree() {
         assert_eq!(duree(0), "0 min");
         assert_eq!(duree(30), "< 1 min");

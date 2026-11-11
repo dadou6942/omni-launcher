@@ -2,7 +2,7 @@
 
 Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans changement de comportement visible. Branche : `refactor/optimisation`.
 
-État : phase 4 en cours. Étapes 0 faite, 1 presque faite (reste le chronométrage `lister`/`sauver`), 2 commencée (config, tris, filtres, pages XMB faits ; restent scan, stats, sauvegardes, palette, filtres Grille). Mettre à jour la colonne « État » de chaque étape au fil du travail.
+État : phase 4 en cours. Étapes 0 à 2 faites.
 
 ## Décisions prises (phase 2)
 
@@ -31,8 +31,8 @@ Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans cha
 | N° | Étape | Fichiers | Gain attendu | Vérification | État |
 |---|---|---|---|---|---|
 | 0 | Commit du travail en cours sur `main`, création de la branche | 9 fichiers modifiés | Base propre | `git status` vide, 99 tests verts | fait |
-| 1 | Mesures de départ : démarrage, processeur au repos (bureau et plein écran), temps de `lister` et de `sauver` sur 1 000 jeux, taille de l'exe | aucun (skill `tester-interface`, tests chronométrés) | Chiffres de référence | Tableau noté dans ce fichier | en cours |
-| 2 | Filet de sécurité : tests de caractérisation | modules `#[cfg(test)]` de `bibliotheque.rs`, `config.rs`, `scan.rs`, `stats.rs`, `sauvegarde.rs`, `app/xmb/pages.rs`, `app/palette.rs`, `app/tv.rs` | Comportement figé avant tout changement | Les nouveaux tests passent sur le code inchangé | en cours |
+| 1 | Mesures de départ : démarrage, processeur au repos (bureau et plein écran), temps de `lister` et de `sauver` sur 1 000 jeux, taille de l'exe | aucun (skill `tester-interface`, tests chronométrés) | Chiffres de référence | Tableau noté dans ce fichier | fait |
+| 2 | Filet de sécurité : tests de caractérisation | modules `#[cfg(test)]` de `bibliotheque.rs`, `config.rs`, `scan.rs`, `stats.rs`, `sauvegarde.rs`, `app/xmb/pages.rs`, `app/palette.rs`, `app/tv.rs` | Comportement figé avant tout changement | Les nouveaux tests passent sur le code inchangé | fait |
 | 3 | `cargo fmt` | tout `src/` | Diffs lisibles ensuite | Tests verts ; diff de formatage seulement | à faire |
 | 4 | Constantes nommées à la place des valeurs en dur, valeurs identiques | `theme.rs`, `app.rs`, `app/*.rs`, `app/xmb/*.rs`, `scan.rs`, `icons.rs` | Lisibilité, règle de `CLAUDE.md` respectée | Tests verts ; captures avant/après identiques | à faire |
 | 5 | Découpage de `app.rs` (dialogues, revue de scan, tuile, exécution des actions) et de `xmb.rs`, sans changer le code déplacé | `app.rs`, `app/xmb.rs`, nouveaux fichiers dans `src/app/` | Fichiers sous 800 lignes | Compilation, tests verts, déplacements purs dans le diff | à faire |
@@ -54,12 +54,13 @@ Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans cha
 | Mesure | Avant | Après |
 |---|---|---|
 | Taille de l'exe | 10 253 312 octets | |
-| Tests | 99 réussis, 2 ignorés (111 après le filet de sécurité) | |
+| Tests | 99 réussis, 2 ignorés (123 après le filet de sécurité) | |
 | Démarrage jusqu'à la fenêtre (1 000 jeux) | 122 à 141 ms (bureau), 111 à 119 ms (plein écran) | |
 | Processeur au repos, bureau | 0 à 1 % d'un cœur, 144 Mo | |
 | Processeur au repos, plein écran | 6 à 7 % d'un cœur, 225 Mo | |
-| `lister` sur 1 000 jeux | à mesurer : `cargo test --release mesure_ -- --ignored --nocapture` | |
-| `sauver` sur 1 000 jeux | | |
+| `lister` + `separer_favoris` sur 1 000 jeux | 0,44 ms par appel | |
+| `sauver` sur 1 000 jeux (200 sessions chacun) | 45 ms par appel | |
+| `tags` sur 1 000 jeux | moins de 1 µs | |
 
 ## Bugs connus laissés tels quels (à reporter dans le rapport)
 

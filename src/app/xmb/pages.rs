@@ -761,10 +761,7 @@ mod tests {
 
     fn bloc(titre: &str, elements: &[Element]) -> String {
         let lignes: Vec<String> = elements.iter().map(ligne).collect();
-        format!("[{titre}]
-{}
-", lignes.join("
-"))
+        format!("[{titre}]\n{}\n", lignes.join("\n"))
     }
 
     /// Tout le contenu du menu plein écran sur la bibliothèque de référence :

@@ -30,7 +30,7 @@ impl EtatTv {
     }
 }
 
-#[derive(Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 enum FiltreTv {
     Tous,
     Favoris,
@@ -466,6 +466,42 @@ fn badge(ui: &mut egui::Ui, texte: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use crate::app::essais::{app_de_test, config_de_reference};
+
+    #[test]
+    fn filtres_et_ordre_des_jeux_en_grille() {
+        let mut app = app_de_test("tv", config_de_reference());
+        let filtres: Vec<String> = app.filtres_tv().iter().map(|f| format!("{f:?}")).collect();
+        assert_eq!(
+            filtres,
+            [
+                "Tous",
+                "Favoris",
+                "Statut(AJouer)",
+                "Statut(EnCours)",
+                "Statut(Termine)",
+                "Tag(\"Coop\")",
+                "Tag(\"Rétro\")",
+            ]
+        );
+        // Favoris en tête, puis les autres, chacun trié par nom. Un filtre
+        // hors limites retombe sur « Tous ».
+        let attendus: [&[u64]; 8] = [
+            &[1, 4, 2, 3],
+            &[1, 4],
+            &[3],
+            &[1],
+            &[2],
+            &[1, 2],
+            &[1],
+            &[1, 4, 2, 3],
+        ];
+        for (i, attendu) in attendus.iter().enumerate() {
+            app.tv.filtre = i;
+            assert_eq!(app.ids_tv(), *attendu, "filtre {i}");
+        }
+    }
 
     #[test]
     fn navigation_dans_la_grille() {

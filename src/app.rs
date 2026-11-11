@@ -2178,14 +2178,10 @@ mod essais {
         }
         let attendu = std::fs::read_to_string(&chemin)
             .unwrap_or_default()
-            .replace("
-", "
-");
+            .replace("\r\n", "\n");
         assert!(
             attendu == obtenu,
-            "{chemin_relatif} ne correspond plus.
---- obtenu ---
-{obtenu}"
+            "{chemin_relatif} ne correspond plus.\n--- obtenu ---\n{obtenu}"
         );
     }
 }
