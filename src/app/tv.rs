@@ -414,15 +414,14 @@ impl App {
             );
         }
 
-        let mut job = egui::text::LayoutJob::simple_singleline(
+        let mut job = ligne_tronquee(
             jeu.nom.clone(),
             FontId::new(17.0, theme::gras()),
             if selectionne { p.fg } else { p.fg_muted },
+            rect.width() - 12.0,
+            false,
         );
         job.halign = egui::Align::Center;
-        job.wrap.max_width = rect.width() - 12.0;
-        job.wrap.max_rows = 1;
-        job.wrap.overflow_character = Some('…');
         let galley = ui.painter().layout_job(job);
         peintre.galley(
             egui::pos2(rect.center().x, zone_icone.bottom() + 10.0),

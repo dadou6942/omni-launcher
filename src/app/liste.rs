@@ -52,11 +52,7 @@ fn texte_coupe(
     police: FontId,
     couleur: Color32,
 ) {
-    let mut job = egui::text::LayoutJob::simple_singleline(texte.to_string(), police, couleur);
-    job.wrap.max_width = largeur.max(10.0);
-    job.wrap.max_rows = 1;
-    job.wrap.break_anywhere = true;
-    job.wrap.overflow_character = Some('…');
+    let job = ligne_tronquee(texte.to_string(), police, couleur, largeur.max(10.0), true);
     let galley = ui.painter().layout_job(job);
     peintre.galley(pos, galley, couleur);
 }

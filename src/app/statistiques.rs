@@ -234,15 +234,13 @@ fn barre(ui: &mut egui::Ui, libelle: &str, valeur: u64, max: u64, total: u64) {
         largeur_libelle - 10.0,
     );
     let galley = if galley.rows.len() > 1 {
-        let mut job = egui::text::LayoutJob::simple_singleline(
+        ui.painter().layout_job(ligne_tronquee(
             libelle.to_string(),
             FontId::proportional(14.0),
             p.fg,
-        );
-        job.wrap.max_width = largeur_libelle - 10.0;
-        job.wrap.max_rows = 1;
-        job.wrap.overflow_character = Some('…');
-        ui.painter().layout_job(job)
+            largeur_libelle - 10.0,
+            false,
+        ))
     } else {
         galley
     };

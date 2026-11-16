@@ -123,15 +123,13 @@ impl App {
 
             let taille = melange(theme::POLICE_SECTION, theme::POLICE_XMB, proximite);
             let couleur = p.fg.gamma_multiply(opacite * melange(0.65, 1.0, proximite));
-            let mut job = egui::text::LayoutJob::simple_singleline(
+            let job = ligne_tronquee(
                 e.titre.clone(),
                 FontId::new(taille, theme::gras()),
                 couleur,
+                largeur_texte,
+                true,
             );
-            job.wrap.max_width = largeur_texte;
-            job.wrap.max_rows = 1;
-            job.wrap.break_anywhere = true;
-            job.wrap.overflow_character = Some('…');
             let galley = ui.painter().layout_job(job);
             let hauteur = galley.size().y;
             let detail = match e.visuel {
@@ -148,15 +146,13 @@ impl App {
             };
             peintre.galley(egui::pos2(x, y_titre), galley, couleur);
             if a_detail {
-                let mut job = egui::text::LayoutJob::simple_singleline(
+                let job = ligne_tronquee(
                     detail,
                     FontId::proportional(theme::POLICE_CORPS),
                     p.fg_muted.gamma_multiply(proximite),
+                    largeur_texte,
+                    true,
                 );
-                job.wrap.max_width = largeur_texte;
-                job.wrap.max_rows = 1;
-                job.wrap.break_anywhere = true;
-                job.wrap.overflow_character = Some('…');
                 let galley = ui.painter().layout_job(job);
                 peintre.galley(egui::pos2(x, y + 5.0), galley, p.fg_muted);
             }

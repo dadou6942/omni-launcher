@@ -496,6 +496,23 @@ fn carte(ui: &mut egui::Ui, titre: &str, contenu: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(14.0);
 }
 
+/// Texte sur une seule ligne, terminé par « … » s'il dépasse `largeur`.
+/// `couper_partout` autorise la coupure au milieu d'un mot.
+fn ligne_tronquee(
+    texte: String,
+    police: FontId,
+    couleur: Color32,
+    largeur: f32,
+    couper_partout: bool,
+) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::simple_singleline(texte, police, couleur);
+    job.wrap.max_width = largeur;
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = couper_partout;
+    job.wrap.overflow_character = Some('…');
+    job
+}
+
 /// Fenêtre plus petite que le minimum autorisé, sur l'un des deux axes.
 fn fenetre_trop_petite(taille: egui::Vec2) -> bool {
     let [largeur, hauteur] = theme::TAILLE_MIN_FENETRE;
