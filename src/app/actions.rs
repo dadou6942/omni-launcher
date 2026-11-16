@@ -7,157 +7,198 @@ impl App {
         match action {
             Action::Selectionner(id) => self.selection = Some(id),
             Action::FermerDetail => self.selection = None,
-            Action::AllerSection(section) => {
-                self.vue = Vue::Bibliotheque;
-                self.section = section;
-                self.filtre_statut = None;
-            }
-            Action::Ouvrir(vue) => {
-                if vue == Vue::Parametres {
-                    self.rafraichir_sauvegardes();
-                }
-                self.vue = vue;
-            }
+            Action::AllerSection(section) => self.aller_section(section),
+            Action::Ouvrir(vue) => self.ouvrir_vue(vue),
             Action::Ajouter => self.choisir_exe(),
             Action::Scanner => self.choisir_dossier_scan(ctx),
-            Action::Rescanner => match self.bib.config.dernier_dossier_scan.clone() {
-                Some(d) => self.lancer_scan(d, ctx),
-                None => self.notifier("Aucun dossier scanné pour l'instant."),
-            },
+            Action::Rescanner => self.rescanner(ctx),
             Action::BasculerPleinEcran => self.commandes.push(Commande::BasculerPleinEcran),
-            Action::BasculerBarre => {
-                self.bib.config.barre_repliee = !self.bib.config.barre_repliee;
-                self.sauver();
-            }
+            Action::BasculerBarre => self.basculer_barre(),
             Action::Palette => self.palette = Some(palette::EtatPalette::default()),
             Action::Aide => self.aide_ouverte = true,
-            Action::ChangerAffichage(a) => {
-                self.bib.config.affichage = a;
-                self.sauver();
-            }
-            Action::ChangerTri(t) => {
-                self.bib.config.tri = t;
-                self.sauver();
-            }
-            Action::ChangerTheme(t) => {
-                self.bib.config.theme = t;
-                self.bib.config.accent_perso = None;
-                self.appliquer_theme(ctx);
-                self.sauver();
-            }
+            Action::ChangerAffichage(affichage) => self.changer_affichage(affichage),
+            Action::ChangerTri(tri) => self.changer_tri(tri),
+            Action::ChangerTheme(theme) => self.changer_theme(theme, ctx),
             Action::Exporter => self.exporter(),
             Action::Importer => self.choisir_import(),
-            Action::VerifierIntrouvables => {
-                self.bib.verifier_manquants();
-                let n = self.bib.manquants.len();
-                self.notifier(match n {
-                    0 => "Tous les jeux sont présents.".to_string(),
-                    n => format!("{n} jeu(x) introuvable(s)."),
-                });
-            }
-            Action::RetirerIntrouvables => {
-                self.bib.verifier_manquants();
-                if self.bib.manquants.is_empty() {
-                    self.notifier("Tous les jeux sont présents.");
-                } else {
-                    self.demander_retrait_introuvables();
-                }
-            }
-            Action::RecupererImages => {
-                if self.cle_sgdb.trim().is_empty() {
-                    self.notifier("Ajoutez d'abord votre clé SteamGridDB dans les paramètres.");
-                } else {
-                    self.lancer_lot(ctx);
-                }
-            }
-            Action::VerifierMaj => {
-                self.chercher_maj(ctx, true);
-                self.notifier("Recherche d'une mise à jour…");
-            }
-            Action::OuvrirDonnees => {
-                let racine = self.bib.dossiers.racine.clone();
-                if let Err(e) = platform::ouvrir_dossier(&racine) {
-                    self.notifier_erreur(e);
-                }
-            }
-            Action::OuvrirSauvegardes => {
-                let dossier = self.bib.dossiers.sauvegardes.clone();
-                if let Err(e) = platform::ouvrir_dossier(&dossier) {
-                    self.notifier_erreur(e);
-                }
-            }
+            Action::VerifierIntrouvables => self.verifier_introuvables(),
+            Action::RetirerIntrouvables => self.proposer_retrait_introuvables(),
+            Action::RecupererImages => self.recuperer_images(ctx),
+            Action::VerifierMaj => self.verifier_maj_a_la_demande(ctx),
+            Action::OuvrirDonnees => self.ouvrir_dossier(self.bib.dossiers.racine.clone()),
+            Action::OuvrirSauvegardes => self.ouvrir_dossier(self.bib.dossiers.sauvegardes.clone()),
             Action::OuvrirPageCle => {
-                if let Err(e) = platform::ouvrir_url(steamgriddb::PAGE_CLE_API) {
-                    self.notifier_erreur(e);
-                }
+                self.signaler_echec(platform::ouvrir_url(steamgriddb::PAGE_CLE_API));
             }
             Action::ViderCache => self.vider_cache(),
             Action::Quitter => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Action::Lancer(id) => self.lancer(id, ctx),
-            Action::BasculerFavori(id) => {
-                self.bib.basculer_favori(id);
-                self.sauver();
-            }
-            Action::DebuterRenommage(id) => {
-                if let Some(j) = self.bib.jeu(id) {
-                    self.renommage = Some(Renommage {
-                        id,
-                        texte: j.nom.clone(),
-                        premiere_frame: true,
-                    });
-                }
-            }
-            Action::Renommer(id, nom) => {
-                if self.bib.renommer(id, &nom) {
-                    self.sauver();
-                }
-            }
+            Action::BasculerFavori(id) => self.basculer_favori(id),
+            Action::DebuterRenommage(id) => self.debuter_renommage(id),
+            Action::Renommer(id, nom) => self.renommer(id, &nom),
             Action::ChangerIcone(id) => self.changer_icone(id),
-            Action::RetablirIcone(id) => {
-                self.bib.changer_icone(id, None);
-                self.icones.invalider(id);
-                self.sauver();
-            }
-            Action::OuvrirEmplacement(id) => {
-                if let Some(exe) = self.bib.jeu(id).map(|j| j.exe.clone())
-                    && let Err(e) = platform::ouvrir_dans_explorateur(&exe)
-                {
-                    self.notifier_erreur(format!("Impossible d'ouvrir l'emplacement : {e}"));
-                }
-            }
-            Action::EditerArguments(id) => {
-                if let Some(j) = self.bib.jeu(id) {
-                    self.dialogue = Some(Dialogue::Arguments {
-                        id,
-                        texte: j.arguments.clone(),
-                    });
-                }
-            }
-            Action::EditerTags(id) => {
-                self.dialogue = Some(Dialogue::Tags {
-                    id,
-                    saisie: String::new(),
-                });
-            }
-            Action::EditerNotes(id) => {
-                if let Some(j) = self.bib.jeu(id) {
-                    self.dialogue = Some(Dialogue::Notes {
-                        id,
-                        statut: j.statut,
-                        texte: j.notes.clone(),
-                    });
-                }
-            }
+            Action::RetablirIcone(id) => self.retablir_icone(id),
+            Action::OuvrirEmplacement(id) => self.ouvrir_emplacement(id),
+            Action::EditerArguments(id) => self.editer_arguments(id),
+            Action::EditerTags(id) => self.editer_tags(id),
+            Action::EditerNotes(id) => self.editer_notes(id),
             Action::EditerVisuels(id) => self.ouvrir_visuels(id),
             Action::DemanderRetrait(id) => self.dialogue = Some(Dialogue::Retirer(id)),
-            Action::DemanderSuppression(id) => {
-                let Some(jeu) = self.bib.jeu(id) else { return };
-                self.dialogue = Some(match self.bib.verifier_suppression(jeu) {
-                    Ok(cible) => Dialogue::Supprimer { id, cible },
-                    Err(raison) => Dialogue::SuppressionRefusee { id, raison },
-                });
-            }
+            Action::DemanderSuppression(id) => self.demander_suppression(id),
         }
+    }
+
+    /// Affiche l'erreur d'une opération qui, réussie, ne demande aucun message.
+    fn signaler_echec(&mut self, resultat: Result<(), String>) {
+        if let Err(e) = resultat {
+            self.notifier_erreur(e);
+        }
+    }
+
+    fn aller_section(&mut self, section: Section) {
+        self.vue = Vue::Bibliotheque;
+        self.section = section;
+        self.filtre_statut = None;
+    }
+
+    fn ouvrir_vue(&mut self, vue: Vue) {
+        if vue == Vue::Parametres {
+            self.rafraichir_sauvegardes();
+        }
+        self.vue = vue;
+    }
+
+    fn rescanner(&mut self, ctx: &egui::Context) {
+        match self.bib.config.dernier_dossier_scan.clone() {
+            Some(d) => self.lancer_scan(d, ctx),
+            None => self.notifier("Aucun dossier scanné pour l'instant."),
+        }
+    }
+
+    fn basculer_barre(&mut self) {
+        self.bib.config.barre_repliee = !self.bib.config.barre_repliee;
+        self.sauver();
+    }
+
+    fn changer_affichage(&mut self, affichage: Affichage) {
+        self.bib.config.affichage = affichage;
+        self.sauver();
+    }
+
+    fn changer_tri(&mut self, tri: Tri) {
+        self.bib.config.tri = tri;
+        self.sauver();
+    }
+
+    fn changer_theme(&mut self, theme: crate::config::Theme, ctx: &egui::Context) {
+        self.bib.config.theme = theme;
+        self.bib.config.accent_perso = None;
+        self.appliquer_theme(ctx);
+        self.sauver();
+    }
+
+    fn verifier_introuvables(&mut self) {
+        self.bib.verifier_manquants();
+        let n = self.bib.manquants.len();
+        self.notifier(match n {
+            0 => "Tous les jeux sont présents.".to_string(),
+            n => format!("{n} jeu(x) introuvable(s)."),
+        });
+    }
+
+    fn proposer_retrait_introuvables(&mut self) {
+        self.bib.verifier_manquants();
+        if self.bib.manquants.is_empty() {
+            self.notifier("Tous les jeux sont présents.");
+        } else {
+            self.demander_retrait_introuvables();
+        }
+    }
+
+    fn recuperer_images(&mut self, ctx: &egui::Context) {
+        if self.cle_sgdb.trim().is_empty() {
+            self.notifier("Ajoutez d'abord votre clé SteamGridDB dans les paramètres.");
+        } else {
+            self.lancer_lot(ctx);
+        }
+    }
+
+    fn verifier_maj_a_la_demande(&mut self, ctx: &egui::Context) {
+        self.chercher_maj(ctx, true);
+        self.notifier("Recherche d'une mise à jour…");
+    }
+
+    fn ouvrir_dossier(&mut self, dossier: PathBuf) {
+        self.signaler_echec(platform::ouvrir_dossier(&dossier));
+    }
+
+    fn basculer_favori(&mut self, id: u64) {
+        self.bib.basculer_favori(id);
+        self.sauver();
+    }
+
+    fn debuter_renommage(&mut self, id: u64) {
+        if let Some(j) = self.bib.jeu(id) {
+            self.renommage = Some(Renommage {
+                id,
+                texte: j.nom.clone(),
+                premiere_frame: true,
+            });
+        }
+    }
+
+    fn renommer(&mut self, id: u64, nom: &str) {
+        if self.bib.renommer(id, nom) {
+            self.sauver();
+        }
+    }
+
+    fn retablir_icone(&mut self, id: u64) {
+        self.bib.changer_icone(id, None);
+        self.icones.invalider(id);
+        self.sauver();
+    }
+
+    fn ouvrir_emplacement(&mut self, id: u64) {
+        if let Some(exe) = self.bib.jeu(id).map(|j| j.exe.clone())
+            && let Err(e) = platform::ouvrir_dans_explorateur(&exe)
+        {
+            self.notifier_erreur(format!("Impossible d'ouvrir l'emplacement : {e}"));
+        }
+    }
+
+    fn editer_arguments(&mut self, id: u64) {
+        if let Some(j) = self.bib.jeu(id) {
+            self.dialogue = Some(Dialogue::Arguments {
+                id,
+                texte: j.arguments.clone(),
+            });
+        }
+    }
+
+    fn editer_tags(&mut self, id: u64) {
+        self.dialogue = Some(Dialogue::Tags {
+            id,
+            saisie: String::new(),
+        });
+    }
+
+    fn editer_notes(&mut self, id: u64) {
+        if let Some(j) = self.bib.jeu(id) {
+            self.dialogue = Some(Dialogue::Notes {
+                id,
+                statut: j.statut,
+                texte: j.notes.clone(),
+            });
+        }
+    }
+
+    fn demander_suppression(&mut self, id: u64) {
+        let Some(jeu) = self.bib.jeu(id) else { return };
+        self.dialogue = Some(match self.bib.verifier_suppression(jeu) {
+            Ok(cible) => Dialogue::Supprimer { id, cible },
+            Err(raison) => Dialogue::SuppressionRefusee { id, raison },
+        });
     }
 
     pub(super) fn lancer(&mut self, id: u64, ctx: &egui::Context) {
