@@ -305,12 +305,7 @@ fn dialogue_tags(
                 .clicked()
             {
                 let t = t.clone();
-                issue.modification = Some(Box::new(move |app, _| {
-                    if let Some(j) = app.bib.config.jeu_mut(id) {
-                        j.retirer_tag(&t);
-                    }
-                    app.sauver();
-                }));
+                issue.modification = Some(Box::new(move |app, _| app.retirer_tag(id, &t)));
             }
         }
     });
@@ -337,12 +332,7 @@ fn dialogue_tags(
     });
     if ajouter && !saisie.trim().is_empty() {
         let t = std::mem::take(saisie);
-        issue.modification = Some(Box::new(move |app, _| {
-            if let Some(j) = app.bib.config.jeu_mut(id) {
-                j.ajouter_tag(&t);
-            }
-            app.sauver();
-        }));
+        issue.modification = Some(Box::new(move |app, _| app.ajouter_tag(id, &t)));
     }
 
     let tous_tags = bibliotheque.tags();
@@ -359,12 +349,7 @@ fn dialogue_tags(
             for t in autres {
                 if puce(ui, &format!("+ {t}"), false).clicked() {
                     let t = t.clone();
-                    issue.modification = Some(Box::new(move |app, _| {
-                        if let Some(j) = app.bib.config.jeu_mut(id) {
-                            j.ajouter_tag(&t);
-                        }
-                        app.sauver();
-                    }));
+                    issue.modification = Some(Box::new(move |app, _| app.ajouter_tag(id, &t)));
                 }
             }
         });
@@ -467,10 +452,7 @@ fn dialogue_supprimer_tag(
     ui.horizontal(|ui| {
         if ui.button("Supprimer le tag").clicked() {
             let t = tag.clone();
-            issue.action = Some(Box::new(move |app, _| {
-                app.bib.config.supprimer_tag(&t);
-                app.sauver();
-            }));
+            issue.action = Some(Box::new(move |app, _| app.supprimer_tag_partout(&t)));
         }
         if ui.button("Annuler").clicked() {
             issue.fermer = true;
@@ -498,12 +480,8 @@ fn dialogue_restaurer(ui: &mut egui::Ui, info: &mut InfoSauvegarde, issue: &mut 
     ui.horizontal(|ui| {
         if ui.button("Restaurer").clicked() {
             let chemin = info.chemin.clone();
-            issue.action = Some(Box::new(move |app, ctx| match sauvegarde::lire(&chemin) {
-                Ok(c) => {
-                    app.remplacer_config(c, ctx);
-                    app.notifier("Sauvegarde restaurée.");
-                }
-                Err(e) => app.notifier_erreur(e),
+            issue.action = Some(Box::new(move |app, ctx| {
+                app.restaurer_sauvegarde(&chemin, ctx)
             }));
         }
         if ui.button("Annuler").clicked() {
@@ -544,12 +522,7 @@ fn dialogue_importer(
             .clicked()
         {
             let c = (**config).clone();
-            issue.action = Some(Box::new(move |app, _| {
-                let n = app.bib.config.fusionner(c);
-                app.sauver();
-                app.bib.verifier_manquants();
-                app.notifier(format!("{n} jeu(x) importé(s)."));
-            }));
+            issue.action = Some(Box::new(move |app, _| app.importer_par_fusion(c)));
         }
         if ui
             .button("Tout remplacer (bibliothèque et réglages)")
@@ -557,8 +530,7 @@ fn dialogue_importer(
         {
             let c = (**config).clone();
             issue.action = Some(Box::new(move |app, ctx| {
-                app.remplacer_config(c, ctx);
-                app.notifier("Bibliothèque importée.");
+                app.importer_par_remplacement(c, ctx)
             }));
         }
         if ui.button("Annuler").clicked() {

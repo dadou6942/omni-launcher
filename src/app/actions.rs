@@ -362,6 +362,26 @@ impl App {
         }
     }
 
+    pub(super) fn ajouter_tag(&mut self, id: u64, tag: &str) {
+        if let Some(j) = self.bib.config.jeu_mut(id) {
+            j.ajouter_tag(tag);
+        }
+        self.sauver();
+    }
+
+    pub(super) fn retirer_tag(&mut self, id: u64, tag: &str) {
+        if let Some(j) = self.bib.config.jeu_mut(id) {
+            j.retirer_tag(tag);
+        }
+        self.sauver();
+    }
+
+    /// Retire un tag de tous les jeux.
+    pub(super) fn supprimer_tag_partout(&mut self, tag: &str) {
+        self.bib.config.supprimer_tag(tag);
+        self.sauver();
+    }
+
     pub(super) fn retirer(&mut self, id: u64) {
         if self.bib.retirer(id).is_some() {
             self.icones.invalider(id);

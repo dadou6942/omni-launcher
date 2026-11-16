@@ -80,4 +80,29 @@ impl App {
             Err(e) => self.notifier_erreur(e),
         }
     }
+
+    /// Remplace la bibliothèque par une sauvegarde.
+    pub(super) fn restaurer_sauvegarde(&mut self, chemin: &std::path::Path, ctx: &egui::Context) {
+        match sauvegarde::lire(chemin) {
+            Ok(config) => {
+                self.remplacer_config(config, ctx);
+                self.notifier("Sauvegarde restaurée.");
+            }
+            Err(e) => self.notifier_erreur(e),
+        }
+    }
+
+    /// Ajoute les jeux d'un fichier importé absents de la bibliothèque.
+    pub(super) fn importer_par_fusion(&mut self, config: Config) {
+        let n = self.bib.config.fusionner(config);
+        self.sauver();
+        self.bib.verifier_manquants();
+        self.notifier(format!("{n} jeu(x) importé(s)."));
+    }
+
+    /// Remplace bibliothèque et réglages par ceux d'un fichier importé.
+    pub(super) fn importer_par_remplacement(&mut self, config: Config, ctx: &egui::Context) {
+        self.remplacer_config(config, ctx);
+        self.notifier("Bibliothèque importée.");
+    }
 }

@@ -63,86 +63,25 @@ impl App {
     pub(super) fn appliquer_interne(&mut self, i: Interne, ctx: &egui::Context) {
         match i {
             Interne::Reglage(r) => self.basculer_reglage(r),
-            Interne::Accent(c) => {
-                self.bib.config.accent_perso = c;
-                self.appliquer_theme(ctx);
-                self.sauver();
-            }
-            Interne::Style(s) => {
-                self.bib.config.style_plein_ecran = s;
-                self.sauver();
-            }
-            Interne::Glyphes(g) => {
-                self.bib.config.glyphes = g;
-                self.sauver();
-            }
-            Interne::Taille(t) => {
-                self.bib.config.taille_tuile = t;
-                self.sauver();
-            }
-            Interne::Statut(id, s) => {
-                self.bib.definir_statut(id, s);
-                self.sauver();
-            }
-            Interne::BasculerTag(id, t) => {
-                if let Some(j) = self.bib.config.jeu_mut(id)
-                    && !j.ajouter_tag(&t)
-                {
-                    j.retirer_tag(&t);
-                }
-                self.sauver();
-            }
-            Interne::SupprimerTag(t) => self.dialogue = Some(Dialogue::SupprimerTag(t)),
-            Interne::ConfirmerSuppressionTag(t) => {
-                self.dialogue = None;
-                self.bib.config.supprimer_tag(&t);
-                self.sauver();
-                self.xmb
-                    .pile
-                    .retain(|n| !matches!(n.page, Page::OptionsTag(_)));
-            }
-            Interne::RetirerImage(id, genre) => {
-                self.bib.changer_visuel(id, genre, None);
-                self.icones.invalider_genre(id, genre);
-                self.sauver();
-            }
+            Interne::Accent(couleur) => self.definir_accent(couleur, ctx),
+            Interne::Style(style) => self.regler(|c| c.style_plein_ecran = style),
+            Interne::Glyphes(glyphes) => self.regler(|c| c.glyphes = glyphes),
+            Interne::Taille(taille) => self.regler(|c| c.taille_tuile = taille),
+            Interne::Statut(id, statut) => self.definir_statut(id, statut),
+            Interne::BasculerTag(id, tag) => self.basculer_tag(id, &tag),
+            Interne::SupprimerTag(tag) => self.dialogue = Some(Dialogue::SupprimerTag(tag)),
+            Interne::ConfirmerSuppressionTag(tag) => self.confirmer_suppression_tag(&tag),
+            Interne::RetirerImage(id, genre) => self.retirer_image(id, genre),
             Interne::Telecharger(id_sgdb) => self.lancer_telechargement(id_sgdb, ctx),
-            Interne::OuvrirSauvegardes => {
-                self.rafraichir_sauvegardes();
-                self.xmb.ouvrir(Page::Sauvegardes);
-            }
+            Interne::OuvrirSauvegardes => self.ouvrir_page_sauvegardes(),
             Interne::OuvrirPageMaj(url) => self.ouvrir_page_maj(&url),
-            Interne::Restaurer(i) => {
-                if let Some(s) = self.sauvegardes.get(i).cloned() {
-                    self.dialogue = Some(Dialogue::Restaurer(s));
-                }
-            }
+            Interne::Restaurer(i) => self.demander_restauration(i),
             Interne::Selection(but, chemin) => self.appliquer_selection(but, chemin, ctx),
-            Interne::Entrer(but, chemin) => {
-                self.xmb.fichiers = None;
-                self.xmb.ouvrir(Page::Fichiers(but, Some(chemin)));
-            }
-            Interne::ToutCocher(valeur) => {
-                if let Some(r) = &mut self.revue {
-                    r.candidats
-                        .iter_mut()
-                        .for_each(|c| c.coche = valeur && !c.doublon);
-                }
-            }
-            Interne::Principaux => {
-                if let Some(r) = &mut self.revue {
-                    cocher_principaux(&mut r.candidats);
-                }
-            }
-            Interne::BasculerCandidat(i) => {
-                if let Some(c) = self.revue.as_mut().and_then(|r| r.candidats.get_mut(i)) {
-                    c.coche = !c.coche;
-                }
-            }
-            Interne::ImporterRevue => {
-                let candidats = self.revue.take().map(|r| r.candidats).unwrap_or_default();
-                self.importer_revue(candidats);
-            }
+            Interne::Entrer(but, chemin) => self.entrer_dans_dossier(but, chemin),
+            Interne::ToutCocher(valeur) => self.cocher_candidats(valeur),
+            Interne::Principaux => self.cocher_candidats_principaux(),
+            Interne::BasculerCandidat(i) => self.basculer_candidat(i),
+            Interne::ImporterRevue => self.importer_candidats_revus(),
             Interne::AnnulerRevue => self.revue = None,
             Interne::ConfirmerRetrait(id) => {
                 self.dialogue = None;
@@ -158,31 +97,103 @@ impl App {
             }
             Interne::ConfirmerRestauration(chemin) => {
                 self.dialogue = None;
-                match sauvegarde::lire(&chemin) {
-                    Ok(c) => {
-                        self.remplacer_config(c, ctx);
-                        self.notifier("Sauvegarde restaurée.");
-                    }
-                    Err(e) => self.notifier_erreur(e),
-                }
+                self.restaurer_sauvegarde(&chemin, ctx);
             }
             Interne::ImportFusion => {
                 if let Some(Dialogue::Importer { config, .. }) = self.dialogue.take() {
-                    let n = self.bib.config.fusionner(*config);
-                    self.sauver();
-                    self.bib.verifier_manquants();
-                    self.notifier(format!("{n} jeu(x) importé(s)."));
+                    self.importer_par_fusion(*config);
                 }
             }
             Interne::ImportRemplacer => {
                 if let Some(Dialogue::Importer { config, .. }) = self.dialogue.take() {
-                    self.remplacer_config(*config, ctx);
-                    self.notifier("Bibliothèque importée.");
+                    self.importer_par_remplacement(*config, ctx);
                 }
             }
             Interne::FermerDialogue => self.dialogue = None,
             Interne::ModeBureau => self.basculer_mode_tv(ctx),
         }
+    }
+
+    /// Change un réglage et l'enregistre.
+    fn regler(&mut self, modifier: impl FnOnce(&mut Config)) {
+        modifier(&mut self.bib.config);
+        self.sauver();
+    }
+
+    fn definir_accent(&mut self, couleur: Option<[u8; 3]>, ctx: &egui::Context) {
+        self.bib.config.accent_perso = couleur;
+        self.appliquer_theme(ctx);
+        self.sauver();
+    }
+
+    fn definir_statut(&mut self, id: u64, statut: Statut) {
+        self.bib.definir_statut(id, statut);
+        self.sauver();
+    }
+
+    /// Ajoute le tag au jeu, ou le retire s'il l'avait déjà.
+    fn basculer_tag(&mut self, id: u64, tag: &str) {
+        if let Some(j) = self.bib.config.jeu_mut(id)
+            && !j.ajouter_tag(tag)
+        {
+            j.retirer_tag(tag);
+        }
+        self.sauver();
+    }
+
+    fn confirmer_suppression_tag(&mut self, tag: &str) {
+        self.dialogue = None;
+        self.supprimer_tag_partout(tag);
+        self.xmb
+            .pile
+            .retain(|n| !matches!(n.page, Page::OptionsTag(_)));
+    }
+
+    fn retirer_image(&mut self, id: u64, genre: Genre) {
+        self.bib.changer_visuel(id, genre, None);
+        self.icones.invalider_genre(id, genre);
+        self.sauver();
+    }
+
+    fn ouvrir_page_sauvegardes(&mut self) {
+        self.rafraichir_sauvegardes();
+        self.xmb.ouvrir(Page::Sauvegardes);
+    }
+
+    fn demander_restauration(&mut self, index: usize) {
+        if let Some(s) = self.sauvegardes.get(index).cloned() {
+            self.dialogue = Some(Dialogue::Restaurer(s));
+        }
+    }
+
+    fn entrer_dans_dossier(&mut self, but: But, chemin: PathBuf) {
+        self.xmb.fichiers = None;
+        self.xmb.ouvrir(Page::Fichiers(but, Some(chemin)));
+    }
+
+    fn cocher_candidats(&mut self, valeur: bool) {
+        if let Some(r) = &mut self.revue {
+            r.candidats
+                .iter_mut()
+                .for_each(|c| c.coche = valeur && !c.doublon);
+        }
+    }
+
+    fn cocher_candidats_principaux(&mut self) {
+        if let Some(r) = &mut self.revue {
+            cocher_principaux(&mut r.candidats);
+        }
+    }
+
+    fn basculer_candidat(&mut self, index: usize) {
+        if let Some(c) = self.revue.as_mut().and_then(|r| r.candidats.get_mut(index)) {
+            c.coche = !c.coche;
+        }
+    }
+
+    fn importer_candidats_revus(&mut self) {
+        let candidats = self.revue.take().map(|r| r.candidats).unwrap_or_default();
+        self.importer_revue(candidats);
     }
 
     pub(super) fn appliquer_saisie(&mut self, saisie: Saisie, texte: String, ctx: &egui::Context) {
