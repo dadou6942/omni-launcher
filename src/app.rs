@@ -729,6 +729,96 @@ mod tests {
         );
     }
 
+    fn texte_notification(app: &App) -> &str {
+        app.notification.as_ref().map_or("", |n| n.texte.as_str())
+    }
+
+    #[test]
+    fn actions_de_navigation_et_de_reglage() {
+        let mut app = app_de_test("actions", config_de_reference());
+        let ctx = egui::Context::default();
+        app.filtre_statut = Some(Statut::EnCours);
+        app.vue = Vue::Statistiques;
+        app.executer(Action::AllerSection(Section::Favoris), &ctx);
+        assert_eq!(app.vue, Vue::Bibliotheque);
+        assert_eq!(app.section, Section::Favoris);
+        assert_eq!(app.filtre_statut, None);
+
+        app.executer(Action::ChangerTri(Tri::TempsDeJeu), &ctx);
+        app.executer(Action::ChangerAffichage(Affichage::Liste), &ctx);
+        app.executer(Action::BasculerBarre, &ctx);
+        let relue = Config::charger(&app.bib.dossiers.config);
+        assert_eq!(relue.tri, Tri::TempsDeJeu);
+        assert_eq!(relue.affichage, Affichage::Liste);
+        assert!(relue.barre_repliee);
+
+        app.executer(Action::VerifierIntrouvables, &ctx);
+        assert_eq!(texte_notification(&app), "4 jeu(x) introuvable(s).");
+        app.executer(Action::Rescanner, &ctx);
+        assert_eq!(
+            texte_notification(&app),
+            "Aucun dossier scanné pour l'instant."
+        );
+        app.executer(Action::RecupererImages, &ctx);
+        assert!(texte_notification(&app).starts_with("Ajoutez d'abord votre clé SteamGridDB"));
+    }
+
+    #[test]
+    fn actions_sur_un_jeu() {
+        let mut app = app_de_test("actions_jeu", config_de_reference());
+        let ctx = egui::Context::default();
+        app.executer(Action::BasculerFavori(3), &ctx);
+        app.executer(Action::Renommer(3, "Forêt Retrouvée".into()), &ctx);
+        app.executer(Action::Selectionner(3), &ctx);
+        assert_eq!(app.selection, Some(3));
+        let relue = Config::charger(&app.bib.dossiers.config);
+        let jeu = relue.jeux.iter().find(|j| j.id == 3).unwrap();
+        assert!(jeu.favori);
+        assert_eq!(jeu.nom, "Forêt Retrouvée");
+
+        app.executer(Action::EditerNotes(1), &ctx);
+        assert!(matches!(
+            &app.dialogue,
+            Some(Dialogue::Notes { id: 1, statut: Statut::EnCours, texte }) if texte == "Reprendre au chapitre 3"
+        ));
+        app.executer(Action::EditerArguments(1), &ctx);
+        assert!(matches!(
+            &app.dialogue,
+            Some(Dialogue::Arguments { id: 1, texte }) if texte == "-fenetre"
+        ));
+        app.executer(Action::DemanderRetrait(2), &ctx);
+        assert!(matches!(app.dialogue, Some(Dialogue::Retirer(2))));
+    }
+
+    #[test]
+    fn tags_ajoutes_retires_et_supprimes_partout() {
+        let mut app = app_de_test("tags", config_de_reference());
+        app.ajouter_tag(3, "Coop");
+        app.retirer_tag(1, "Rétro");
+        let tags = |app: &App| app.bib.config.tags();
+        assert_eq!(tags(&app), vec![("Coop".to_string(), 3)]);
+        app.supprimer_tag_partout("coop");
+        assert!(tags(&app).is_empty());
+        assert!(Config::charger(&app.bib.dossiers.config).tags().is_empty());
+    }
+
+    #[test]
+    fn import_par_fusion_n_ajoute_que_les_jeux_absents() {
+        let mut app = app_de_test("fusion", config_de_reference());
+        let mut autre = Config::default();
+        for exe in ["C:/ABSENT/cite.exe", "C:/ailleurs/nouveau.exe"] {
+            let id = autre.nouvel_id();
+            autre
+                .jeux
+                .push(Jeu::nouveau(id, "Importé".into(), PathBuf::from(exe), None));
+        }
+        app.importer_par_fusion(autre);
+        assert_eq!(app.bib.config.jeux.len(), 5);
+        assert_eq!(texte_notification(&app), "1 jeu(x) importé(s).");
+        assert!(app.bib.manquants.contains(&5));
+        assert_eq!(Config::charger(&app.bib.dossiers.config).jeux.len(), 5);
+    }
+
     #[test]
     fn fenetre_minuscule_detectee() {
         assert!(fenetre_trop_petite(egui::vec2(64.0, 64.0)));
