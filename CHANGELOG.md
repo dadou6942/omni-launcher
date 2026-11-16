@@ -27,7 +27,9 @@ Optimisation interne. Les fonctionnalités, l'interface et le format de `config.
 
 - `app.rs`, `xmb.rs` et `pages.rs` découpés en modules plus courts ; une fonction par boîte de dialogue.
 - Code formaté avec `cargo fmt`.
-- 37 tests ajoutés, dont le format exact de `config.json`, le contenu des menus du plein écran et les commandes de la palette.
+- Actions communes au bureau et au plein écran écrites une seule fois (restauration, import, tags).
+- Polices, rayons et largeurs nommés dans `theme.rs`.
+- 41 tests ajoutés, dont le format exact de `config.json`, le contenu des menus du plein écran et les commandes de la palette.
 
 ## 3.0.0
 

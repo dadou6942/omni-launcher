@@ -2,7 +2,7 @@
 
 Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans changement de comportement visible. Branche : `refactor/optimisation`.
 
-État : phase 6 (vérification). Voir la colonne « État » : les étapes 4, 6 et 8 ne sont pas faites, la 7 est partielle.
+État : phase 6 terminée côté tests et build. Étapes 4, 6 et 7 partielles, étape 8 non faite, étape 13 en attente d'accord. Interface non vérifiée à l'écran.
 
 ## Décisions prises (phase 2)
 
@@ -34,10 +34,10 @@ Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans cha
 | 1 | Mesures de départ : démarrage, processeur au repos (bureau et plein écran), temps de `lister` et de `sauver` sur 1 000 jeux, taille de l'exe | aucun (skill `tester-interface`, tests chronométrés) | Chiffres de référence | Tableau noté dans ce fichier | fait |
 | 2 | Filet de sécurité : tests de caractérisation | modules `#[cfg(test)]` de `bibliotheque.rs`, `config.rs`, `scan.rs`, `stats.rs`, `sauvegarde.rs`, `app/xmb/pages.rs`, `app/palette.rs`, `app/tv.rs` | Comportement figé avant tout changement | Les nouveaux tests passent sur le code inchangé | fait |
 | 3 | `cargo fmt` | tout `src/` | Diffs lisibles ensuite | Tests verts ; diff de formatage seulement | fait |
-| 4 | Constantes nommées à la place des valeurs en dur, valeurs identiques | `theme.rs`, `app.rs`, `app/*.rs`, `app/xmb/*.rs`, `scan.rs`, `icons.rs` | Lisibilité, règle de `CLAUDE.md` respectée | Tests verts ; captures avant/après identiques | non fait |
+| 4 | Constantes nommées à la place des valeurs en dur, valeurs identiques | `theme.rs`, `app.rs`, `app/*.rs`, `app/xmb/*.rs`, `scan.rs`, `icons.rs` | Lisibilité, règle de `CLAUDE.md` respectée | Tests verts ; captures avant/après identiques | partiel : polices, rayons et largeurs nommés ; couleurs et géométrie du plein écran restent en dur |
 | 5 | Découpage de `app.rs` (dialogues, revue de scan, tuile, exécution des actions) et de `xmb.rs`, sans changer le code déplacé | `app.rs`, `app/xmb.rs`, nouveaux fichiers dans `src/app/` | Fichiers sous 800 lignes | Compilation, tests verts, déplacements purs dans le diff | fait |
-| 6 | Suppression de duplication : visuels d'un jeu, texte tronqué, réception de canal, en-tête horloge/manette, tables de touches, liste des introuvables | `app/*.rs`, `app/xmb.rs`, `app/tv.rs`, `bibliotheque.rs` | Moins de code, une seule source par comportement | Tests verts, captures identiques | non fait |
-| 7 | Fonctions longues découpées (`fenetre_dialogue`, `executer`, `parametres`, `appliquer_interne`, `commande_xmb`, `boucle`…) | `app/*.rs`, `app/xmb.rs`, `manette.rs`, `bibliotheque.rs`, `scan.rs` | Fonctions courtes à responsabilité unique | Tests verts, captures identiques | partiel : dialogues seulement |
+| 6 | Suppression de duplication : visuels d'un jeu, texte tronqué, réception de canal, en-tête horloge/manette, tables de touches, liste des introuvables | `app/*.rs`, `app/xmb.rs`, `app/tv.rs`, `bibliotheque.rs` | Moins de code, une seule source par comportement | Tests verts, captures identiques | partiel : texte tronqué, restauration, import et tags mutualisés ; en-tête et touches XMB/Grille restent en double |
+| 7 | Fonctions longues découpées (`fenetre_dialogue`, `executer`, `parametres`, `appliquer_interne`, `commande_xmb`, `boucle`…) | `app/*.rs`, `app/xmb.rs`, `manette.rs`, `bibliotheque.rs`, `scan.rs` | Fonctions courtes à responsabilité unique | Tests verts, captures identiques | partiel : dialogues, executer, Paramètres et appliquer_interne faits ; une quarantaine de fonctions de dessin dépassent encore 60 lignes |
 | 8 | Code mort supprimé après confirmation par le compilateur ; commentaires périmés corrigés ; commentaires `SAFETY` sur les blocs `unsafe` | `app.rs`, `app/barre.rs`, `app/contenu.rs`, `app/xmb.rs`, `app/tv.rs`, `platform.rs` | Code plus petit et plus juste | Compilation sans avertissement, tests verts | non fait : rien que le compilateur confirme |
 | 9 | Erreurs avalées traitées et journal `omni_launcher.log` ; bugs de perte de données : config illisible, suppression avant corbeille, erreur de sauvegarde recouverte | `config.rs`, `bibliotheque.rs`, `app.rs`, `sauvegarde.rs`, `icons.rs`, `manette.rs`, nouveau `journal.rs` | Plus de perte silencieuse, diagnostic possible | Un test par bug, écrit avant la correction | fait |
 | 10 | I/O inutiles : une écriture pour un retrait groupé, clé non réécrite si inchangée, `is_file` et comparaison d'import calculés à l'ouverture du dialogue | `app.rs`, `bibliotheque.rs`, `app/visuels.rs` | Plus de gel dans ces dialogues | Tests verts, mesure avant/après | fait |
@@ -45,7 +45,7 @@ Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans cha
 | 12 | Cache disque des jaquettes et bannières réduites dans `cache_icones/` | `icons.rs` | Images affichées plus vite après le premier lancement | Tests du cache (clé, invalidation par date et taille), captures identiques | fait |
 | 13 | Conditionnel, après mesure et accord : écriture en thread dédié, cache par révision, vérification du démarrage en arrière-plan | `config.rs`, `bibliotheque.rs`, `app.rs` | Selon la mesure | Décidé au cas par cas | en attente de ton accord |
 | 14 | Documentation : `README.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `CHANGELOG.md`, `.gitignore`, `.claude/settings.json` | fichiers cités, `docs/repo_map.md` supprimé | Reprise facile par un humain ou une IA | Relecture, commandes du `CLAUDE.md` exécutées | fait |
-| 15 | Vérification et rapport : `FEATURES.md` repassé point par point, build release, mesures finales, checklist manuelle | aucun | Preuve que rien n'a changé | Tableau avant/après | en cours |
+| 15 | Vérification et rapport : `FEATURES.md` repassé point par point, build release, mesures finales, checklist manuelle | aucun | Preuve que rien n'a changé | Tableau avant/après | fait, sauf la vérification à l'écran |
 
 ## Mesures
 
@@ -53,8 +53,8 @@ Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans cha
 
 | Mesure | Avant | Après |
 |---|---|---|
-| Taille de l'exe | 10 253 312 octets | 10 273 280 octets (+20 Ko) |
-| Tests | 99 réussis, 2 ignorés (123 après le filet de sécurité) | 136 réussis, 4 ignorés |
+| Taille de l'exe | 10 253 312 octets | 10 272 768 octets (+19 Ko) |
+| Tests | 99 réussis, 2 ignorés (123 après le filet de sécurité) | 140 réussis, 4 ignorés |
 | Démarrage jusqu'à la fenêtre (1 000 jeux) | 122 à 141 ms (bureau), 111 à 119 ms (plein écran) | 113 à 119 ms : inchangé |
 | Processeur au repos, bureau | 0 à 1 % d'un cœur, 144 Mo | 0 % : inchangé |
 | Processeur au repos, plein écran | 6 à 7 % d'un cœur, 225 Mo | 5 % : inchangé, dans le bruit de mesure |
