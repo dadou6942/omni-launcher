@@ -16,7 +16,7 @@ impl App {
             ui.vertical_centered(|ui| {
                 ui.set_max_width(820.0);
                 ui.add_space(10.0);
-                ui.label(RichText::new("Statistiques de jeu").size(26.0).family(theme::gras()));
+                ui.label(RichText::new("Statistiques de jeu").size(theme::POLICE_VUE).family(theme::gras()));
                 ui.add_space(20.0);
 
                 // Chiffres clés
@@ -106,7 +106,7 @@ fn tuile_chiffre(ui: &mut egui::Ui, libelle: &str, valeur: &str) {
     egui::Frame::new()
         .fill(p.bg_menu)
         .stroke(Stroke::new(1.0, p.bordure))
-        .corner_radius(CornerRadius::same(10))
+        .corner_radius(CornerRadius::same(theme::RAYON_M))
         .inner_margin(egui::Margin::symmetric(14, 12))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -114,7 +114,7 @@ fn tuile_chiffre(ui: &mut egui::Ui, libelle: &str, valeur: &str) {
                 ui.label(RichText::new(libelle).small().color(p.fg_muted));
                 ui.label(
                     RichText::new(valeur)
-                        .size(24.0)
+                        .size(theme::POLICE_CHIFFRE)
                         .family(theme::gras())
                         .color(p.fg),
                 );
@@ -143,7 +143,7 @@ fn histogramme_jours(ui: &mut egui::Ui, jours: &[(chrono::NaiveDate, u64)]) {
         egui::pos2(rect.left(), rect.top()),
         Align2::LEFT_TOP,
         format!("max {}", stats::duree(max)),
-        FontId::proportional(11.5),
+        FontId::proportional(theme::POLICE_AXE),
         p.fg_muted,
     );
     peintre.line_segment(
@@ -193,7 +193,7 @@ fn histogramme_jours(ui: &mut egui::Ui, jours: &[(chrono::NaiveDate, u64)]) {
                 egui::pos2(cx, base + 4.0),
                 Align2::CENTER_TOP,
                 stats::libelle_jour(*date),
-                FontId::proportional(11.5),
+                FontId::proportional(theme::POLICE_AXE),
                 p.fg_muted,
             );
         }
@@ -229,14 +229,14 @@ fn barre(ui: &mut egui::Ui, libelle: &str, valeur: u64, max: u64, total: u64) {
 
     let galley = ui.painter().layout(
         libelle.to_string(),
-        FontId::proportional(14.0),
+        FontId::proportional(theme::POLICE_LISTE),
         p.fg,
         largeur_libelle - 10.0,
     );
     let galley = if galley.rows.len() > 1 {
         ui.painter().layout_job(ligne_tronquee(
             libelle.to_string(),
-            FontId::proportional(14.0),
+            FontId::proportional(theme::POLICE_LISTE),
             p.fg,
             largeur_libelle - 10.0,
             false,
@@ -279,7 +279,7 @@ fn barre(ui: &mut egui::Ui, libelle: &str, valeur: u64, max: u64, total: u64) {
         egui::pos2(rect.right(), rect.center().y),
         Align2::RIGHT_CENTER,
         stats::duree(valeur),
-        FontId::proportional(14.0),
+        FontId::proportional(theme::POLICE_LISTE),
         p.fg_muted,
     );
     if r.hovered() {

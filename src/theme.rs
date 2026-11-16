@@ -29,6 +29,18 @@ pub const POLICE_CORPS: f32 = 15.0;
 pub const POLICE_SECTION: f32 = 18.0;
 pub const POLICE_TITRE: f32 = 28.0;
 pub const POLICE_XMB: f32 = 22.0;
+/// Légendes d'axe des graphiques.
+pub const POLICE_AXE: f32 = 11.5;
+/// Texte des listes, titre d'une tuile, libellés des graphiques.
+pub const POLICE_LISTE: f32 = 14.0;
+/// Titre d'une carte des Paramètres ou des Statistiques.
+pub const POLICE_CARTE: f32 = 17.0;
+/// Nom du jeu dans le panneau de détail.
+pub const POLICE_NOM_JEU: f32 = 22.0;
+/// Chiffres clés des statistiques.
+pub const POLICE_CHIFFRE: f32 = 24.0;
+/// Titre d'une vue, nom du jeu sélectionné en plein écran.
+pub const POLICE_VUE: f32 = 26.0;
 
 /// Taille de la fenêtre au premier lancement, en points.
 pub const TAILLE_FENETRE: [f32; 2] = [1200.0, 800.0];

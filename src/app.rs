@@ -488,7 +488,11 @@ fn carte(ui: &mut egui::Ui, titre: &str, contenu: impl FnOnce(&mut egui::Ui)) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                ui.label(RichText::new(titre).size(17.0).family(theme::gras()));
+                ui.label(
+                    RichText::new(titre)
+                        .size(theme::POLICE_CARTE)
+                        .family(theme::gras()),
+                );
                 ui.add_space(4.0);
                 contenu(ui);
             });

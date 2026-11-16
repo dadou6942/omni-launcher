@@ -244,7 +244,7 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
                     RichText::new(chrono::Local::now().format("%H:%M").to_string())
-                        .size(26.0)
+                        .size(theme::POLICE_VUE)
                         .family(theme::gras()),
                 );
                 ui.add_space(16.0);
@@ -283,7 +283,7 @@ impl App {
                     } else {
                         p.bg_btn
                     })
-                    .corner_radius(CornerRadius::same(18))
+                    .corner_radius(CornerRadius::same(theme::RAYON_PILULE))
                     .min_size(Vec2::new(0.0, 36.0)),
                 );
                 if r.clicked() {
@@ -313,7 +313,11 @@ impl App {
                 } else {
                     "Aucun jeu dans ce filtre."
                 };
-                ui.label(RichText::new(texte).size(22.0).color(p.fg_muted));
+                ui.label(
+                    RichText::new(texte)
+                        .size(theme::POLICE_XMB)
+                        .color(p.fg_muted),
+                );
             });
             return;
         }
@@ -377,15 +381,15 @@ impl App {
         };
         let peintre = ui.painter_at(rect.expand(4.0));
         if selectionne {
-            peintre.rect_filled(rect, CornerRadius::same(14), p.bg_btn);
+            peintre.rect_filled(rect, CornerRadius::same(theme::RAYON_L), p.bg_btn);
             peintre.rect_stroke(
                 rect,
-                CornerRadius::same(14),
+                CornerRadius::same(theme::RAYON_L),
                 Stroke::new(3.0, p.accent),
                 egui::StrokeKind::Outside,
             );
         } else if reponse.hovered() {
-            peintre.rect_filled(rect, CornerRadius::same(14), p.bg_tuile_hover);
+            peintre.rect_filled(rect, CornerRadius::same(theme::RAYON_L), p.bg_tuile_hover);
         }
 
         let zone_icone = egui::Rect::from_min_size(
@@ -449,7 +453,11 @@ impl App {
         ui.horizontal(|ui| {
             ui.vertical(|ui| match &jeu {
                 Some(j) => {
-                    ui.label(RichText::new(&j.nom).size(26.0).family(theme::gras()));
+                    ui.label(
+                        RichText::new(&j.nom)
+                            .size(theme::POLICE_VUE)
+                            .family(theme::gras()),
+                    );
                     ui.label(RichText::new(resume_jeu(j)).size(16.0).color(p.fg_muted));
                     if j.statut != Statut::Aucun {
                         ui.label(RichText::new(j.statut.libelle()).color(couleur_statut(j.statut)));
@@ -472,7 +480,7 @@ impl App {
                 None => {
                     ui.label(
                         RichText::new("Aucune sélection")
-                            .size(22.0)
+                            .size(theme::POLICE_XMB)
                             .color(p.fg_muted),
                     );
                 }
@@ -525,13 +533,15 @@ impl App {
 /// Pastille de touche (« A », « LB », « Entrée »…).
 fn badge(ui: &mut egui::Ui, texte: &str) {
     let p = theme::p();
-    let galley =
-        ui.painter()
-            .layout_no_wrap(texte.to_string(), FontId::new(14.0, theme::gras()), p.fg);
+    let galley = ui.painter().layout_no_wrap(
+        texte.to_string(),
+        FontId::new(theme::POLICE_LISTE, theme::gras()),
+        p.fg,
+    );
     let (rect, _) = ui.allocate_exact_size(galley.size() + Vec2::new(16.0, 6.0), Sense::hover());
     ui.painter().rect(
         rect,
-        CornerRadius::same(6),
+        CornerRadius::same(theme::RAYON_S),
         p.bg_btn_hover,
         Stroke::new(1.0, p.bordure),
         egui::StrokeKind::Inside,

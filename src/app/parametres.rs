@@ -14,7 +14,7 @@ impl App {
                     ui.add_space(10.0);
                     ui.label(
                         RichText::new("Configuration du launcher")
-                            .size(26.0)
+                            .size(theme::POLICE_VUE)
                             .family(theme::gras()),
                     );
                     ui.add_space(24.0);
@@ -355,7 +355,7 @@ fn apercu_theme(ui: &mut egui::Ui, t: crate::config::Theme, actif: bool) -> egui
         rect.left_bottom() + Vec2::new(10.0, -10.0),
         Align2::LEFT_BOTTOM,
         theme::nom(t),
-        FontId::new(13.0, theme::gras()),
+        FontId::new(theme::POLICE_LEGENDE, theme::gras()),
         pal.fg,
     );
     reponse.on_hover_cursor(egui::CursorIcon::PointingHand)

@@ -66,7 +66,7 @@ impl App {
         // Titres des colonnes.
         let (rect, _) = ui.allocate_exact_size(Vec2::new(largeur, 20.0), Sense::hover());
         let peintre = ui.painter();
-        let police = FontId::proportional(13.0);
+        let police = FontId::proportional(theme::POLICE_LEGENDE);
         let titre = |x: f32, texte: &str| {
             peintre.text(
                 egui::pos2(rect.left() + x, rect.center().y),
@@ -146,13 +146,13 @@ impl App {
             } else {
                 (rect.top() + 9.0, Some(jeu.tags.join("  ·  ")))
             };
-            let police = FontId::new(15.0, theme::gras());
+            let police = FontId::new(theme::POLICE_CORPS, theme::gras());
             let couleur = if manquant { p.fg_muted } else { p.fg };
             let pos = egui::pos2(x_nom, y_nom);
             texte_coupe(ui, &peintre, pos, &jeu.nom, largeur_nom, police, couleur);
             if let Some(tags) = sous_titre {
                 let pos = egui::pos2(x_nom, y_nom + 20.0);
-                let police = FontId::proportional(13.0);
+                let police = FontId::proportional(theme::POLICE_LEGENDE);
                 texte_coupe(ui, &peintre, pos, &tags, largeur_nom, police, p.fg_muted);
             }
         }
@@ -162,7 +162,7 @@ impl App {
                 egui::pos2(rect.left() + x, rect.center().y),
                 Align2::LEFT_CENTER,
                 texte,
-                FontId::proportional(14.0),
+                FontId::proportional(theme::POLICE_LISTE),
                 couleur,
             );
         };
@@ -226,7 +226,7 @@ impl App {
             return;
         }
         let survol = reponse.hovered() || reponse.context_menu_opened();
-        let arrondi = CornerRadius::same(10);
+        let arrondi = CornerRadius::same(theme::RAYON_M);
         let peintre = ui.painter_at(rect);
         peintre.rect_filled(rect, arrondi, if survol { p.bg_btn } else { p.bg_menu });
 
@@ -253,7 +253,7 @@ impl App {
         let x = zone_icone.right() + 12.0;
         let largeur = rect.right() - x - 10.0;
         let y = rect.center().y;
-        let police = FontId::new(15.0, theme::gras());
+        let police = FontId::new(theme::POLICE_CORPS, theme::gras());
         texte_coupe(
             ui,
             &peintre,
@@ -267,7 +267,7 @@ impl App {
             .dernier_lancement
             .map(|t| format!("Joué {}", stats::il_y_a(t, maintenant())))
             .unwrap_or_default();
-        let police = FontId::proportional(13.0);
+        let police = FontId::proportional(theme::POLICE_LEGENDE);
         texte_coupe(
             ui,
             &peintre,

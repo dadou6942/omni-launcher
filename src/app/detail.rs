@@ -36,7 +36,11 @@ impl App {
         let p = theme::p();
         let id = jeu.id;
         ui.add_space(theme::ESPACE_L);
-        ui.label(RichText::new(&jeu.nom).size(22.0).family(theme::gras()));
+        ui.label(
+            RichText::new(&jeu.nom)
+                .size(theme::POLICE_NOM_JEU)
+                .family(theme::gras()),
+        );
         ui.label(RichText::new(resume_jeu(jeu)).color(p.fg_muted));
         if self.bib.manquants.contains(&id) {
             ui.label(RichText::new("Exécutable introuvable").color(p.danger));

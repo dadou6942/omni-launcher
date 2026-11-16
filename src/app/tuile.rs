@@ -29,10 +29,14 @@ impl App {
                 img.paint_at(ui, r);
             }
             None => {
-                peintre.rect_filled(zone.shrink(6.0), CornerRadius::same(14), p.bg_btn);
+                peintre.rect_filled(
+                    zone.shrink(6.0),
+                    CornerRadius::same(theme::RAYON_L),
+                    p.bg_btn,
+                );
                 peintre.rect_stroke(
                     zone.shrink(6.0),
-                    CornerRadius::same(14),
+                    CornerRadius::same(theme::RAYON_L),
                     Stroke::new(1.5, p.bordure),
                     egui::StrokeKind::Inside,
                 );
@@ -57,7 +61,7 @@ impl App {
                 zone.center_bottom() - Vec2::new(0.0, 8.0),
                 Align2::CENTER_BOTTOM,
                 "Introuvable",
-                FontId::new(13.0, theme::gras()),
+                FontId::new(theme::POLICE_LEGENDE, theme::gras()),
                 p.danger,
             );
         }
@@ -101,7 +105,7 @@ impl App {
                         zone.center_bottom() - Vec2::new(0.0, 8.0),
                         Align2::CENTER_BOTTOM,
                         "Introuvable",
-                        FontId::new(13.0, theme::gras()),
+                        FontId::new(theme::POLICE_LEGENDE, theme::gras()),
                         p.danger,
                     );
                 }
@@ -131,7 +135,7 @@ impl App {
             zone,
             egui::TextEdit::singleline(&mut r.texte)
                 .align(alignement)
-                .font(FontId::new(14.0, theme::gras())),
+                .font(FontId::new(theme::POLICE_LISTE, theme::gras())),
         );
         if r.premiere_frame {
             edit.request_focus();
@@ -212,7 +216,7 @@ impl App {
         } else {
             let mut job = egui::text::LayoutJob::simple(
                 jeu.nom.clone(),
-                FontId::new(14.0, theme::gras()),
+                FontId::new(theme::POLICE_LISTE, theme::gras()),
                 if manquant { p.fg_muted } else { p.fg },
                 zone_nom.width(),
             );
