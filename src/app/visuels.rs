@@ -421,7 +421,7 @@ impl App {
         let Some(lot) = &self.lot_visuels else { return };
         let p = theme::p();
         let annuler = egui::Modal::new(egui::Id::unique("lot_visuels")).show(ctx, |ui| {
-            ui.set_width(420.0);
+            ui.set_width(theme::LARGEUR_PROGRESSION);
             ui.heading("Récupération des images…");
             ui.add_space(8.0);
             let progression = lot.fait as f32 / lot.total.max(1) as f32;
@@ -455,7 +455,7 @@ impl App {
             let champ = ui.add(
                 egui::TextEdit::singleline(&mut self.cle_sgdb)
                     .password(true)
-                    .desired_width(300.0),
+                    .desired_width(theme::LARGEUR_CHAMP_COURT),
             );
             if champ.lost_focus() {
                 self.enregistrer_cle();

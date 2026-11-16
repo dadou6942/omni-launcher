@@ -10,7 +10,7 @@ impl App {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.vertical_centered(|ui| {
-                    ui.set_max_width(680.0);
+                    ui.set_max_width(theme::LARGEUR_PARAMETRES);
                     ui.add_space(10.0);
                     ui.label(
                         RichText::new("Configuration du launcher")

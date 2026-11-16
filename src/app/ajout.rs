@@ -126,7 +126,7 @@ impl App {
         let Some(scan) = &self.scan else { return };
         let p = theme::p();
         let annuler = egui::Modal::new(egui::Id::unique("scan")).show(ctx, |ui| {
-            ui.set_width(420.0);
+            ui.set_width(theme::LARGEUR_PROGRESSION);
             ui.heading("Scan en cours…");
             ui.add_space(8.0);
             let progression = if scan.total > 0 {

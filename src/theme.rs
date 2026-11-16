@@ -47,6 +47,16 @@ pub const TAILLE_FENETRE: [f32; 2] = [1200.0, 800.0];
 /// Taille minimale de la fenêtre, en points.
 pub const TAILLE_MIN_FENETRE: [f32; 2] = [640.0, 420.0];
 
+/// Largeurs des fenêtres et des champs, en points.
+pub const LARGEUR_DIALOGUE: f32 = 480.0;
+/// Fenêtres de progression (scan, récupération des images).
+pub const LARGEUR_PROGRESSION: f32 = 420.0;
+pub const LARGEUR_CHAMP_LONG: f32 = 440.0;
+pub const LARGEUR_CHAMP_COURT: f32 = 300.0;
+/// Colonne centrale des vues Paramètres et Statistiques.
+pub const LARGEUR_PARAMETRES: f32 = 680.0;
+pub const LARGEUR_STATISTIQUES: f32 = 820.0;
+
 /// Durées d'animation, en secondes.
 pub const DUREE_RAPIDE: f32 = 0.15;
 pub const DUREE_NORMALE: f32 = 0.25;

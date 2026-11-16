@@ -14,7 +14,7 @@ impl App {
 
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.vertical_centered(|ui| {
-                ui.set_max_width(820.0);
+                ui.set_max_width(theme::LARGEUR_STATISTIQUES);
                 ui.add_space(10.0);
                 ui.label(RichText::new("Statistiques de jeu").size(theme::POLICE_VUE).family(theme::gras()));
                 ui.add_space(20.0);

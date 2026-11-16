@@ -26,7 +26,7 @@ impl App {
         let bibliotheque = &self.bib.config;
 
         let reponse = egui::Modal::new(egui::Id::unique("dialogue")).show(ctx, |ui| {
-            ui.set_max_width(480.0);
+            ui.set_max_width(theme::LARGEUR_DIALOGUE);
             match dialogue {
                 Dialogue::Retirer(id) => dialogue_retirer(ui, bibliotheque, id, &mut issue),
                 Dialogue::Supprimer { id, cible } => {
@@ -254,7 +254,7 @@ fn dialogue_arguments(
         ))
         .color(p.fg_muted),
     );
-    let r = ui.add(egui::TextEdit::singleline(texte).desired_width(440.0));
+    let r = ui.add(egui::TextEdit::singleline(texte).desired_width(theme::LARGEUR_CHAMP_LONG));
     let entree = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
     ui.add_space(10.0);
     ui.horizontal(|ui| {
@@ -386,7 +386,7 @@ fn dialogue_notes(
     ui.add(
         egui::TextEdit::multiline(texte)
             .hint_text("Vos notes : codes, mods, où vous en êtes…")
-            .desired_width(440.0)
+            .desired_width(theme::LARGEUR_CHAMP_LONG)
             .desired_rows(6),
     );
     ui.add_space(10.0);
@@ -416,7 +416,7 @@ fn dialogue_renommer_tag(
     ui.label(
         RichText::new(format!("« {ancien} » sera renommé sur tous les jeux.")).color(p.fg_muted),
     );
-    let r = ui.add(egui::TextEdit::singleline(texte).desired_width(300.0));
+    let r = ui.add(egui::TextEdit::singleline(texte).desired_width(theme::LARGEUR_CHAMP_COURT));
     let entree = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
     ui.add_space(10.0);
     ui.horizontal(|ui| {
