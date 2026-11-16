@@ -6,133 +6,161 @@ use super::*;
 impl App {
     pub(super) fn parametres(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let p = theme::p();
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            ui.vertical_centered(|ui| {
-                ui.set_max_width(680.0);
-                ui.add_space(10.0);
-                ui.label(RichText::new("Configuration du launcher").size(26.0).family(theme::gras()));
-                ui.add_space(24.0);
-
-                carte(ui, "Affichage", |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().slider_width = 260.0;
-                        ui.label("Taille des icônes");
-                        let r = ui.add(
-                            egui::Slider::new(&mut self.bib.config.taille_tuile, TAILLE_TUILE_MIN..=TAILLE_TUILE_MAX)
-                                .step_by(5.0)
-                                .suffix(" px"),
-                        );
-                        if r.changed() {
-                            self.sauvegarde_differee = true;
-                        }
-                    });
-                    if ui
-                        .checkbox(&mut self.bib.config.afficher_recents, "Afficher la section « Joués récemment »")
-                        .changed()
-                    {
-                        self.sauver();
-                    }
-                    if ui
-                        .checkbox(
-                            &mut self.bib.config.fermer_apres_lancement,
-                            "Fermer le launcher à la fin de la partie",
-                        )
-                        .changed()
-                    {
-                        self.sauver();
-                    }
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.set_max_width(680.0);
+                    ui.add_space(10.0);
                     ui.label(
-                        RichText::new(
-                            "Pendant une partie, le launcher se réduit pour mesurer le temps de jeu. \
-                             Décochez pour qu'il réapparaisse à la fin.",
-                        )
-                        .small()
-                        .color(p.fg_muted),
+                        RichText::new("Configuration du launcher")
+                            .size(26.0)
+                            .family(theme::gras()),
                     );
-                });
+                    ui.add_space(24.0);
 
-                carte(ui, "Apparence", |ui| self.carte_apparence(ui, &ctx));
+                    carte(ui, "Affichage", |ui| self.carte_affichage(ui));
 
-                carte(ui, "Plein écran et manette", |ui| self.carte_plein_ecran(ui));
+                    carte(ui, "Apparence", |ui| self.carte_apparence(ui, &ctx));
 
-                carte(ui, "Bibliothèque", |ui| {
-                    let favoris = self.bib.config.jeux.iter().filter(|j| j.favori).count();
-                    ui.label(format!("{} jeux, dont {} favoris.", self.bib.config.jeux.len(), favoris));
-                    if let Some(d) = &self.bib.config.dernier_dossier_scan {
-                        ui.label(RichText::new(format!("Dernier dossier scanné : {}", d.display())).color(p.fg_muted));
-                    }
-                    ui.horizontal_wrapped(|ui| {
-                        if ui.add_enabled(self.scan.is_none(), egui::Button::new("🗁  Scanner un dossier…")).clicked() {
-                            self.choisir_dossier_scan(&ctx);
-                        }
-                        if let Some(d) = self.bib.config.dernier_dossier_scan.clone()
-                            && ui
-                                .add_enabled(self.scan.is_none(), egui::Button::new("🔄  Re-scanner"))
-                                .on_hover_text("Ajoute les jeux installés depuis le dernier scan")
-                                .clicked()
-                            {
-                                self.lancer_scan(d, &ctx);
-                            }
+                    carte(ui, "Plein écran et manette", |ui| {
+                        self.carte_plein_ecran(ui)
                     });
-                    ui.horizontal_wrapped(|ui| {
-                        if ui.button("Vérifier les jeux introuvables").clicked() {
-                            self.bib.verifier_manquants();
-                            let n = self.bib.manquants.len();
-                            self.notifier(match n {
-                                0 => "Tous les jeux sont présents.".to_string(),
-                                n => format!("{n} jeu(x) introuvable(s)."),
-                            });
-                        }
-                        let n = self.bib.manquants.len();
-                        if ui
-                            .add_enabled(n > 0, egui::Button::new(format!("Retirer les introuvables ({n})")))
-                            .clicked()
-                        {
-                            self.demander_retrait_introuvables();
-                        }
+
+                    carte(ui, "Bibliothèque", |ui| self.carte_bibliotheque(ui, &ctx));
+
+                    carte(ui, "Jaquettes et bannières", |ui| {
+                        self.carte_visuels(ui, &ctx)
                     });
-                });
 
-                carte(ui, "Jaquettes et bannières", |ui| self.carte_visuels(ui, &ctx));
+                    carte(ui, "Tags", |ui| self.carte_tags(ui));
 
-                carte(ui, "Tags", |ui| self.carte_tags(ui));
+                    carte(ui, "Sauvegardes", |ui| self.carte_sauvegardes(ui));
 
-                carte(ui, "Sauvegardes", |ui| self.carte_sauvegardes(ui));
+                    carte(ui, "Mises à jour", |ui| self.carte_maj(ui, &ctx));
 
-                carte(ui, "Mises à jour", |ui| self.carte_maj(ui, &ctx));
+                    carte(ui, "Raccourcis clavier", palette::tableau_raccourcis);
 
-                carte(ui, "Raccourcis clavier", palette::tableau_raccourcis);
+                    carte(ui, "Données", |ui| self.carte_donnees(ui));
 
-                carte(ui, "Données", |ui| {
-                    ui.label(RichText::new("Configuration, icônes personnalisées, sauvegardes et cache :").color(p.fg_muted));
-                    ui.label(RichText::new(self.bib.dossiers.racine.display().to_string()).color(p.accent).strong());
-                    ui.horizontal_wrapped(|ui| {
-                        if ui.button("🗁  Ouvrir le dossier").clicked() {
-                            let racine = self.bib.dossiers.racine.clone();
-                            if let Err(e) = platform::ouvrir_dossier(&racine) {
-                                self.notifier_erreur(e);
-                            }
-                        }
-                        if ui.button("Vider le cache d'icônes").clicked() {
-                            self.vider_cache();
-                        }
-                    });
-                });
-
-                carte(ui, "Astuces", |ui| {
-                    for astuce in [
-                        "Double-clic sur un jeu pour le lancer, clic droit pour les options.",
-                        "Le menu à côté du tri passe des icônes aux jaquettes ou à la liste.",
-                        "Ctrl+F pour rechercher (nom ou tag), Entrée lance le premier résultat, Échap efface.",
-                        "F11 ou le bouton Start de la manette ouvre le mode plein écran.",
-                        "Glissez-déposez des .exe ou un dossier de jeux directement dans la fenêtre.",
-                        "« Supprimer le jeu du disque » envoie son dossier à la corbeille : c'est récupérable.",
-                    ] {
-                        ui.label(RichText::new(format!("•  {astuce}")).color(p.fg_muted));
-                    }
+                    carte(ui, "Astuces", carte_astuces);
                 });
             });
+    }
+
+    fn carte_affichage(&mut self, ui: &mut egui::Ui) {
+        let p = theme::p();
+        ui.horizontal(|ui| {
+            ui.spacing_mut().slider_width = 260.0;
+            ui.label("Taille des icônes");
+            let r = ui.add(
+                egui::Slider::new(
+                    &mut self.bib.config.taille_tuile,
+                    TAILLE_TUILE_MIN..=TAILLE_TUILE_MAX,
+                )
+                .step_by(5.0)
+                .suffix(" px"),
+            );
+            if r.changed() {
+                self.sauvegarde_differee = true;
+            }
+        });
+        if ui
+            .checkbox(
+                &mut self.bib.config.afficher_recents,
+                "Afficher la section « Joués récemment »",
+            )
+            .changed()
+        {
+            self.sauver();
+        }
+        if ui
+            .checkbox(
+                &mut self.bib.config.fermer_apres_lancement,
+                "Fermer le launcher à la fin de la partie",
+            )
+            .changed()
+        {
+            self.sauver();
+        }
+        ui.label(
+            RichText::new(
+                "Pendant une partie, le launcher se réduit pour mesurer le temps de jeu. \
+                 Décochez pour qu'il réapparaisse à la fin.",
+            )
+            .small()
+            .color(p.fg_muted),
+        );
+    }
+
+    fn carte_bibliotheque(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let p = theme::p();
+        let favoris = self.bib.config.jeux.iter().filter(|j| j.favori).count();
+        ui.label(format!(
+            "{} jeux, dont {} favoris.",
+            self.bib.config.jeux.len(),
+            favoris
+        ));
+        if let Some(d) = &self.bib.config.dernier_dossier_scan {
+            ui.label(
+                RichText::new(format!("Dernier dossier scanné : {}", d.display()))
+                    .color(p.fg_muted),
+            );
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(
+                    self.scan.is_none(),
+                    egui::Button::new("🗁  Scanner un dossier…"),
+                )
+                .clicked()
+            {
+                self.choisir_dossier_scan(ctx);
+            }
+            if let Some(d) = self.bib.config.dernier_dossier_scan.clone()
+                && ui
+                    .add_enabled(self.scan.is_none(), egui::Button::new("🔄  Re-scanner"))
+                    .on_hover_text("Ajoute les jeux installés depuis le dernier scan")
+                    .clicked()
+            {
+                self.lancer_scan(d, ctx);
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Vérifier les jeux introuvables").clicked() {
+                self.verifier_introuvables();
+            }
+            let n = self.bib.manquants.len();
+            if ui
+                .add_enabled(
+                    n > 0,
+                    egui::Button::new(format!("Retirer les introuvables ({n})")),
+                )
+                .clicked()
+            {
+                self.demander_retrait_introuvables();
+            }
+        });
+    }
+
+    fn carte_donnees(&mut self, ui: &mut egui::Ui) {
+        let p = theme::p();
+        ui.label(
+            RichText::new("Configuration, icônes personnalisées, sauvegardes et cache :")
+                .color(p.fg_muted),
+        );
+        ui.label(
+            RichText::new(self.bib.dossiers.racine.display().to_string())
+                .color(p.accent)
+                .strong(),
+        );
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("🗁  Ouvrir le dossier").clicked() {
+                self.ouvrir_dossier(self.bib.dossiers.racine.clone());
+            }
+            if ui.button("Vider le cache d'icônes").clicked() {
+                self.vider_cache();
+            }
         });
     }
 
@@ -259,10 +287,7 @@ impl App {
                 self.choisir_import();
             }
             if ui.button("🗁  Ouvrir le dossier").clicked() {
-                let d = self.bib.dossiers.sauvegardes.clone();
-                if let Err(e) = platform::ouvrir_dossier(&d) {
-                    self.notifier_erreur(e);
-                }
+                self.ouvrir_dossier(self.bib.dossiers.sauvegardes.clone());
             }
         });
         ui.add_space(6.0);
@@ -334,4 +359,18 @@ fn apercu_theme(ui: &mut egui::Ui, t: crate::config::Theme, actif: bool) -> egui
         pal.fg,
     );
     reponse.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+fn carte_astuces(ui: &mut egui::Ui) {
+    let p = theme::p();
+    for astuce in [
+        "Double-clic sur un jeu pour le lancer, clic droit pour les options.",
+        "Le menu à côté du tri passe des icônes aux jaquettes ou à la liste.",
+        "Ctrl+F pour rechercher (nom ou tag), Entrée lance le premier résultat, Échap efface.",
+        "F11 ou le bouton Start de la manette ouvre le mode plein écran.",
+        "Glissez-déposez des .exe ou un dossier de jeux directement dans la fenêtre.",
+        "« Supprimer le jeu du disque » envoie son dossier à la corbeille : c'est récupérable.",
+    ] {
+        ui.label(RichText::new(format!("•  {astuce}")).color(p.fg_muted));
+    }
 }

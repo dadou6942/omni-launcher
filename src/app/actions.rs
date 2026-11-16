@@ -97,7 +97,7 @@ impl App {
         self.sauver();
     }
 
-    fn verifier_introuvables(&mut self) {
+    pub(super) fn verifier_introuvables(&mut self) {
         self.bib.verifier_manquants();
         let n = self.bib.manquants.len();
         self.notifier(match n {
@@ -128,7 +128,7 @@ impl App {
         self.notifier("Recherche d'une mise à jour…");
     }
 
-    fn ouvrir_dossier(&mut self, dossier: PathBuf) {
+    pub(super) fn ouvrir_dossier(&mut self, dossier: PathBuf) {
         self.signaler_echec(platform::ouvrir_dossier(&dossier));
     }
 
