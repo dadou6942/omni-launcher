@@ -9,14 +9,17 @@ use crate::platform::Processus;
 use eframe::egui;
 use std::collections::HashSet;
 use std::path::{Component, Path};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Temps laissé au jeu pour apparaître (lanceurs, mises à jour, UAC…).
 const DELAI_DETECTION: Duration = Duration::from_secs(90);
 const INTERVALLE: Duration = Duration::from_secs(3);
+/// Durée pendant laquelle un relevé des processus sert à toutes les parties :
+/// plusieurs parties simultanées ne rouvrent pas chacune tous les processus.
+const VALIDITE_RELEVE: Duration = Duration::from_millis(1500);
 /// Relevés consécutifs sans processus avant de considérer la partie finie :
 /// tolère un lanceur qui passe la main au jeu.
 const ABSENCES_AVANT_FIN: u32 = 4;
@@ -103,9 +106,7 @@ pub fn surveiller(cible: Cible, ctx: egui::Context) -> (Receiver<MsgPartie>, Arc
     std::thread::spawn(move || {
         let mut suivi = Suivi::nouveau(Instant::now());
         loop {
-            let actif = crate::platform::processus_actifs()
-                .iter()
-                .any(|p| cible.correspond(p));
+            let actif = releve_partage().iter().any(|p| cible.correspond(p));
             let horloge = maintenant();
             if actif {
                 partage.store(horloge, Ordering::Relaxed);
@@ -125,6 +126,33 @@ pub fn surveiller(cible: Cible, ctx: egui::Context) -> (Receiver<MsgPartie>, Arc
         }
     });
     (rx, dernier_vu)
+}
+
+type ReleveEnCache = Option<(Instant, Arc<Vec<Processus>>)>;
+
+/// Relevé des processus, partagé entre les parties en cours.
+fn releve_partage() -> Arc<Vec<Processus>> {
+    static CACHE: Mutex<ReleveEnCache> = Mutex::new(None);
+    releve_avec_cache(&CACHE, Instant::now(), crate::platform::processus_actifs)
+}
+
+/// Renvoie le relevé en cache s'il a moins de [`VALIDITE_RELEVE`], sinon en
+/// prend un nouveau. Le verrou reste tenu pendant la prise : un second fil qui
+/// arrive en même temps attend et réutilise le résultat au lieu d'en refaire un.
+fn releve_avec_cache(
+    cache: &Mutex<ReleveEnCache>,
+    maintenant: Instant,
+    prendre: impl FnOnce() -> Vec<Processus>,
+) -> Arc<Vec<Processus>> {
+    let mut garde = cache.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((pris_a, releve)) = garde.as_ref()
+        && maintenant.saturating_duration_since(*pris_a) < VALIDITE_RELEVE
+    {
+        return Arc::clone(releve);
+    }
+    let releve = Arc::new(prendre());
+    *garde = Some((maintenant, Arc::clone(&releve)));
+    releve
 }
 
 /// Machine à états de la surveillance, séparée du thread pour être testable.
@@ -189,6 +217,25 @@ mod tests {
 
     fn proc(pid: u32, chemin: &Path) -> Processus {
         proc_cree_a(pid, chemin, 0)
+    }
+
+    #[test]
+    fn le_releve_des_processus_est_partage_entre_les_parties() {
+        let cache = Mutex::new(None);
+        let appels = std::cell::Cell::new(0);
+        let prendre = || {
+            appels.set(appels.get() + 1);
+            vec![proc(1, Path::new("C:/a.exe"))]
+        };
+        let t0 = Instant::now();
+        let premier = releve_avec_cache(&cache, t0, prendre);
+        // Une seconde partie, 1 s plus tard : même relevé, sans nouvel appel.
+        let second = releve_avec_cache(&cache, t0 + Duration::from_secs(1), prendre);
+        assert_eq!(appels.get(), 1);
+        assert!(Arc::ptr_eq(&premier, &second));
+        // Passé la validité, un relevé neuf est pris.
+        releve_avec_cache(&cache, t0 + VALIDITE_RELEVE, prendre);
+        assert_eq!(appels.get(), 2);
     }
 
     #[test]
