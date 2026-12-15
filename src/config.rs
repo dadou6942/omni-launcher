@@ -96,6 +96,11 @@ pub struct Session {
 /// Au-delà, les plus anciennes sessions sont oubliées (le cumul reste juste).
 const SESSIONS_MAX: usize = 1000;
 
+/// Plus grand identifiant de jeu accepté : très au-delà de ce qu'une
+/// bibliothèque atteint, et assez loin de `u64::MAX` pour que le compteur
+/// ne déborde jamais.
+const ID_MAX: u64 = u64::MAX / 2;
+
 impl Jeu {
     pub fn nouveau(id: u64, nom: String, exe: PathBuf, cible_suppression: Option<PathBuf>) -> Self {
         Self {
@@ -450,9 +455,7 @@ impl Config {
         config.taille_tuile = config
             .taille_tuile
             .clamp(TAILLE_TUILE_MIN, TAILLE_TUILE_MAX);
-        // Sécurité si le fichier a été édité à la main.
-        let max_id = config.jeux.iter().map(|j| j.id).max().unwrap_or(0);
-        config.prochain_id = config.prochain_id.max(max_id + 1);
+        config.reparer_identifiants();
         // Un fichier importé ne doit pas pouvoir désigner un fichier ailleurs
         // sur le disque : ces noms servent aussi à supprimer des images.
         for j in &mut config.jeux {
@@ -544,6 +547,25 @@ impl Config {
             f.sync_all()?;
         }
         fs::rename(&tmp, chemin)
+    }
+
+    /// Sécurité si le fichier a été édité à la main : deux jeux au même
+    /// identifiant se confondraient (lancer ou supprimer le mauvais), et un
+    /// identifiant démesuré ferait déborder le compteur. Le premier jeu garde
+    /// son identifiant, les autres en reçoivent un neuf.
+    fn reparer_identifiants(&mut self) {
+        let mut vus = std::collections::HashSet::new();
+        let mut a_renumeroter = Vec::new();
+        for (i, j) in self.jeux.iter().enumerate() {
+            if j.id > ID_MAX || !vus.insert(j.id) {
+                a_renumeroter.push(i);
+            }
+        }
+        let max_valide = vus.iter().copied().max().unwrap_or(0);
+        self.prochain_id = self.prochain_id.min(ID_MAX).max(max_valide + 1);
+        for i in a_renumeroter {
+            self.jeux[i].id = self.nouvel_id();
+        }
     }
 
     pub fn nouvel_id(&mut self) -> u64 {
@@ -763,6 +785,52 @@ mod tests {
         assert_eq!(Echelle::facteur_auto(4320.0), 2.0);
         assert_eq!(Echelle::Auto.facteur(), None);
         assert_eq!(Echelle::Pct125.facteur(), Some(1.25));
+    }
+
+    fn config_avec_ids(prochain: &str, ids: &[u64]) -> String {
+        let jeux: Vec<String> = ids
+            .iter()
+            .enumerate()
+            .map(|(i, id)| format!(r#"{{"id":{id},"nom":"J{i}","exe":"C:/Jeux/j{i}.exe"}}"#))
+            .collect();
+        format!(
+            r#"{{"version":6,"prochain_id":{prochain},"jeux":[{}]}}"#,
+            jeux.join(",")
+        )
+    }
+
+    #[test]
+    fn un_identifiant_en_double_est_renumerote_au_chargement() {
+        let c = Config::depuis_json(&config_avec_ids("3", &[2, 2, 1])).unwrap();
+        let mut ids: Vec<u64> = c.jeux.iter().map(|j| j.id).collect();
+        assert_eq!(c.jeux[0].id, 2, "le premier garde son identifiant");
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(
+            ids.len(),
+            3,
+            "plus aucun doublon : {:?}",
+            c.jeux.iter().map(|j| j.id).collect::<Vec<_>>()
+        );
+        assert!(c.prochain_id > *ids.last().unwrap());
+    }
+
+    #[test]
+    fn un_identifiant_demesure_ne_fait_pas_deborder_le_compteur() {
+        let mut c = Config::depuis_json(&config_avec_ids("1", &[u64::MAX, 5])).unwrap();
+        assert!(
+            c.jeux.iter().all(|j| j.id <= ID_MAX),
+            "id démesuré renuméroté"
+        );
+        assert_eq!(c.jeux[1].id, 5);
+        let a = c.nouvel_id();
+        let b = c.nouvel_id();
+        assert_ne!(a, b);
+        assert!(c.jeux.iter().all(|j| j.id != a && j.id != b));
+
+        let mut c = Config::depuis_json(&config_avec_ids("18446744073709551615", &[1])).unwrap();
+        assert!(c.prochain_id <= ID_MAX);
+        assert_ne!(c.nouvel_id(), c.nouvel_id());
     }
 
     #[test]

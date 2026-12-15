@@ -416,4 +416,31 @@ mod tests {
             "cargo.exe devrait être visible pendant les tests"
         );
     }
+
+    #[test]
+    fn processus_actifs_exclut_le_launcher_lui_meme() {
+        let moi = std::process::id();
+        assert!(super::processus_actifs().iter().all(|(pid, _)| *pid != moi));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn l_icone_d_un_programme_windows_s_extrait_en_rgba() {
+        let windir = std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap());
+        let image = super::extraire_icone(&windir.join("System32\notepad.exe"), 64)
+            .or_else(|| super::extraire_icone(&windir.join("explorer.exe"), 64))
+            .expect("un programme de Windows a une icône");
+        assert!(image.largeur > 0 && image.hauteur > 0);
+        assert_eq!(image.pixels.len() as u32, image.largeur * image.hauteur * 4);
+        assert!(
+            image.pixels.chunks_exact(4).any(|px| px[3] != 0),
+            "icône entièrement transparente"
+        );
+    }
+
+    #[test]
+    fn une_adresse_non_https_est_refusee_sans_ouvrir_le_navigateur() {
+        assert!(super::ouvrir_url("http://exemple.test").is_err());
+        assert!(super::ouvrir_url("file:///C:/Windows/notepad.exe").is_err());
+    }
 }

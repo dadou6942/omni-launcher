@@ -48,7 +48,94 @@ pub fn telecharger(url: &str, taille_max: u64) -> Result<Vec<u8>, String> {
     reponse
         .body_mut()
         .with_config()
-        .limit(taille_max)
+        // `limit` refuse un corps qui atteint la limite : +1 pour que
+        // « d'au plus `taille_max` octets » le soit vraiment.
+        .limit(taille_max.saturating_add(1))
         .read_to_vec()
         .map_err(|e| format!("Téléchargement interrompu : {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    /// Serveur HTTP minimal : répond une fois, et renvoie la requête reçue.
+    fn serveur(reponse: &'static [u8]) -> (String, std::thread::JoinHandle<String>) {
+        let ecoute = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", ecoute.local_addr().unwrap());
+        let fil = std::thread::spawn(move || {
+            let (mut flux, _) = ecoute.accept().unwrap();
+            let mut tampon = [0u8; 4096];
+            let n = flux.read(&mut tampon).unwrap();
+            flux.write_all(reponse).unwrap();
+            String::from_utf8_lossy(&tampon[..n]).into_owned()
+        });
+        (url, fil)
+    }
+
+    #[test]
+    fn lire_texte_renvoie_statut_corps_et_jeton() {
+        let (url, requete) =
+            serveur(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nbonjo");
+        let (statut, texte) = lire_texte(&url, Some("secret")).unwrap();
+        assert_eq!((statut, texte.as_str()), (200, "bonjo"));
+        let requete = requete.join().unwrap().to_lowercase();
+        assert!(
+            requete.contains("authorization: bearer secret"),
+            "{requete}"
+        );
+        assert!(requete.contains("user-agent: omnilauncher/"), "{requete}");
+    }
+
+    #[test]
+    fn un_statut_d_erreur_n_est_pas_une_erreur_de_connexion_pour_lire_texte() {
+        let (url, _) =
+            serveur(b"HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\nConnection: close\r\n\r\nno");
+        assert_eq!(lire_texte(&url, None).unwrap(), (404, "no".to_string()));
+    }
+
+    #[test]
+    fn telecharger_refuse_un_code_d_erreur() {
+        let (url, _) =
+            serveur(b"HTTP/1.1 500 Oops\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        let erreur = telecharger(&url, 1024).unwrap_err();
+        assert!(erreur.contains("500"), "{erreur}");
+    }
+
+    #[test]
+    fn telecharger_refuse_un_fichier_plus_gros_que_la_limite() {
+        let (url, _) = serveur(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\nConnection: close\r\n\r\n01234567890123456789",
+        );
+        assert!(telecharger(&url, 10).is_err());
+        let (url, _) = serveur(
+            b"HTTP/1.1 200 OK
+Content-Length: 11
+Connection: close
+
+01234567890",
+        );
+        assert!(
+            telecharger(&url, 10).is_err(),
+            "un octet de trop est refusé"
+        );
+        let (url, _) = serveur(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n0123456789",
+        );
+        assert_eq!(telecharger(&url, 10).unwrap(), b"0123456789");
+    }
+
+    #[test]
+    fn un_serveur_absent_donne_une_erreur_claire() {
+        // Port fermé : on réserve un port puis on le libère.
+        let port = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let erreur = lire_texte(&format!("http://127.0.0.1:{port}/"), None).unwrap_err();
+        assert!(erreur.starts_with("Connexion impossible"), "{erreur}");
+    }
 }

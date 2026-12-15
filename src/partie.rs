@@ -234,6 +234,25 @@ mod tests {
     }
 
     #[test]
+    fn une_horloge_qui_recule_ne_donne_ni_debordement_ni_duree_negative() {
+        let t0 = Instant::now();
+        let mut s = Suivi::nouveau(t0);
+        assert_eq!(s.releve(true, 5000, t0), Some(MsgPartie::Debut(5000)));
+        // Changement d'heure : l'horloge revient 1 h en arrière.
+        assert_eq!(s.releve(true, 1400, t0), None);
+        // Le jeu paraît n'avoir été vu qu'un instant : la fin n'est confirmée
+        // qu'après le délai de relais, comme pour une partie très courte.
+        let fin_annoncee = (1403..1600).step_by(3).find_map(|h| s.releve(false, h, t0));
+        let Some(MsgPartie::Fin { debut, fin }) = fin_annoncee else {
+            panic!("la partie devait se terminer");
+        };
+        assert_eq!(debut, 5000);
+        // Ni débordement ni durée négative : au pire une partie de 0 seconde.
+        assert!(fin >= debut, "fin {fin} avant le début {debut}");
+        assert_eq!(fin.saturating_sub(debut), 0);
+    }
+
+    #[test]
     fn relance_lente_par_steam_meme_partie() {
         // Le jeu se ferme au bout de 7 s, Steam le relance 40 s plus tard.
         let t0 = Instant::now();
