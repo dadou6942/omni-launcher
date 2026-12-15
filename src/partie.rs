@@ -5,9 +5,10 @@
 //! donc tous les processus dont l'exécutable se trouve dans le dossier du jeu.
 
 use crate::config::{cle_chemin, maintenant};
+use crate::platform::Processus;
 use eframe::egui;
 use std::collections::HashSet;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
@@ -41,9 +42,11 @@ pub enum MsgPartie {
 pub struct Cible {
     exe: String,
     dossier: Option<String>,
-    /// PID des processus qui tournaient déjà avant le lancement (un client
-    /// comme Steam dans le même dossier, par exemple) : ils ne comptent pas.
-    ignores: HashSet<u32>,
+    /// Processus qui tournaient déjà avant le lancement (un client comme Steam
+    /// dans le même dossier, par exemple) : ils ne comptent pas. Le PID est
+    /// accompagné de l'instant de création : un PID réutilisé par le jeu pour un
+    /// nouveau processus ne doit pas le rendre invisible.
+    ignores: HashSet<(u32, u64)>,
 }
 
 impl Cible {
@@ -67,19 +70,19 @@ impl Cible {
     }
 
     /// À appeler juste avant le lancement, avec les processus actifs.
-    pub fn ignorer_existants(&mut self, actifs: &[(u32, PathBuf)]) {
+    pub fn ignorer_existants(&mut self, actifs: &[Processus]) {
         self.ignores = actifs
             .iter()
-            .filter(|(pid, p)| self.correspond(*pid, p))
-            .map(|(pid, _)| *pid)
+            .filter(|p| self.correspond(p))
+            .map(|p| (p.pid, p.creation))
             .collect();
     }
 
-    pub fn correspond(&self, pid: u32, chemin: &Path) -> bool {
-        if self.ignores.contains(&pid) {
+    pub fn correspond(&self, processus: &Processus) -> bool {
+        if self.ignores.contains(&(processus.pid, processus.creation)) {
             return false;
         }
-        let cle = cle_chemin(chemin);
+        let cle = cle_chemin(&processus.chemin);
         cle == self.exe || self.dossier.as_ref().is_some_and(|d| cle.starts_with(d))
     }
 }
@@ -102,7 +105,7 @@ pub fn surveiller(cible: Cible, ctx: egui::Context) -> (Receiver<MsgPartie>, Arc
         loop {
             let actif = crate::platform::processus_actifs()
                 .iter()
-                .any(|(pid, p)| cible.correspond(*pid, p));
+                .any(|p| cible.correspond(p));
             let horloge = maintenant();
             if actif {
                 partage.store(horloge, Ordering::Relaxed);
@@ -174,6 +177,19 @@ impl Suivi {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
+
+    fn proc_cree_a(pid: u32, chemin: &Path, creation: u64) -> Processus {
+        Processus {
+            pid,
+            chemin: chemin.to_path_buf(),
+            creation,
+        }
+    }
+
+    fn proc(pid: u32, chemin: &Path) -> Processus {
+        proc_cree_a(pid, chemin, 0)
+    }
 
     #[test]
     fn correspondance_par_dossier_et_par_exe() {
@@ -181,10 +197,10 @@ mod tests {
             Path::new("D:/Jeux/Hades/Launcher.exe"),
             Some(Path::new("D:/Jeux/Hades")),
         );
-        assert!(c.correspond(1, Path::new("d:\\jeux\\hades\\x64\\Hades.exe")));
-        assert!(c.correspond(1, Path::new("D:\\Jeux\\Hades\\Launcher.exe")));
-        assert!(!c.correspond(1, Path::new("D:\\Jeux\\Hades II\\Hades2.exe")));
-        assert!(!c.correspond(1, Path::new("C:\\Windows\\explorer.exe")));
+        assert!(c.correspond(&proc(1, Path::new("d:\\jeux\\hades\\x64\\Hades.exe"))));
+        assert!(c.correspond(&proc(1, Path::new("D:\\Jeux\\Hades\\Launcher.exe"))));
+        assert!(!c.correspond(&proc(1, Path::new("D:\\Jeux\\Hades II\\Hades2.exe"))));
+        assert!(!c.correspond(&proc(1, Path::new("C:\\Windows\\explorer.exe"))));
     }
 
     #[test]
@@ -194,21 +210,35 @@ mod tests {
             Some(Path::new("C:/Steam/outils")),
         );
         c.ignorer_existants(&[
-            (10, PathBuf::from("C:/Steam/outils/client.exe")),
-            (11, PathBuf::from("C:/Steam/outils/jeu.exe")),
-            (12, PathBuf::from("C:/Windows/explorer.exe")),
+            proc(10, Path::new("C:/Steam/outils/client.exe")),
+            proc(11, Path::new("C:/Steam/outils/jeu.exe")),
+            proc(12, Path::new("C:/Windows/explorer.exe")),
         ]);
-        assert!(!c.correspond(10, Path::new("c:\\steam\\outils\\CLIENT.exe")));
-        assert!(!c.correspond(11, Path::new("C:/Steam/outils/jeu.exe")));
+        assert!(!c.correspond(&proc(10, Path::new("c:\\steam\\outils\\CLIENT.exe"))));
+        assert!(!c.correspond(&proc(11, Path::new("C:/Steam/outils/jeu.exe"))));
         // Une nouvelle instance du même exe compte, elle.
-        assert!(c.correspond(20, Path::new("C:/Steam/outils/jeu.exe")));
+        assert!(c.correspond(&proc(20, Path::new("C:/Steam/outils/jeu.exe"))));
+    }
+
+    #[test]
+    fn un_pid_reutilise_par_le_jeu_n_est_pas_ignore() {
+        let mut c = Cible::nouvelle(
+            Path::new("C:/Steam/outils/jeu.exe"),
+            Some(Path::new("C:/Steam/outils")),
+        );
+        let client = Path::new("C:/Steam/outils/client.exe");
+        c.ignorer_existants(&[proc_cree_a(10, client, 1000)]);
+        // Même PID, même instant de création : c'est bien le processus d'avant.
+        assert!(!c.correspond(&proc_cree_a(10, client, 1000)));
+        // Le client s'est fermé et Windows a donné son PID au jeu : il compte.
+        assert!(c.correspond(&proc_cree_a(10, Path::new("C:/Steam/outils/jeu.exe"), 5000)));
     }
 
     #[test]
     fn dossier_trop_court_ignore() {
         let c = Cible::nouvelle(Path::new("D:/Jeux/jeu.exe"), Some(Path::new("D:/Jeux")));
-        assert!(c.correspond(1, Path::new("D:/Jeux/jeu.exe")));
-        assert!(!c.correspond(1, Path::new("D:/Jeux/autre.exe")));
+        assert!(c.correspond(&proc(1, Path::new("D:/Jeux/jeu.exe"))));
+        assert!(!c.correspond(&proc(1, Path::new("D:/Jeux/autre.exe"))));
     }
 
     #[cfg(windows)]
@@ -217,8 +247,8 @@ mod tests {
         let windir = PathBuf::from(std::env::var_os("WINDIR").unwrap());
         let sys = windir.join("System32");
         let c = Cible::nouvelle(&sys.join("cmd.exe"), Some(&sys));
-        assert!(c.correspond(1, &sys.join("cmd.exe")));
-        assert!(!c.correspond(1, &sys.join("svchost.exe")));
+        assert!(c.correspond(&proc(1, &sys.join("cmd.exe"))));
+        assert!(!c.correspond(&proc(1, &sys.join("svchost.exe"))));
     }
 
     #[test]

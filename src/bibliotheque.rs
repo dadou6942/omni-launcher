@@ -1049,7 +1049,11 @@ mod tests {
         let suivi = b.dossier_de_suivi(&jeu);
         assert_eq!(suivi, Some(dossier.clone()));
         let cible = Cible::nouvelle(&jeu.exe, suivi.as_deref());
-        assert!(cible.correspond(1, &vrai_jeu));
+        assert!(cible.correspond(&platform::Processus {
+            pid: 1,
+            chemin: vrai_jeu.clone(),
+            creation: 0,
+        }));
 
         // Un autre jeu de la bibliothèque dans le même dossier : retour au seul exe.
         let id = b.config.nouvel_id();

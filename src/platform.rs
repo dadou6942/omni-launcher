@@ -2,7 +2,18 @@
 //! Sous Windows on passe par l'API native (plus de pywin32 ni de .lnk) ;
 //! ailleurs, des équivalents simples permettent de tester l'interface.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// Un processus en cours. Windows réutilise vite les numéros : le PID seul ne
+/// désigne pas un processus, il faut y joindre l'instant de sa création.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Processus {
+    pub pid: u32,
+    pub chemin: PathBuf,
+    /// Instant de création, en unités propres au système (comparé seulement à
+    /// lui-même) ; 0 si inconnu.
+    pub creation: u64,
+}
 
 /// Image RGBA brute (largeur, hauteur, pixels).
 pub struct ImageRgba {
@@ -38,7 +49,7 @@ pub fn mettre_a_la_corbeille(chemin: &Path) -> Result<(), String> {
 
 #[cfg(windows)]
 mod imp {
-    use super::ImageRgba;
+    use super::{ImageRgba, Processus};
     use std::os::windows::process::CommandExt;
     use std::path::{Path, PathBuf};
     use windows::Win32::Graphics::Gdi::{
@@ -283,9 +294,9 @@ mod imp {
         (lignes as u32 == h).then_some(pixels)
     }
 
-    /// (PID, chemin complet) des processus en cours d'exécution, hors celui-ci.
+    /// Les processus en cours d'exécution, hors celui-ci.
     /// Les processus protégés (système, anti-triche…) sont simplement ignorés.
-    pub fn processus_actifs() -> Vec<(u32, PathBuf)> {
+    pub fn processus_actifs() -> Vec<Processus> {
         use windows::Win32::Foundation::CloseHandle;
         use windows::Win32::System::Diagnostics::ToolHelp::{
             CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
@@ -309,9 +320,13 @@ mod imp {
                 let pid = entree.th32ProcessID;
                 if pid != 0
                     && pid != moi
-                    && let Some(c) = chemin_processus(pid)
+                    && let Some((chemin, creation)) = chemin_processus(pid)
                 {
-                    chemins.push((pid, c));
+                    chemins.push(Processus {
+                        pid,
+                        chemin,
+                        creation,
+                    });
                 }
                 // SAFETY: mêmes conditions que Process32FirstW ci-dessus.
                 if unsafe { Process32NextW(instantane, &mut entree) }.is_err() {
@@ -326,11 +341,13 @@ mod imp {
         chemins
     }
 
-    fn chemin_processus(pid: u32) -> Option<PathBuf> {
+    /// Chemin de l'exécutable et instant de création du processus.
+    fn chemin_processus(pid: u32) -> Option<(PathBuf, u64)> {
         use std::os::windows::ffi::OsStringExt;
         use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::Foundation::FILETIME;
         use windows::Win32::System::Threading::{
-            OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+            GetProcessTimes, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
             QueryFullProcessImageNameW,
         };
         use windows::core::PWSTR;
@@ -352,11 +369,37 @@ mod imp {
             )
         }
         .is_ok();
+        let (mut creation, mut sortie, mut noyau, mut utilisateur) = (
+            FILETIME::default(),
+            FILETIME::default(),
+            FILETIME::default(),
+            FILETIME::default(),
+        );
+        // SAFETY: `processus` est une poignée valide et les quatre FILETIME sont
+        // des sorties locales initialisées.
+        let temps = unsafe {
+            GetProcessTimes(
+                processus,
+                &mut creation,
+                &mut sortie,
+                &mut noyau,
+                &mut utilisateur,
+            )
+        }
+        .is_ok();
         // SAFETY: `processus` nous appartient (OpenProcess) et n'est plus utilisé.
         unsafe {
             let _ = CloseHandle(processus);
         }
-        ok.then(|| PathBuf::from(std::ffi::OsString::from_wide(&tampon[..taille as usize])))
+        let instant = if temps {
+            (u64::from(creation.dwHighDateTime) << 32) | u64::from(creation.dwLowDateTime)
+        } else {
+            0
+        };
+        ok.then(|| {
+            let chemin = PathBuf::from(std::ffi::OsString::from_wide(&tampon[..taille as usize]));
+            (chemin, instant)
+        })
     }
 }
 
@@ -366,7 +409,7 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    use super::ImageRgba;
+    use super::{ImageRgba, Processus};
     use std::path::Path;
 
     pub fn lancer(exe: &Path, arguments: &str) -> Result<(), String> {
@@ -409,7 +452,7 @@ mod imp {
     }
 
     /// Sous Linux, via `/proc` ; ailleurs, liste vide.
-    pub fn processus_actifs() -> Vec<(u32, std::path::PathBuf)> {
+    pub fn processus_actifs() -> Vec<Processus> {
         let moi = std::process::id();
         let Ok(entrees) = std::fs::read_dir("/proc") else {
             return Vec::new();
@@ -419,7 +462,16 @@ mod imp {
             .filter_map(|e| {
                 let pid: u32 = e.file_name().to_string_lossy().parse().ok()?;
                 (pid != moi).then_some(())?;
-                Some((pid, std::fs::read_link(e.path().join("exe")).ok()?))
+                let creation = std::fs::metadata(e.path())
+                    .and_then(|m| m.modified())
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_secs());
+                Some(Processus {
+                    pid,
+                    chemin: std::fs::read_link(e.path().join("exe")).ok()?,
+                    creation,
+                })
             })
             .collect()
     }
@@ -432,9 +484,10 @@ mod tests {
     #[test]
     fn processus_actifs_contient_cargo() {
         let liste = super::processus_actifs();
-        assert!(liste.iter().all(|(_, p)| p.is_absolute()));
+        assert!(liste.iter().all(|p| p.chemin.is_absolute()));
         assert!(
-            liste.iter().any(|(_, p)| p
+            liste.iter().any(|p| p
+                .chemin
                 .file_name()
                 .is_some_and(|n| n.eq_ignore_ascii_case("cargo.exe"))),
             "cargo.exe devrait être visible pendant les tests"
@@ -444,7 +497,28 @@ mod tests {
     #[test]
     fn processus_actifs_exclut_le_launcher_lui_meme() {
         let moi = std::process::id();
-        assert!(super::processus_actifs().iter().all(|(pid, _)| *pid != moi));
+        assert!(super::processus_actifs().iter().all(|p| p.pid != moi));
+    }
+
+    #[test]
+    fn chaque_processus_porte_son_instant_de_creation() {
+        let liste = super::processus_actifs();
+        let cargo = liste
+            .iter()
+            .find(|p| {
+                p.chemin
+                    .file_name()
+                    .is_some_and(|n| n.eq_ignore_ascii_case("cargo.exe"))
+            })
+            .expect("cargo.exe tourne pendant les tests");
+        assert!(cargo.creation > 0, "instant de création absent");
+        // Deux relevés successifs donnent le même instant pour le même processus.
+        let encore = super::processus_actifs();
+        assert!(
+            encore
+                .iter()
+                .any(|p| p.pid == cargo.pid && p.creation == cargo.creation)
+        );
     }
 
     #[cfg(windows)]
