@@ -51,6 +51,7 @@ impl App {
             return;
         }
         let saisie = ctx.memory(|m| m.focused().is_some());
+        let mut fleche = None;
         ctx.input(|i| {
             if i.modifiers.command {
                 let raccourcis = [
@@ -75,8 +76,22 @@ impl App {
                 if i.key_pressed(Key::Escape) {
                     actions.push(Action::FermerDetail);
                 }
+                if self.vue == Vue::Bibliotheque && !i.modifiers.alt && !i.modifiers.shift {
+                    fleche = [
+                        (Key::ArrowLeft, Commande::Gauche),
+                        (Key::ArrowRight, Commande::Droite),
+                        (Key::ArrowUp, Commande::Haut),
+                        (Key::ArrowDown, Commande::Bas),
+                    ]
+                    .into_iter()
+                    .find(|(touche, _)| i.key_pressed(*touche))
+                    .map(|(_, commande)| commande);
+                }
             }
         });
+        if let Some(commande) = fleche {
+            self.deplacer_selection(commande, actions);
+        }
     }
 
     pub(super) fn raccourcis_clavier(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {

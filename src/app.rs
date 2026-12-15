@@ -216,6 +216,11 @@ pub struct App {
     filtre_statut: Option<Statut>,
     /// Jeu sélectionné, montré dans le panneau de détail.
     selection: Option<u64>,
+    /// Colonnes de la dernière image de la bibliothèque (1 en liste), pour
+    /// déplacer la sélection aux flèches.
+    colonnes_bureau: usize,
+    /// Faire défiler la bibliothèque jusqu'à la sélection à la prochaine image.
+    defiler_bureau: bool,
     /// Dernier jeu montré, le temps que le panneau se referme.
     detail_affiche: Option<u64>,
     /// Jeux introuvables encore à proposer (relocaliser ou retirer), le
@@ -328,6 +333,8 @@ impl App {
             section: Section::Tout,
             filtre_statut: None,
             selection: None,
+            colonnes_bureau: 1,
+            defiler_bureau: false,
             detail_affiche: None,
             introuvables_a_proposer: Vec::new(),
             palette: None,

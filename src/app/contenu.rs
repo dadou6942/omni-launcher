@@ -29,7 +29,80 @@ fn dimensions_grille(largeur: f32, cote: f32, ratio: f32) -> (usize, Vec2) {
     )
 }
 
+/// Jeu voisin de `courant` quand on appuie sur une flèche. `sections` sont les
+/// blocs de jeux affichés l'un sous l'autre (favoris, puis autres), chacun
+/// rangé sur `colonnes` colonnes ; on passe de l'un à l'autre en montant ou en
+/// descendant. Renvoie `courant` s'il n'y a nulle part où aller.
+pub(super) fn voisin(
+    sections: &[Vec<u64>],
+    colonnes: usize,
+    courant: u64,
+    fleche: Commande,
+) -> u64 {
+    let colonnes = colonnes.max(1);
+    let Some((s, i)) = sections
+        .iter()
+        .enumerate()
+        .find_map(|(s, bloc)| bloc.iter().position(|&id| id == courant).map(|i| (s, i)))
+    else {
+        return courant;
+    };
+    let bloc = &sections[s];
+    let precedent = || {
+        s.checked_sub(1)
+            .map(|p| &sections[p])
+            .filter(|b| !b.is_empty())
+    };
+    let suivant = || sections.get(s + 1).filter(|b| !b.is_empty());
+    let cible = match fleche {
+        Commande::Gauche if i > 0 => Some(bloc[i - 1]),
+        Commande::Gauche => precedent().and_then(|b| b.last().copied()),
+        Commande::Droite if i + 1 < bloc.len() => Some(bloc[i + 1]),
+        Commande::Droite => suivant().map(|b| b[0]),
+        Commande::Haut if i >= colonnes => Some(bloc[i - colonnes]),
+        Commande::Haut => precedent().map(|b| {
+            let derniere_ligne = (b.len() - 1) / colonnes * colonnes;
+            b[(derniere_ligne + i % colonnes).min(b.len() - 1)]
+        }),
+        Commande::Bas if i + colonnes < bloc.len() => Some(bloc[i + colonnes]),
+        // Dernière ligne incomplète : on descend sur le dernier jeu.
+        Commande::Bas if i / colonnes < (bloc.len() - 1) / colonnes => bloc.last().copied(),
+        Commande::Bas => suivant().map(|b| b[(i % colonnes).min(b.len() - 1)]),
+        _ => None,
+    };
+    cible.unwrap_or(courant)
+}
+
 impl App {
+    /// Les blocs de jeux tels que la bibliothèque les affiche.
+    fn sections_visibles(&self) -> Vec<Vec<u64>> {
+        let ids = self.ids_visibles();
+        if self.section == Section::Tout {
+            let (favoris, autres) = self.bib.separer_favoris(&ids);
+            vec![favoris, autres]
+        } else {
+            vec![ids]
+        }
+    }
+
+    /// Flèche au clavier : déplace la sélection (la première si rien n'est
+    /// choisi) et fait défiler jusqu'à elle.
+    pub(super) fn deplacer_selection(&mut self, fleche: Commande, actions: &mut Vec<Action>) {
+        let sections = self.sections_visibles();
+        let colonnes = self.colonnes_bureau;
+        let id = match self.selection {
+            Some(courant) if sections.iter().any(|b| b.contains(&courant)) => {
+                voisin(&sections, colonnes, courant, fleche)
+            }
+            _ => match sections.iter().flatten().next() {
+                Some(&premier) => premier,
+                None => return,
+            },
+        };
+        actions.push(Action::Selectionner(id));
+        self.defiler_bureau = true;
+    }
+
     /// Jeux affichés, favoris en tête comme à l'écran.
     pub(super) fn ids_visibles(&self) -> Vec<u64> {
         let ids = self.bib.lister(Filtre {
@@ -309,9 +382,14 @@ impl App {
         };
         let largeur = ui.available_width();
         let (colonnes, taille) = dimensions_grille(largeur, self.bib.config.taille_tuile, ratio);
+        self.colonnes_bureau = colonnes;
 
         for ligne in ids.chunks(colonnes) {
             let (rect, _) = ui.allocate_exact_size(Vec2::new(largeur, taille.y), Sense::hover());
+            if self.defiler_bureau && self.selection.is_some_and(|s| ligne.contains(&s)) {
+                ui.scroll_to_rect(rect, None);
+                self.defiler_bureau = false;
+            }
             if ui.is_rect_visible(rect) {
                 let cadre = egui::UiBuilder::new()
                     .id_salt(("rangee", ligne[0]))
@@ -331,6 +409,55 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn blocs() -> Vec<Vec<u64>> {
+        // 4 colonnes : favoris [1 2 3 4 / 5 6], autres [7 8 9 10 / 11].
+        vec![vec![1, 2, 3, 4, 5, 6], vec![7, 8, 9, 10, 11]]
+    }
+
+    #[test]
+    fn les_fleches_deplacent_dans_la_grille_et_d_un_bloc_a_l_autre() {
+        let b = blocs();
+        let v = |id, f| voisin(&b, 4, id, f);
+        assert_eq!(v(1, Commande::Droite), 2);
+        assert_eq!(v(1, Commande::Gauche), 1, "rien avant le premier jeu");
+        assert_eq!(v(4, Commande::Droite), 5, "fin de ligne : ligne suivante");
+        assert_eq!(v(5, Commande::Gauche), 4);
+        assert_eq!(v(2, Commande::Bas), 6);
+        assert_eq!(v(3, Commande::Bas), 6, "dernière ligne incomplète");
+        assert_eq!(v(6, Commande::Haut), 2);
+        // D'un bloc à l'autre, en gardant la colonne.
+        assert_eq!(v(6, Commande::Bas), 8);
+        assert_eq!(v(5, Commande::Bas), 7);
+        assert_eq!(v(8, Commande::Haut), 6);
+        assert_eq!(v(7, Commande::Haut), 5);
+        assert_eq!(v(6, Commande::Droite), 7);
+        assert_eq!(v(7, Commande::Gauche), 6);
+        assert_eq!(v(11, Commande::Bas), 11, "rien sous le dernier jeu");
+        assert_eq!(v(9, Commande::Bas), 11, "dernière ligne incomplète");
+        assert_eq!(v(11, Commande::Haut), 7);
+        assert_eq!(v(1, Commande::Haut), 1);
+    }
+
+    #[test]
+    fn en_liste_une_seule_colonne() {
+        let b = vec![vec![1, 2, 3]];
+        assert_eq!(voisin(&b, 1, 1, Commande::Bas), 2);
+        assert_eq!(voisin(&b, 1, 3, Commande::Haut), 2);
+        assert_eq!(voisin(&b, 1, 3, Commande::Bas), 3);
+        assert_eq!(voisin(&b, 1, 9, Commande::Bas), 9, "jeu inconnu");
+    }
+
+    #[test]
+    fn une_fleche_sans_selection_choisit_le_premier_jeu_affiche() {
+        use crate::app::essais::{app_de_test, config_de_reference};
+        let mut app = app_de_test("fleche_premier", config_de_reference());
+        let mut actions = Vec::new();
+        app.deplacer_selection(Commande::Bas, &mut actions);
+        let attendu = app.ids_visibles()[0];
+        assert!(matches!(actions[..], [Action::Selectionner(id)] if id == attendu));
+        assert!(app.defiler_bureau);
+    }
 
     #[test]
     fn tuiles_occupent_toute_la_largeur() {

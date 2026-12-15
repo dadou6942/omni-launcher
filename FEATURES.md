@@ -35,6 +35,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Recherche instantanée sur le nom et les tags | En-tête | [~] | [x] |
 | `Ctrl+F` place le curseur dans la recherche | Clavier | [~] | n/a |
 | `Entrée` lance le premier résultat | Recherche | [~] | [~] |
+| Flèches : déplacer la sélection dans la grille et la liste, `Entrée` lance | Bibliothèque | [~] | n/a |
 | `Échap` efface la recherche | Recherche | [~] | [~] |
 | Filtre par tag | Étiquettes | [x] | [x] |
 | Filtre par statut | Étiquettes | [~] | [x] |

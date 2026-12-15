@@ -83,6 +83,7 @@ impl App {
         }
         ui.add_space(2.0);
 
+        self.colonnes_bureau = 1;
         let espacement = ui.spacing().item_spacing.y;
         ui.spacing_mut().item_spacing.y = 2.0;
         for &id in ids {
@@ -104,6 +105,10 @@ impl App {
         let manquant = self.bib.manquants.contains(&id);
         let (rect, reponse) =
             ui.allocate_exact_size(Vec2::new(largeur, HAUTEUR_LIGNE), Sense::click());
+        if self.defiler_bureau && self.selection == Some(id) {
+            ui.scroll_to_rect(rect, None);
+            self.defiler_bureau = false;
+        }
         if !ui.is_rect_visible(rect) {
             return; // Ligne hors écran : rien à dessiner ni à charger.
         }
