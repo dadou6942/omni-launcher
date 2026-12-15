@@ -17,15 +17,65 @@ const NOM_ANCIEN: &str = "omni_launcher.log.1";
 /// Au-delà, le journal est archivé au démarrage : il ne grossit pas sans fin.
 const TAILLE_MAX: u64 = 256 * 1024;
 
-static FICHIER: OnceLock<Mutex<File>> = OnceLock::new();
+static FICHIER: OnceLock<Mutex<Sortie>> = OnceLock::new();
+
+/// Fichier du journal avec de quoi le faire tourner en cours de session : sans
+/// cela, une session très longue (le launcher reste ouvert des jours) le
+/// ferait grossir sans limite, la rotation n'ayant lieu qu'au démarrage.
+struct Sortie {
+    fichier: File,
+    chemin: PathBuf,
+    ancien: PathBuf,
+    ecrits: u64,
+    taille_max: u64,
+}
+
+impl Sortie {
+    fn ouvrir(chemin: PathBuf, ancien: PathBuf, taille_max: u64) -> std::io::Result<Self> {
+        let fichier = OpenOptions::new().create(true).append(true).open(&chemin)?;
+        let ecrits = fichier.metadata().map_or(0, |m| m.len());
+        Ok(Self {
+            fichier,
+            chemin,
+            ancien,
+            ecrits,
+            taille_max,
+        })
+    }
+
+    fn ecrire(&mut self, ligne: &str) {
+        if self.ecrits > self.taille_max {
+            self.tourner();
+        }
+        if self.fichier.write_all(ligne.as_bytes()).is_ok() {
+            self.ecrits += ligne.len() as u64;
+        }
+    }
+
+    /// Le journal courant devient l'ancien, et un journal neuf prend sa place.
+    fn tourner(&mut self) {
+        // Rust ouvre les fichiers en partageant la suppression : renommer un
+        // fichier ouvert fonctionne sous Windows.
+        let _ = fs::remove_file(&self.ancien);
+        let _ = fs::rename(&self.chemin, &self.ancien);
+        if let Ok(neuf) = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.chemin)
+        {
+            self.fichier = neuf;
+        }
+        self.ecrits = 0;
+    }
+}
 
 /// Ouvre le journal dans `dossier`. Un échec est ignoré : le journal ne doit
 /// jamais empêcher l'application de démarrer.
 pub fn initialiser(dossier: &Path) {
     let chemin = chemin(dossier);
     archiver_si_trop_gros(&chemin, &dossier.join(NOM_ANCIEN), TAILLE_MAX);
-    if let Ok(fichier) = OpenOptions::new().create(true).append(true).open(&chemin) {
-        let _ = FICHIER.set(Mutex::new(fichier));
+    if let Ok(sortie) = Sortie::ouvrir(chemin, dossier.join(NOM_ANCIEN), TAILLE_MAX) {
+        let _ = FICHIER.set(Mutex::new(sortie));
     }
 }
 
@@ -95,11 +145,11 @@ pub fn noter<T, E: Display>(contexte: &str, resultat: Result<T, E>) -> Result<T,
 
 fn ecrire(niveau: &str, message: &dyn Display) {
     let Some(verrou) = FICHIER.get() else { return };
-    let Ok(mut fichier) = verrou.lock() else {
+    let Ok(mut sortie) = verrou.lock() else {
         return;
     };
     let ligne = formater(&Local::now().format("%Y-%m-%d %H:%M:%S"), niveau, message);
-    let _ = fichier.write_all(ligne.as_bytes());
+    sortie.ecrire(&ligne);
 }
 
 /// Note toute panique dans le journal, y compris celles que le décodage d'images
@@ -112,10 +162,10 @@ pub fn installer_crochet_panique() {
             .map(|l| format!("{}:{}", l.file(), l.line()));
         let texte = decrire_panique(info.payload(), lieu.as_deref());
         // `try_lock` : la panique a pu survenir pendant une écriture du journal.
-        if let Some(Ok(mut fichier)) = FICHIER.get().map(|v| v.try_lock()) {
+        if let Some(Ok(mut sortie)) = FICHIER.get().map(|v| v.try_lock()) {
             let date = Local::now().format("%Y-%m-%d %H:%M:%S");
-            let _ = fichier.write_all(formater(&date, "PANIQUE", &texte).as_bytes());
-            let _ = fichier.sync_all();
+            sortie.ecrire(&formater(&date, "PANIQUE", &texte));
+            let _ = sortie.fichier.sync_all();
         }
         precedent(info);
     }));
@@ -149,6 +199,32 @@ fn archiver_si_trop_gros(chemin: &Path, ancien: &Path, taille_max: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_journal_tourne_en_cours_de_session() {
+        let dir = std::env::temp_dir().join(format!("omni_test_rotation_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (courant, ancien) = (dir.join("j.log"), dir.join("j.log.1"));
+        let mut sortie = Sortie::ouvrir(courant.clone(), ancien.clone(), 100).unwrap();
+        for i in 0..30 {
+            sortie.ecrire(&format!(
+                "ligne numéro {i:02}
+"
+            ));
+        }
+        let taille = |p: &Path| fs::metadata(p).map_or(0, |m| m.len());
+        assert!(ancien.exists(), "un journal archivé existe");
+        assert!(taille(&courant) <= 100 + 30, "le courant reste borné");
+        assert!(taille(&ancien) <= 100 + 30, "l'ancien reste borné");
+        // La dernière ligne est dans le journal courant.
+        assert!(
+            fs::read_to_string(&courant)
+                .unwrap()
+                .contains("ligne numéro 29")
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn le_message_d_echec_de_demarrage_donne_la_cause_et_le_journal() {

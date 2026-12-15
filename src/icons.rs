@@ -29,6 +29,10 @@ const GRANDES_JAQUETTES_MAX: usize = 12;
 const TEXTURES_MAX_OCTETS: usize = 160 * 1024 * 1024;
 /// Une texture vue depuis moins d'images que cela n'est jamais retirée.
 const IMAGES_PROTEGEES: u64 = 3;
+/// Une entrée du cache non renouvelée depuis ce temps est supprimée : chaque
+/// modification d'un exe en crée une nouvelle, les anciennes ne servent plus.
+/// Une icône encore utile est simplement extraite de nouveau.
+const AGE_MAX_CACHE: Duration = Duration::from_secs(90 * 24 * 3600);
 /// Délai avant de retenter une image qui n'a pas pu être chargée : un exe sur
 /// un lecteur réseau absent au démarrage devient lisible quand il revient.
 const DELAI_NOUVEL_ESSAI: Duration = Duration::from_secs(5 * 60);
@@ -136,6 +140,14 @@ impl ChargeurIcones {
             .map(|n| n.get())
             .unwrap_or(2)
             .clamp(1, 4);
+
+        let cache_a_purger = dossiers.cache.clone();
+        let _ = journal::noter(
+            "Démarrage de la purge du cache d'icônes",
+            std::thread::Builder::new()
+                .name("purge-cache".into())
+                .spawn(move || purger_cache(&cache_a_purger, AGE_MAX_CACHE)),
+        );
 
         for i in 0..nb_threads {
             let rx = Arc::clone(&rx_demandes);
@@ -372,6 +384,34 @@ impl ChargeurIcones {
             self.invalider_genre(id, genre);
         }
     }
+}
+
+/// Supprime les entrées du cache plus vieilles que `age_max`. Renvoie leur
+/// nombre. Appelée dans un fil : lire un dossier ne se fait pas sur l'interface.
+fn purger_cache(dossier: &Path, age_max: Duration) -> usize {
+    let Ok(entrees) = std::fs::read_dir(dossier) else {
+        return 0;
+    };
+    let mut supprimees = 0;
+    for entree in entrees.flatten() {
+        let ancienne = entree
+            .metadata()
+            .ok()
+            .filter(|m| m.is_file())
+            .and_then(|m| m.modified().ok())
+            .and_then(|date| date.elapsed().ok())
+            .is_some_and(|age| age > age_max);
+        if ancienne
+            && journal::noter(
+                "Purge du cache d'icônes",
+                std::fs::remove_file(entree.path()),
+            )
+            .is_ok()
+        {
+            supprimees += 1;
+        }
+    }
+    supprimees
 }
 
 /// Coordonnées de texture qui remplissent une zone sans déformer l'image :
@@ -690,6 +730,30 @@ mod tests {
             );
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
+    }
+
+    #[test]
+    fn la_purge_du_cache_retire_les_entrees_anciennes_seulement() {
+        let dir = std::env::temp_dir().join(format!("omni_test_purge_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let ecrire = |nom: &str, age: Duration| {
+            let chemin = dir.join(nom);
+            std::fs::write(&chemin, b"x").unwrap();
+            std::fs::File::options()
+                .write(true)
+                .open(&chemin)
+                .unwrap()
+                .set_modified(std::time::SystemTime::now() - age)
+                .unwrap();
+        };
+        ecrire("vieille.png", Duration::from_secs(100 * 24 * 3600));
+        ecrire("recente.png", Duration::from_secs(24 * 3600));
+        assert_eq!(purger_cache(&dir, AGE_MAX_CACHE), 1);
+        assert!(!dir.join("vieille.png").exists());
+        assert!(dir.join("recente.png").exists());
+        assert_eq!(purger_cache(&dir.join("absent"), AGE_MAX_CACHE), 0);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
