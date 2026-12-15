@@ -10,15 +10,27 @@ Un lanceur de jeux léger pour Windows : vos `.exe` dans une bibliothèque clair
 
 ## Captures
 
-Emplacements à remplir dans `docs/captures/` :
+Prises sur une bibliothèque fictive, avec la skill `tester-interface`.
 
-| Fichier attendu | Contenu |
-|---|---|
-| `docs/captures/bureau-jaquettes.png` | Vue jaquettes avec le panneau de détail |
-| `docs/captures/bureau-liste.png` | Vue liste |
-| `docs/captures/palette.png` | Palette de commandes |
-| `docs/captures/plein-ecran.png` | Carrousel du plein écran |
-| `docs/captures/clavier-virtuel.png` | Clavier virtuel |
+**Vue jaquettes avec le panneau de détail**
+
+![Vue jaquettes](docs/captures/bureau-jaquettes.png)
+
+**Vue liste**
+
+![Vue liste](docs/captures/bureau-liste.png)
+
+**Palette de commandes (`Ctrl+K`)**
+
+![Palette de commandes](docs/captures/palette.png)
+
+**Carrousel du plein écran**
+
+![Plein écran](docs/captures/plein-ecran.png)
+
+**Clavier virtuel**
+
+![Clavier virtuel](docs/captures/clavier-virtuel.png)
 
 ## Fonctionnalités
 

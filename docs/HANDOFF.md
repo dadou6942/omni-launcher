@@ -36,7 +36,6 @@
 
 ## Prochaines étapes possibles
 
-- Ajouter de vraies captures dans `docs/captures/` et les référencer dans le README.
 - Faire un essai complet avec une manette et cocher `FEATURES.md`.
 - Intégration Steam (manifestes `.acf`, lancement `steam://`), proposée mais jamais demandée.
 - Finir le plan d'optimisation : voir `PLAN.md` (étapes restantes et décisions en attente).
