@@ -39,6 +39,20 @@ pub fn chemin_du_journal(dossier: &Path) -> PathBuf {
     chemin(dossier)
 }
 
+/// Texte de la boîte affichée quand la fenêtre ne peut pas s'ouvrir
+/// (OpenGL indisponible, pilote graphique absent…).
+pub fn message_echec_demarrage(cause: impl Display, journal: &Path) -> String {
+    format!(
+        "Omni Launcher n'a pas pu ouvrir sa fenêtre.
+
+{cause}
+
+         Vérifiez le pilote de votre carte graphique. Le détail est dans :
+{}",
+        journal.display()
+    )
+}
+
 /// Lignes du journal que contient un rapport.
 const LIGNES_DU_RAPPORT: usize = 200;
 
@@ -135,6 +149,14 @@ fn archiver_si_trop_gros(chemin: &Path, ancien: &Path, taille_max: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_message_d_echec_de_demarrage_donne_la_cause_et_le_journal() {
+        let m = message_echec_demarrage("OpenGL indisponible", Path::new("C:/x/omni_launcher.log"));
+        assert!(m.contains("OpenGL indisponible"), "{m}");
+        assert!(m.contains("omni_launcher.log"), "{m}");
+        assert!(m.contains("pas pu ouvrir sa fenêtre"), "{m}");
+    }
 
     #[test]
     fn le_rapport_garde_la_version_et_la_fin_du_journal() {

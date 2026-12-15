@@ -13,6 +13,12 @@ pub struct ImageRgba {
 
 pub use imp::jouer_wav;
 
+/// Boîte de message d'erreur. Sans console (`windows_subsystem`), c'est le seul
+/// moyen de dire à l'utilisateur pourquoi le launcher se ferme au démarrage.
+pub fn boite_erreur(titre: &str, texte: &str) {
+    imp::boite_erreur(titre, texte);
+}
+
 /// Ouvre une page web. Seules les adresses HTTPS sont acceptées.
 pub fn ouvrir_url(url: &str) -> Result<(), String> {
     if !url.starts_with("https://") {
@@ -41,9 +47,18 @@ mod imp {
     };
     use windows::Win32::UI::Shell::{SHDefExtractIconW, ShellExecuteW};
     use windows::Win32::UI::WindowsAndMessaging::{
-        DestroyIcon, GetIconInfo, HICON, ICONINFO, SW_SHOWNORMAL,
+        DestroyIcon, GetIconInfo, HICON, ICONINFO, MB_ICONERROR, MB_OK, MessageBoxW, SW_SHOWNORMAL,
     };
     use windows::core::{HSTRING, PCWSTR, w};
+
+    pub fn boite_erreur(titre: &str, texte: &str) {
+        let (titre, texte) = (HSTRING::from(titre), HSTRING::from(texte));
+        // SAFETY: les deux HSTRING vivent jusqu'au retour de l'appel, qui est
+        // bloquant ; aucune fenêtre parente.
+        unsafe {
+            MessageBoxW(None, &texte, &titre, MB_OK | MB_ICONERROR);
+        }
+    }
 
     /// Lance l'exécutable comme un double-clic dans l'Explorateur :
     /// gère l'élévation UAC et le dossier de travail.
@@ -371,6 +386,10 @@ mod imp {
     }
 
     pub fn jouer_wav(_wav: &'static [u8]) {}
+
+    pub fn boite_erreur(titre: &str, texte: &str) {
+        eprintln!("{titre} : {texte}");
+    }
 
     pub fn ouvrir_navigateur(url: &str) -> Result<(), String> {
         std::process::Command::new("xdg-open")

@@ -64,14 +64,23 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
 
-    eframe::run_native(
+    let resultat = eframe::run_native(
         TITRE,
         options,
         Box::new(|cc| {
             theme::initialiser(&cc.egui_ctx);
             Ok(Box::new(app::App::nouveau(&cc.egui_ctx)))
         }),
-    )
+    );
+    // Sans console, un OpenGL indisponible fermerait le launcher sans un mot.
+    if let Err(e) = &resultat {
+        journal::erreur("Démarrage de la fenêtre", e);
+        platform::boite_erreur(
+            TITRE,
+            &journal::message_echec_demarrage(e, &journal::chemin_du_journal(&racine)),
+        );
+    }
+    resultat
 }
 
 /// Icône de la fenêtre : celle intégrée à la compilation, sinon un
