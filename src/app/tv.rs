@@ -114,7 +114,7 @@ impl App {
         }
     }
 
-    fn ids_tv(&self) -> Vec<u64> {
+    pub(super) fn ids_tv(&self) -> Vec<u64> {
         self.ids_du_filtre(self.filtre_tv())
     }
 
@@ -638,6 +638,42 @@ mod tests {
                 .unwrap_or(FiltreTv::Tag("Disparu".into()));
             assert_eq!(app.ids_tv(), *attendu, "filtre {i}");
         }
+    }
+
+    #[test]
+    fn le_jeu_au_hasard_se_tire_parmi_les_jeux_que_l_ecran_montre() {
+        let mut app = app_de_test("tv_hasard", config_de_reference());
+        let tous = app.ids_visibles();
+        assert!(tous.len() > 2);
+        // Bureau : la liste affichée, ici filtrée par la section Favoris.
+        app.section = Section::Favoris;
+        let favoris = app.ids_visibles();
+        assert!(favoris.len() < tous.len());
+        assert_eq!(app.ids_a_tirer(), favoris);
+        // Menu XMB : toute la bibliothèque, sans les filtres du bureau.
+        app.mode_tv = true;
+        app.bib.config.style_plein_ecran = StylePleinEcran::Xmb;
+        let mut vus = app.ids_a_tirer();
+        vus.sort_unstable();
+        let mut attendus = app.bib.config.jeux.iter().map(|j| j.id).collect::<Vec<_>>();
+        attendus.sort_unstable();
+        assert_eq!(vus, attendus);
+        // Grille : le filtre de la grille.
+        app.bib.config.style_plein_ecran = StylePleinEcran::Grille;
+        app.tv.filtre = FiltreTv::Favoris;
+        assert_eq!(app.ids_a_tirer(), app.ids_tv());
+        assert!(app.ids_a_tirer().len() < attendus.len());
+    }
+
+    #[test]
+    fn le_jeu_au_hasard_sans_jeu_previent_et_ne_lance_rien() {
+        let mut app = app_de_test("tv_hasard_vide", crate::config::Config::default());
+        app.executer(Action::JeuAuHasard, &egui::Context::default());
+        assert_eq!(
+            app.notification.as_ref().map(|n| n.texte.as_str()),
+            Some("Aucun jeu à lancer au hasard.")
+        );
+        assert!(app.parties.is_empty());
     }
 
     #[test]

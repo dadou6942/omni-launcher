@@ -94,7 +94,8 @@
   • | 4 jeux | Dont 2 favoris | -
   + | Ajouter un jeu | Choisir un exécutable | Ouvrir(Fichiers(Ajouter, None))
   🗁 | Scanner un dossier |  | Ouvrir(Fichiers(Scanner, None))
-  🔄 | Re-scanner le dernier dossier | Aucun dossier scanné | Rescanner
+  🔄 | Rescanner le dernier dossier | Aucun dossier scanné | Rescanner
+  🎲 | Lancer un jeu au hasard | Parmi tous les jeux | JeuAuHasard
   ☰ | Trier par | Nom | Ouvrir(Tri)
   ☰ | Taille des tuiles | 140 px | Ouvrir(TaillesTuile)
   ● | Bannière « Reprendre » | Activé | Reglage(Recents)

@@ -33,9 +33,15 @@ impl App {
             ),
             action(
                 "🔄",
-                "Re-scanner le dernier dossier",
+                "Rescanner le dernier dossier",
                 dernier,
                 Action::Rescanner,
+            ),
+            action(
+                "🎲",
+                "Lancer un jeu au hasard",
+                "Parmi tous les jeux",
+                Action::JeuAuHasard,
             ),
             page("☰", "Trier par", barre::libelle_tri(c.tri), Page::Tri),
             page(

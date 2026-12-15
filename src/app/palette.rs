@@ -4,7 +4,7 @@ use super::barre::{libelle_affichage, libelle_tri};
 use super::*;
 
 /// Lignes affichées au maximum, le reste s'obtient en précisant la recherche.
-const RESULTATS_MAX: usize = 60;
+const RESULTATS_MAX: usize = 100;
 const LARGEUR_PALETTE: f32 = 620.0;
 
 pub(super) const RACCOURCIS: &[(&str, &str)] = &[
@@ -71,6 +71,7 @@ impl App {
             entree("Ajouter un jeu", "Ctrl+N", Action::Ajouter),
             entree("Scanner un dossier", "Ctrl+O", Action::Scanner),
             entree("Rescanner le dernier dossier", "", Action::Rescanner),
+            entree("Lancer un jeu au hasard", "", Action::JeuAuHasard),
             entree(
                 "Aller à : Bibliothèque",
                 "",
@@ -638,9 +639,9 @@ mod tests {
     }
 
     #[test]
-    fn palette_limitee_a_soixante_resultats() {
+    fn palette_limitee_au_maximum_de_resultats() {
         let mut config = Config::default();
-        for i in 0..100 {
+        for i in 0..RESULTATS_MAX + 40 {
             let id = config.nouvel_id();
             let exe = PathBuf::from(format!("C:/{i}.exe"));
             config

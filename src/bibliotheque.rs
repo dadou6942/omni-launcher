@@ -601,6 +601,21 @@ const DOSSIERS_DU_PROFIL: [&str; 9] = [
 /// `true` si `chemin` est `dossier` ou s'y trouve, sans tenir compte de la casse
 /// ni du sens des barres : sous Windows « D:\Jeux\A » et « d:/jeux/a » sont le
 /// même dossier.
+/// Graine différente à chaque appel, sans dépendance : `RandomState` est
+/// initialisé au hasard par le système.
+pub fn graine_aleatoire() -> u64 {
+    use std::hash::BuildHasher;
+    std::collections::hash_map::RandomState::new().hash_one(maintenant())
+}
+
+/// Un identifiant parmi `ids`, désigné par `graine`.
+pub fn tirer_au_hasard(ids: &[u64], graine: u64) -> Option<u64> {
+    if ids.is_empty() {
+        return None;
+    }
+    ids.get((graine % ids.len() as u64) as usize).copied()
+}
+
 fn est_dans(chemin: &Path, dossier: &Path) -> bool {
     let (chemin, dossier) = (cle_normalisee(chemin), cle_normalisee(dossier));
     chemin == dossier || chemin.starts_with(&format!("{dossier}\\"))
@@ -1050,6 +1065,19 @@ mod tests {
         let mut avec_dossier = jeu.clone();
         avec_dossier.cible_suppression = Some(dossier.clone());
         assert_eq!(b.dossier_de_suivi(&avec_dossier), Some(dossier));
+    }
+
+    #[test]
+    fn le_tirage_au_hasard_couvre_tous_les_jeux_et_refuse_une_liste_vide() {
+        assert_eq!(tirer_au_hasard(&[], 7), None);
+        assert_eq!(tirer_au_hasard(&[42], 123_456), Some(42));
+        let ids = [3, 5, 8, 13];
+        let tires: HashSet<u64> = (0..ids.len() as u64)
+            .filter_map(|g| tirer_au_hasard(&ids, g))
+            .collect();
+        assert_eq!(tires, ids.into_iter().collect());
+        // Même graine, même jeu : le tirage ne dépend que de la graine.
+        assert_eq!(tirer_au_hasard(&ids, 9), tirer_au_hasard(&ids, 9));
     }
 
     #[test]

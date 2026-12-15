@@ -2,6 +2,7 @@
   Ajouter un jeu | Ctrl+N | Ajouter
   Scanner un dossier | Ctrl+O | Scanner
   Rescanner le dernier dossier |  | Rescanner
+  Lancer un jeu au hasard |  | JeuAuHasard
   Aller à : Bibliothèque |  | AllerSection(Tout)
   Aller à : Récents |  | AllerSection(Recents)
   Aller à : Favoris |  | AllerSection(Favoris)
@@ -59,6 +60,25 @@
   Démarrer en plein écran : activer |  | Regler(Basculer(DemarrerPleinEcran))
   Plein écran quand une manette est branchée : activer |  | Regler(Basculer(BasculeManette))
   Vérifier les mises à jour au démarrage : activer |  | Regler(Basculer(VerifierMaj))
+  Style du plein écran : Menu XMB |  | Regler(Style(Xmb))
+  Style du plein écran : Grille |  | Regler(Style(Grille))
+  Boutons affichés : automatiques |  | Regler(Glyphes(Auto))
+  Boutons affichés : Xbox |  | Regler(Glyphes(Xbox))
+  Boutons affichés : PlayStation |  | Regler(Glyphes(PlayStation))
+  Couleur d'accent : celle du thème |  | Regler(Accent(None))
+  Couleur d'accent : Vert tilleul |  | Regler(Accent(Some([222, 255, 154])))
+  Couleur d'accent : Bleu |  | Regler(Accent(Some([90, 169, 255])))
+  Couleur d'accent : Violet |  | Regler(Accent(Some([185, 140, 255])))
+  Couleur d'accent : Rose |  | Regler(Accent(Some([255, 126, 182])))
+  Couleur d'accent : Orange |  | Regler(Accent(Some([255, 168, 90])))
+  Couleur d'accent : Rouge |  | Regler(Accent(Some([255, 107, 107])))
+  Taille des icônes : 90 px |  | Regler(TailleTuile(90.0))
+  Taille des icônes : 120 px |  | Regler(TailleTuile(120.0))
+  Taille des icônes : 140 px |  | Regler(TailleTuile(140.0))
+  Taille des icônes : 180 px |  | Regler(TailleTuile(180.0))
+  Taille des icônes : 220 px |  | Regler(TailleTuile(220.0))
+  Obtenir une clé SteamGridDB |  | OuvrirPageCle
+  Saisir la clé SteamGridDB (Paramètres) |  | Ouvrir(Parametres)
 [jeu 1 sélectionné, « favoris »]
   Cité Néon : Retirer des favoris |  | BasculerFavori(1)
   Aller à : Favoris |  | AllerSection(Favoris)

@@ -35,6 +35,7 @@ impl App {
             Action::Exporter => self.exporter(),
             Action::Importer => self.choisir_import(),
             Action::VerifierIntrouvables => self.verifier_introuvables(),
+            Action::JeuAuHasard => self.lancer_au_hasard(ctx),
             Action::RetirerIntrouvables => self.proposer_retrait_introuvables(),
             Action::RecupererImages => self.recuperer_images(ctx),
             Action::VerifierMaj => self.verifier_maj_a_la_demande(ctx),
@@ -633,6 +634,33 @@ impl App {
                     self.notifier_erreur(texte);
                 }
             }
+        }
+    }
+
+    /// Jeux parmi lesquels tirer : ceux que l'écran montre. Le bureau suit sa
+    /// section et sa recherche, la grille son filtre, le menu XMB toute la
+    /// bibliothèque.
+    pub(super) fn ids_a_tirer(&self) -> Vec<u64> {
+        if !self.mode_tv {
+            return self.ids_visibles();
+        }
+        if self.bib.config.style_plein_ecran == crate::config::StylePleinEcran::Grille {
+            return self.ids_tv();
+        }
+        self.bib.lister(crate::bibliotheque::Filtre {
+            section: &Section::Tout,
+            recherche: "",
+            statut: None,
+        })
+    }
+
+    pub(super) fn lancer_au_hasard(&mut self, ctx: &egui::Context) {
+        match crate::bibliotheque::tirer_au_hasard(
+            &self.ids_a_tirer(),
+            crate::bibliotheque::graine_aleatoire(),
+        ) {
+            Some(id) => self.lancer(id, ctx),
+            None => self.notifier("Aucun jeu à lancer au hasard."),
         }
     }
 

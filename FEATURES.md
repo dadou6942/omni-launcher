@@ -60,7 +60,8 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Exe principal pré-coché | Revue du scan | [~] | [x] |
 | Revue : tout cocher, tout décocher, uniquement les principaux | Revue du scan | [~] | [x] |
 | Revue : corriger les noms avant import | Revue du scan | [~] | [~] |
-| Re-scanner le dernier dossier | Barre du haut, Paramètres | [x] | [x] |
+| Rescanner le dernier dossier | Barre du haut, Paramètres | [x] | [x] |
+| Lancer un jeu au hasard (parmi les jeux affichés) | Paramètres, palette Ctrl+K, XMB : Paramètres > Bibliothèque | [~] | [~] |
 | Dernier dossier scanné affiché | Paramètres | [~] | [~] |
 
 ### Actions sur un jeu

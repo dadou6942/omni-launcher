@@ -119,6 +119,8 @@ enum Action {
     Exporter,
     Importer,
     VerifierIntrouvables,
+    /// Lance un jeu choisi au hasard parmi ceux qu'on voit.
+    JeuAuHasard,
     RetirerIntrouvables,
     RecupererImages,
     VerifierMaj,
