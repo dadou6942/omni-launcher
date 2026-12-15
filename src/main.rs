@@ -31,6 +31,7 @@ fn main() -> eframe::Result<()> {
     // panique au démarrage y sont notées.
     let dossiers = config::Dossiers::detecter();
     let racine = dossiers.racine.clone();
+    let chemin_fenetre = dossiers.fenetre.clone();
     journal::initialiser(&racine);
     journal::installer_crochet_panique();
 
@@ -62,6 +63,8 @@ fn main() -> eframe::Result<()> {
         viewport,
         // Mémorise taille et position de la fenêtre entre deux sessions.
         persist_window: true,
+        // Dans `donnees\` (mode portable), pas dans %APPDATA%.
+        persistence_path: Some(chemin_fenetre),
         ..Default::default()
     };
 

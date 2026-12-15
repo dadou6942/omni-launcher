@@ -666,6 +666,9 @@ pub struct Dossiers {
     /// Clé SteamGridDB, hors de `config.json` pour ne se retrouver ni dans
     /// les sauvegardes ni dans les exports.
     pub cle_api: PathBuf,
+    /// Taille et position de la fenêtre (eframe), à côté des autres données :
+    /// par défaut eframe les range dans %APPDATA%, hors du mode portable.
+    pub fenetre: PathBuf,
     /// Renseigné quand `donnees\` à côté de l'exe n'a pas pu servir.
     pub repli: Option<Repli>,
 }
@@ -742,6 +745,7 @@ impl Dossiers {
             sauvegardes: racine.join("sauvegardes"),
             jaquettes: racine.join("jaquettes"),
             cle_api: racine.join("cle_steamgriddb.txt"),
+            fenetre: racine.join("fenetre.ron"),
             repli: None,
             racine,
         };
@@ -896,6 +900,12 @@ mod tests {
             r#"{{"version":6,"prochain_id":{prochain},"jeux":[{}]}}"#,
             jeux.join(",")
         )
+    }
+
+    #[test]
+    fn la_fenetre_est_memorisee_dans_le_dossier_des_donnees() {
+        let d = Dossiers::depuis_racine(PathBuf::from("C:/Jeux/Omni/donnees"));
+        assert_eq!(d.fenetre, PathBuf::from("C:/Jeux/Omni/donnees/fenetre.ron"));
     }
 
     #[test]
