@@ -282,11 +282,13 @@ impl ChargeurIcones {
         exe: &Path,
         icone_perso: Option<&str>,
     ) -> Option<egui::TextureHandle> {
-        let source = match icone_perso {
-            Some(nom) => Source::Perso(self.dossier_icones.join(nom)),
-            None => Source::Exe(exe.to_path_buf()),
-        };
-        self.obtenir((id, Genre::Icone, Taille::Normale), source)
+        self.obtenir(
+            (id, Genre::Icone, Taille::Normale),
+            |moi| match icone_perso {
+                Some(nom) => Source::Perso(moi.dossier_icones.join(nom)),
+                None => Source::Exe(exe.to_path_buf()),
+            },
+        )
     }
 
     /// Texture d'une jaquette ou d'une bannière, comme [`Self::texture`].
@@ -295,15 +297,17 @@ impl ChargeurIcones {
             Genre::Banniere => BANNIERE_MAX,
             Genre::Jaquette | Genre::Icone => JAQUETTE_MAX,
         };
-        let source = Source::Visuel(self.dossier_jaquettes.join(fichier), max);
-        self.obtenir((id, genre, Taille::Normale), source)
+        self.obtenir((id, genre, Taille::Normale), |moi| {
+            Source::Visuel(moi.dossier_jaquettes.join(fichier), max)
+        })
     }
 
     /// Jaquette en haute définition. Seules les dernières restent en mémoire :
     /// une bibliothèque entière à cette taille pèserait plus d'un gigaoctet.
     pub fn grande_jaquette(&mut self, id: u64, fichier: &str) -> Option<egui::TextureHandle> {
-        let source = Source::Visuel(self.dossier_jaquettes.join(fichier), GRANDE_JAQUETTE_MAX);
-        self.obtenir((id, Genre::Jaquette, Taille::Grande), source)
+        self.obtenir((id, Genre::Jaquette, Taille::Grande), |moi| {
+            Source::Visuel(moi.dossier_jaquettes.join(fichier), GRANDE_JAQUETTE_MAX)
+        })
     }
 
     fn retenir_grande(&mut self, id: u64) {
@@ -317,7 +321,13 @@ impl ChargeurIcones {
         }
     }
 
-    fn obtenir(&mut self, cle: Cle, source: Source) -> Option<egui::TextureHandle> {
+    /// `source` n'est appelée que si le chargement doit partir : une texture
+    /// prête, appelée pour chaque tuile à chaque image, n'alloue aucun chemin.
+    fn obtenir(
+        &mut self,
+        cle: Cle,
+        source: impl FnOnce(&Self) -> Source,
+    ) -> Option<egui::TextureHandle> {
         match self.etats.get(&cle) {
             Some(Etat::Pret(t)) => {
                 self.derniere_vue.insert(cle, self.image_courante);
@@ -331,6 +341,7 @@ impl ChargeurIcones {
         }
         let generation = self.generations.get(&cle).copied().unwrap_or(0);
         self.etats.insert(cle, Etat::EnCours);
+        let source = source(self);
         let _ = self.envoi.send(Demande {
             cle,
             generation,
@@ -679,6 +690,40 @@ mod tests {
             );
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
+    }
+
+    #[test]
+    fn une_texture_prete_ne_construit_pas_sa_source() {
+        let dir = std::env::temp_dir().join(format!("omni_test_p05_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let dossiers = Dossiers::depuis_racine(dir.clone());
+        let ctx = egui::Context::default();
+        let mut c = ChargeurIcones::nouveau(&ctx, &dossiers);
+        image_de_test(60, 90)
+            .save(dossiers.jaquettes.join("prete.png"))
+            .unwrap();
+        attendre_visuel(&mut c, &ctx, 1, "prete.png");
+        let cle = (1, Genre::Jaquette, Taille::Normale);
+        let mut appels = 0;
+        for _ in 0..3 {
+            let t = c.obtenir(cle, |_| {
+                appels += 1;
+                Source::Perso(PathBuf::from("jamais.png"))
+            });
+            assert!(t.is_some());
+        }
+        assert_eq!(appels, 0, "la source n'est construite que pour une demande");
+        // Une clé inconnue, elle, construit la source une fois.
+        let inconnue = (2, Genre::Jaquette, Taille::Normale);
+        assert!(
+            c.obtenir(inconnue, |_| {
+                appels += 1;
+                Source::Perso(PathBuf::from("absente.png"))
+            })
+            .is_none()
+        );
+        assert_eq!(appels, 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
