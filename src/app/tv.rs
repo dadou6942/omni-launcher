@@ -148,7 +148,15 @@ impl App {
             }
             correspondances
                 .iter()
-                .filter(|(k, _)| i.key_pressed(*k))
+                .filter(|(k, c)| {
+                    // Valider ne se répète pas : maintenir Entrée rebasculerait un
+                    // réglage à chaque image, plus vite qu'avec une manette (110 ms).
+                    if *c == Commande::Valider {
+                        Self::appui_sans_repetition(i, *k)
+                    } else {
+                        i.key_pressed(*k)
+                    }
+                })
                 .map(|(_, c)| *c)
                 .collect()
         });

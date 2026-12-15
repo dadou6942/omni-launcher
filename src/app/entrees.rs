@@ -95,12 +95,24 @@ impl App {
         }
     }
 
+    /// Appui initial d'une touche : la répétition automatique d'une touche
+    /// maintenue (`key_pressed` la compte) ne bascule pas un réglage ni le plein
+    /// écran à chaque image, plus vite qu'avec une manette.
+    pub(super) fn appui_sans_repetition(i: &egui::InputState, touche: Key) -> bool {
+        i.events.iter().any(|e| {
+            matches!(
+                e,
+                egui::Event::Key { key, pressed: true, repeat: false, .. } if *key == touche
+            )
+        })
+    }
+
     pub(super) fn raccourcis_clavier(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         let (ctrl_f, ctrl_k, f11, deposes) = ctx.input(|i| {
             (
                 i.modifiers.command && i.key_pressed(Key::F),
                 i.modifiers.command && i.key_pressed(Key::K),
-                i.key_pressed(Key::F11),
+                Self::appui_sans_repetition(i, Key::F11),
                 i.raw
                     .dropped_files
                     .iter()
@@ -196,6 +208,57 @@ mod tests {
         app.commandes = vec![Commande::Retour];
         app.traiter_commandes(&egui::Context::default(), &mut Vec::new());
         assert!(!app.mode_tv);
+    }
+
+    /// Une image de l'interface dans un contexte partagé : egui marque comme
+    /// répétition l'appui d'une touche déjà enfoncée à l'image précédente.
+    fn image_avec(
+        ctx: &egui::Context,
+        app: &mut App,
+        evenements: Vec<egui::Event>,
+    ) -> (Vec<Commande>, Vec<Action>) {
+        app.commandes.clear();
+        let mut actions = Vec::new();
+        let entree = egui::RawInput {
+            events: evenements,
+            ..Default::default()
+        };
+        ctx.run_ui(entree, |_| {
+            app.clavier_tv(ctx);
+            app.raccourcis_clavier(ctx, &mut actions);
+        })
+        .textures_delta
+        .clear();
+        (std::mem::take(&mut app.commandes), actions)
+    }
+
+    #[test]
+    fn maintenir_entree_ou_f11_ne_repete_pas_valider_ni_le_plein_ecran() {
+        let mut app = app_de_test("repetition", config_de_reference());
+        let ctx = egui::Context::default();
+        // Premier appui : une validation et une bascule du plein écran.
+        let (commandes, actions) = image_avec(
+            &ctx,
+            &mut app,
+            vec![touche(Key::Enter, false), touche(Key::F11, false)],
+        );
+        assert_eq!(
+            commandes,
+            vec![Commande::Valider, Commande::BasculerPleinEcran],
+            "{actions:?}"
+        );
+        // Touches maintenues : egui signale des répétitions, qu'on ignore.
+        let (commandes, actions) = image_avec(
+            &ctx,
+            &mut app,
+            vec![touche(Key::Enter, false), touche(Key::F11, false)],
+        );
+        assert!(commandes.is_empty(), "{commandes:?}");
+        assert!(actions.is_empty(), "{actions:?}");
+        // Les flèches, elles, se répètent pour défiler.
+        image_avec(&ctx, &mut app, vec![touche(Key::ArrowDown, false)]);
+        let (commandes, _) = image_avec(&ctx, &mut app, vec![touche(Key::ArrowDown, false)]);
+        assert_eq!(commandes, vec![Commande::Bas]);
     }
 
     fn touche(key: Key, commande: bool) -> egui::Event {
