@@ -156,6 +156,14 @@ impl App {
             self.commande_xmb(c, ctx, actions);
             return;
         }
+        // Les boîtes de dialogue, la revue et les tâches sont des fenêtres de
+        // souris en Grille : derrière elles, seul Retour agit, pour les fermer.
+        if !self.interface_libre() {
+            if c == Commande::Retour {
+                self.fermer_fenetre_grille();
+            }
+            return;
+        }
         let ids = self.ids_tv();
         let i = self
             .tv
@@ -192,6 +200,20 @@ impl App {
             }
             Commande::Retour | Commande::Parametres => self.basculer_mode_tv(ctx),
             Commande::Recherche | Commande::BasculerPleinEcran => {}
+        }
+    }
+
+    /// Retour en Grille quand une fenêtre est ouverte : ferme la boîte de
+    /// dialogue, la revue ou la fenêtre d'images, sinon annule le scan ou le lot.
+    fn fermer_fenetre_grille(&mut self) {
+        if self.dialogue.is_some() {
+            self.dialogue = None;
+        } else if self.revue.is_some() {
+            self.revue = None;
+        } else if self.edition_visuels.as_ref().is_some_and(|e| !e.occupe()) {
+            self.edition_visuels = None;
+        } else {
+            self.annuler_taches();
         }
     }
 
@@ -555,6 +577,7 @@ mod tests {
     use super::*;
 
     use crate::app::essais::{app_de_test, config_de_reference};
+    use crate::config::StylePleinEcran;
 
     #[test]
     fn filtres_et_ordre_des_jeux_en_grille() {
@@ -588,6 +611,43 @@ mod tests {
             app.tv.filtre = i;
             assert_eq!(app.ids_tv(), *attendu, "filtre {i}");
         }
+    }
+
+    /// Une app en plein écran, style Grille, avec une boîte de dialogue ouverte.
+    fn app_grille_avec_dialogue(nom: &str) -> App {
+        let mut app = app_de_test(nom, config_de_reference());
+        app.bib.config.style_plein_ecran = StylePleinEcran::Grille;
+        app.mode_tv = true;
+        app.dialogue = Some(Dialogue::SupprimerTag("Coop".into()));
+        app
+    }
+
+    #[test]
+    fn grille_une_boite_ouverte_bloque_lancer_et_quitter() {
+        let ctx = egui::Context::default();
+        let mut app = app_grille_avec_dialogue("tv_dialogue_bloque");
+        for commande in [Commande::Valider, Commande::Options, Commande::Parametres] {
+            let mut actions = Vec::new();
+            app.commande_tv(commande, &ctx, &mut actions);
+            assert!(actions.is_empty(), "{commande:?} a produit une action");
+            assert!(app.mode_tv, "{commande:?} a quitté le plein écran");
+            assert!(app.dialogue.is_some(), "{commande:?} a fermé la boîte");
+        }
+    }
+
+    #[test]
+    fn grille_retour_ferme_la_boite_sans_quitter_le_plein_ecran() {
+        let ctx = egui::Context::default();
+        let mut app = app_grille_avec_dialogue("tv_dialogue_retour");
+        let mut actions = Vec::new();
+        app.commande_tv(Commande::Retour, &ctx, &mut actions);
+        assert!(app.dialogue.is_none());
+        assert!(app.mode_tv, "le premier Retour ne ferme que la boîte");
+        assert!(actions.is_empty());
+
+        // Interface libre : Retour quitte à nouveau le plein écran.
+        app.commande_tv(Commande::Retour, &ctx, &mut actions);
+        assert!(!app.mode_tv);
     }
 
     #[test]
