@@ -5,6 +5,8 @@ mod jeu;
 mod modales;
 mod reglages;
 
+pub(super) use modales::ACTIONS_REVUE;
+
 use super::*;
 use crate::config::{Glyphes, StylePleinEcran, Theme};
 use crate::maj;

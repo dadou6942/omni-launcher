@@ -14,7 +14,7 @@ use crate::manette::FamilleManette;
 use crate::sons::{self, Son};
 use clavier::{Clavier, IssueClavier};
 use fichiers::EntreeFichier;
-use pages::{But, Effet, Element, Interne, Page, Saisie, Visuel};
+use pages::{ACTIONS_REVUE, But, Effet, Element, Interne, Page, Saisie, Visuel};
 use std::path::Path;
 
 const CATEGORIES: [Categorie; 6] = [
@@ -25,9 +25,19 @@ const CATEGORIES: [Categorie; 6] = [
     Categorie::Parametres,
     Categorie::Quitter,
 ];
-const INDEX_PARAMETRES: usize = 4;
-/// Dans la revue d'un scan, nombre d'entrées avant les jeux trouvés.
-const ACTIONS_REVUE: usize = 5;
+/// Position de la catégorie Paramètres, retrouvée dans `CATEGORIES` : réordonner
+/// la liste ne casse rien, et la retirer ne compile plus.
+const INDEX_PARAMETRES: usize = {
+    let mut i = 0;
+    while i < CATEGORIES.len() {
+        if matches!(CATEGORIES[i], Categorie::Parametres) {
+            break;
+        }
+        i += 1;
+    }
+    assert!(i < CATEGORIES.len(), "la catégorie Paramètres a disparu");
+    i
+};
 /// Position de « Annuler » parmi les actions de la revue (la dernière).
 const INDEX_ANNULER_REVUE: usize = ACTIONS_REVUE - 1;
 
@@ -994,6 +1004,31 @@ mod tests {
         assert_eq!(app.xmb.focus_courant(), INDEX_ANNULER_REVUE);
         app.commande_xmb(Commande::Retour, &ctx, &mut actions);
         assert!(app.revue.is_none(), "un second B annule la revue");
+    }
+
+    #[test]
+    fn les_reperes_de_position_suivent_les_listes_qu_ils_decrivent() {
+        use crate::app::essais::{app_de_test, config_de_reference};
+        assert_eq!(CATEGORIES[INDEX_PARAMETRES], Categorie::Parametres);
+
+        let mut app = app_de_test("xmb_reperes", config_de_reference());
+        app.revue = Some(Revue {
+            candidats: vec![Candidat {
+                exe: PathBuf::from("C:/absent/neuf/neuf.exe"),
+                nom: "Neuf".into(),
+                cible_suppression: PathBuf::from("C:/absent/neuf"),
+                coche: true,
+                groupe: "Neuf".into(),
+                doublon: false,
+            }],
+        });
+        let elements = app.elements_revue();
+        assert_eq!(elements.len(), ACTIONS_REVUE + 1);
+        assert!(matches!(
+            elements[INDEX_ANNULER_REVUE].effet,
+            Effet::Interne(Interne::AnnulerRevue)
+        ));
+        assert_eq!(elements[ACTIONS_REVUE].titre, "Neuf");
     }
 
     #[test]

@@ -3,6 +3,11 @@
 use super::*;
 use crate::app::dialogues::RISQUES_AFFICHES;
 
+/// Entrées d'action avant les jeux trouvés dans la revue d'un scan. Le tableau
+/// de `elements_revue` a cette taille : en ajouter ou en retirer une sans
+/// changer ce nombre ne compile pas.
+pub(in crate::app::xmb) const ACTIONS_REVUE: usize = 5;
+
 impl App {
     pub(super) fn elements_fichiers(&mut self, but: &But, dossier: Option<&Path>) -> Vec<Element> {
         let extensions = but.extensions();
@@ -36,12 +41,12 @@ impl App {
         liste
     }
 
-    pub(super) fn elements_revue(&self) -> Vec<Element> {
+    pub(in crate::app::xmb) fn elements_revue(&self) -> Vec<Element> {
         let Some(revue) = &self.revue else {
             return Vec::new();
         };
         let n = revue.candidats.iter().filter(|c| c.coche).count();
-        let mut e = vec![
+        let actions: [Element; ACTIONS_REVUE] = [
             interne(
                 "✔",
                 format!("Importer {}", crate::texte::nb_jeux(n)),
@@ -53,6 +58,7 @@ impl App {
             interne("●", "Uniquement les principaux", "", Interne::Principaux),
             interne("×", "Annuler", "", Interne::AnnulerRevue),
         ];
+        let mut e = Vec::from(actions);
         e.extend(revue.candidats.iter().enumerate().map(|(i, c)| {
             let detail = if c.doublon {
                 "Déjà dans la bibliothèque".to_string()
