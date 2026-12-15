@@ -5,8 +5,12 @@ use std::time::Duration;
 const DELAI_MAX: Duration = Duration::from_secs(30);
 const TAILLE_MAX_TEXTE: u64 = 4 * 1024 * 1024;
 
-fn agent() -> ureq::Agent {
+/// Agent HTTP. En production, `https_seulement` vaut toujours vrai : une
+/// redirection vers http:// serait refusée au lieu d'être suivie. Seuls les
+/// tests, qui parlent à un serveur local sans TLS, le désactivent.
+fn agent(https_seulement: bool) -> ureq::Agent {
     ureq::Agent::config_builder()
+        .https_only(https_seulement)
         .timeout_global(Some(DELAI_MAX))
         .http_status_as_error(false)
         .user_agent(concat!("OmniLauncher/", env!("CARGO_PKG_VERSION")))
@@ -16,7 +20,15 @@ fn agent() -> ureq::Agent {
 
 /// GET textuel. Renvoie le statut HTTP et le corps de la réponse.
 pub fn lire_texte(url: &str, jeton: Option<&str>) -> Result<(u16, String), String> {
-    let mut requete = agent().get(url);
+    lire_texte_avec(&agent(true), url, jeton)
+}
+
+fn lire_texte_avec(
+    agent: &ureq::Agent,
+    url: &str,
+    jeton: Option<&str>,
+) -> Result<(u16, String), String> {
+    let mut requete = agent.get(url);
     if let Some(j) = jeton {
         requete = requete.header("Authorization", format!("Bearer {j}"));
     }
@@ -35,7 +47,11 @@ pub fn lire_texte(url: &str, jeton: Option<&str>) -> Result<(u16, String), Strin
 
 /// Télécharge un fichier d'au plus `taille_max` octets.
 pub fn telecharger(url: &str, taille_max: u64) -> Result<Vec<u8>, String> {
-    let mut reponse = agent()
+    telecharger_avec(&agent(true), url, taille_max)
+}
+
+fn telecharger_avec(agent: &ureq::Agent, url: &str, taille_max: u64) -> Result<Vec<u8>, String> {
+    let mut reponse = agent
         .get(url)
         .call()
         .map_err(|e| format!("Connexion impossible : {e}"))?;
@@ -75,11 +91,28 @@ mod tests {
         (url, fil)
     }
 
+    fn local() -> ureq::Agent {
+        agent(false)
+    }
+
+    #[test]
+    fn la_production_refuse_le_http_simple() {
+        let (url, _) = serveur(
+            b"HTTP/1.1 200 OK
+Content-Length: 2
+Connection: close
+
+ok",
+        );
+        assert!(lire_texte(&url, None).is_err(), "http:// refusé");
+        assert!(telecharger(&url, 10).is_err(), "http:// refusé");
+    }
+
     #[test]
     fn lire_texte_renvoie_statut_corps_et_jeton() {
         let (url, requete) =
             serveur(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nbonjo");
-        let (statut, texte) = lire_texte(&url, Some("secret")).unwrap();
+        let (statut, texte) = lire_texte_avec(&local(), &url, Some("secret")).unwrap();
         assert_eq!((statut, texte.as_str()), (200, "bonjo"));
         let requete = requete.join().unwrap().to_lowercase();
         assert!(
@@ -93,14 +126,17 @@ mod tests {
     fn un_statut_d_erreur_n_est_pas_une_erreur_de_connexion_pour_lire_texte() {
         let (url, _) =
             serveur(b"HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\nConnection: close\r\n\r\nno");
-        assert_eq!(lire_texte(&url, None).unwrap(), (404, "no".to_string()));
+        assert_eq!(
+            lire_texte_avec(&local(), &url, None).unwrap(),
+            (404, "no".to_string())
+        );
     }
 
     #[test]
     fn telecharger_refuse_un_code_d_erreur() {
         let (url, _) =
             serveur(b"HTTP/1.1 500 Oops\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-        let erreur = telecharger(&url, 1024).unwrap_err();
+        let erreur = telecharger_avec(&local(), &url, 1024).unwrap_err();
         assert!(erreur.contains("500"), "{erreur}");
     }
 
@@ -109,7 +145,7 @@ mod tests {
         let (url, _) = serveur(
             b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\nConnection: close\r\n\r\n01234567890123456789",
         );
-        assert!(telecharger(&url, 10).is_err());
+        assert!(telecharger_avec(&local(), &url, 10).is_err());
         let (url, _) = serveur(
             b"HTTP/1.1 200 OK
 Content-Length: 11
@@ -118,13 +154,13 @@ Connection: close
 01234567890",
         );
         assert!(
-            telecharger(&url, 10).is_err(),
+            telecharger_avec(&local(), &url, 10).is_err(),
             "un octet de trop est refusé"
         );
         let (url, _) = serveur(
             b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n0123456789",
         );
-        assert_eq!(telecharger(&url, 10).unwrap(), b"0123456789");
+        assert_eq!(telecharger_avec(&local(), &url, 10).unwrap(), b"0123456789");
     }
 
     #[test]
@@ -135,7 +171,8 @@ Connection: close
             .local_addr()
             .unwrap()
             .port();
-        let erreur = lire_texte(&format!("http://127.0.0.1:{port}/"), None).unwrap_err();
+        let erreur =
+            lire_texte_avec(&local(), &format!("http://127.0.0.1:{port}/"), None).unwrap_err();
         assert!(erreur.starts_with("Connexion impossible"), "{erreur}");
     }
 }

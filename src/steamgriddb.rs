@@ -119,6 +119,11 @@ fn url_autorisee(url: &str) -> bool {
     let Some(reste) = url.strip_prefix("https://") else {
         return false;
     };
+    // « \ » est lu comme « / » par certains clients, et « @ » ouvre une zone
+    // d'identifiants : « https://steamgriddb.com@pirate.test/ » vise pirate.test.
+    if reste.contains(['\\', '@']) {
+        return false;
+    }
     let hote = reste.split(['/', '?', '#']).next().unwrap_or_default();
     hote == "steamgriddb.com" || hote.ends_with(".steamgriddb.com")
 }
@@ -315,6 +320,19 @@ mod tests {
         assert!(url_autorisee("https://cdn2.steamgriddb.com/grid/x.png"));
         assert!(!url_autorisee("https://piegesteamgriddb.com/x.png"));
         assert!(!url_autorisee("https://exemple.test/?h=steamgriddb.com"));
+    }
+
+    #[test]
+    fn url_autorisee_refuse_antislash_et_arobase() {
+        assert!(!url_autorisee("https://steamgriddb.com@pirate.test/x.png"));
+        assert!(!url_autorisee(
+            "https://cdn2.steamgriddb.com@pirate.test/x.png"
+        ));
+        assert!(!url_autorisee(
+            "https://pirate.test\\.steamgriddb.com/x.png"
+        ));
+        assert!(!url_autorisee("https://steamgriddb.com\\@pirate.test/"));
+        assert!(url_autorisee("https://cdn2.steamgriddb.com/grid/x.png?a=1"));
     }
 
     #[test]
