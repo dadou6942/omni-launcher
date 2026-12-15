@@ -572,3 +572,46 @@ fn apercu_des_notes_coupe_les_longs_textes() {
         APERCU_NOTES_MAX
     );
 }
+
+#[test]
+fn la_migration_des_dossiers_de_collection_ne_bloque_pas_le_demarrage() {
+    let base = std::env::temp_dir().join(format!("omni_app_migration_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let exe = base.join("collection/5132/Jeu/Jeu/jeu.exe");
+    // Deux jeux dans la collection : c'est ce qui la fait reconnaître comme telle.
+    let autre = base.join("collection/5329/Autre/Autre/autre.exe");
+    for chemin in [&exe, &autre] {
+        std::fs::create_dir_all(chemin.parent().unwrap()).unwrap();
+        std::fs::write(chemin, b"x").unwrap();
+    }
+    let ancien = format!(
+        r#"{{"version":5,"prochain_id":2,"jeux":[
+        {{"id":1,"nom":"Jeu","exe":{exe:?},"cible_suppression":{coll:?}}}]}}"#,
+        coll = base.join("collection"),
+    );
+    let config = Config::depuis_json(&ancien).unwrap();
+    let mut app = app_de_test("migration_fil", config);
+
+    // Au retour du constructeur, rien n'est encore réparé : le parcours est parti
+    // dans un fil.
+    assert!(app.reparation_en_cours.is_some());
+    assert_eq!(
+        app.bib.config.jeux[0].cible_suppression,
+        Some(base.join("collection"))
+    );
+
+    let ctx = egui::Context::default();
+    for _ in 0..200 {
+        app.suivre_reparation(&ctx);
+        if app.reparation_en_cours.is_none() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(app.reparation_en_cours.is_none(), "le fil n'a pas conclu");
+    assert_eq!(
+        app.bib.config.jeux[0].cible_suppression,
+        Some(base.join("collection/5132"))
+    );
+    let _ = std::fs::remove_dir_all(&base);
+}

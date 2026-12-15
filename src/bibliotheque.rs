@@ -84,6 +84,38 @@ pub enum ErreurLancement {
     Refus { nom: String, raison: String },
 }
 
+/// Un jeu dont le dossier de suppression est peut-être celui d'une collection.
+#[derive(Debug, Clone)]
+pub struct AReparer {
+    id: u64,
+    dossier: PathBuf,
+    exe: PathBuf,
+}
+
+/// Nouveau dossier d'un jeu, calculé hors du fil d'interface.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reparation {
+    id: u64,
+    ancien: PathBuf,
+    nouveau: PathBuf,
+}
+
+/// Parcourt les dossiers pour retrouver celui de chaque jeu. Lent (jusqu'à
+/// 200 000 entrées par jeu) : à lancer dans un fil.
+pub fn calculer_reparations(jeux: Vec<AReparer>) -> Vec<Reparation> {
+    jeux.into_iter()
+        .filter(|j| j.dossier.is_dir())
+        .filter_map(|j| {
+            let nouveau = scan::dossier_du_jeu(&j.dossier, &j.exe)?;
+            (nouveau != j.dossier).then_some(Reparation {
+                id: j.id,
+                ancien: j.dossier,
+                nouveau,
+            })
+        })
+        .collect()
+}
+
 /// Jeu lancé : de quoi suivre la partie.
 pub struct Lancement {
     pub nom: String,
@@ -130,30 +162,43 @@ impl Bibliotheque {
         self.config.sauvegarder(&self.dossiers.config)
     }
 
-    /// Recalcule le dossier des jeux importés depuis un dossier qui regroupait
-    /// plusieurs jeux (`collection/1234/Jeu/jeu.exe`) : ce dossier servait de
-    /// cible de suppression et de suivi pour tous. Une seule fois, après la
-    /// migration de la configuration. Renvoie le nombre de jeux corrigés.
-    pub fn reparer_dossiers_collections(&mut self) -> usize {
+    /// Réparation des jeux importés depuis un dossier qui regroupait plusieurs
+    /// jeux (`collection/1234/Jeu/jeu.exe`) : ce dossier servait de cible de
+    /// suppression et de suivi pour tous. Une seule fois, après la migration de
+    /// la configuration. Cette première étape, rapide, relève les jeux à examiner ;
+    /// le parcours des dossiers (`calculer_reparations`) se fait dans un fil.
+    pub fn jeux_a_reparer(&mut self) -> Vec<AReparer> {
         if !std::mem::take(&mut self.config.dossiers_a_reparer) {
-            return 0;
+            return Vec::new();
         }
+        self.config
+            .jeux
+            .iter()
+            .filter_map(|j| {
+                let dossier = j.cible_suppression.clone()?;
+                let exe_profond = j
+                    .exe
+                    .strip_prefix(&dossier)
+                    .is_ok_and(|r| r.components().count() > 1);
+                exe_profond.then(|| AReparer {
+                    id: j.id,
+                    dossier,
+                    exe: j.exe.clone(),
+                })
+            })
+            .collect()
+    }
+
+    /// Applique les réparations calculées, sauf pour un jeu dont la cible a
+    /// changé entre-temps (modifiée par l'utilisateur) : sa valeur prime.
+    /// Renvoie le nombre de jeux corrigés.
+    pub fn appliquer_reparations(&mut self, reparations: Vec<Reparation>) -> usize {
         let mut corriges = 0;
-        for j in &mut self.config.jeux {
-            let Some(dossier) = j.cible_suppression.clone() else {
-                continue;
-            };
-            let exe_profond = j
-                .exe
-                .strip_prefix(&dossier)
-                .is_ok_and(|r| r.components().count() > 1);
-            if !exe_profond || !dossier.is_dir() {
-                continue;
-            }
-            if let Some(nouveau) = scan::dossier_du_jeu(&dossier, &j.exe)
-                && nouveau != dossier
+        for r in reparations {
+            if let Some(j) = self.config.jeu_mut(r.id)
+                && j.cible_suppression.as_ref() == Some(&r.ancien)
             {
-                j.cible_suppression = Some(nouveau);
+                j.cible_suppression = Some(r.nouveau);
                 corriges += 1;
             }
         }
@@ -769,16 +814,37 @@ mod tests {
         let config = Config::depuis_json(&ancien).unwrap();
         let mut b = Bibliotheque::nouvelle(Dossiers::depuis_racine(base.join("donnees")), config);
 
-        assert_eq!(b.reparer_dossiers_collections(), 2);
+        let a_reparer = b.jeux_a_reparer();
+        assert_eq!(a_reparer.len(), 2);
+        let reparations = calculer_reparations(a_reparer);
+        assert_eq!(b.appliquer_reparations(reparations), 2);
         assert_eq!(b.config.jeux[0].cible_suppression, Some(coll.join("5132")));
         assert_eq!(b.config.jeux[1].cible_suppression, Some(coll.join("5329")));
-        // Déjà fait : ni deuxième passage, ni réparation pour une config à jour.
-        b.config.jeux[0].cible_suppression = Some(coll.clone());
-        assert_eq!(b.reparer_dossiers_collections(), 0);
+        // Déjà fait : pas de deuxième passage, ni pour une config à jour.
+        assert!(b.jeux_a_reparer().is_empty());
         let a_jour =
             Config::depuis_json(&ancien.replace(r#""version":5"#, r#""version":6"#)).unwrap();
         assert!(!a_jour.dossiers_a_reparer);
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn une_reparation_n_ecrase_pas_une_cible_modifiee_entre_temps() {
+        let mut b = bib_test(
+            "reparation_concurrente",
+            &[("A", Statut::Aucun, false, None)],
+        );
+        b.config.jeux[0].cible_suppression = Some(PathBuf::from("C:/absent/choisi_a_la_main"));
+        let reparation = Reparation {
+            id: 1,
+            ancien: PathBuf::from("C:/absent/collection"),
+            nouveau: PathBuf::from("C:/absent/collection/1"),
+        };
+        assert_eq!(b.appliquer_reparations(vec![reparation]), 0);
+        assert_eq!(
+            b.config.jeux[0].cible_suppression,
+            Some(PathBuf::from("C:/absent/choisi_a_la_main"))
+        );
     }
 
     fn filtre<'a>(section: &'a Section, recherche: &'a str) -> Filtre<'a> {

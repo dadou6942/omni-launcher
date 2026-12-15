@@ -37,6 +37,53 @@ impl App {
         }
     }
 
+    /// Démarre, dans un fil, la réparation des dossiers de collections d'une
+    /// ancienne configuration : elle parcourt le disque, ce que le démarrage ne
+    /// doit pas attendre. Rien n'est lancé pour une configuration à jour.
+    pub(super) fn lancer_reparation(
+        bib: &mut Bibliotheque,
+        ctx: &egui::Context,
+    ) -> Option<std::sync::mpsc::Receiver<Vec<crate::bibliotheque::Reparation>>> {
+        let a_reparer = bib.jeux_a_reparer();
+        if a_reparer.is_empty() {
+            return None;
+        }
+        let (envoi, reception) = std::sync::mpsc::channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = envoi.send(crate::bibliotheque::calculer_reparations(a_reparer));
+            ctx.request_repaint();
+        });
+        Some(reception)
+    }
+
+    /// Applique le résultat de la réparation dès qu'il arrive. Fermer le
+    /// launcher avant sa fin la perd sans conséquence : la suppression reste
+    /// refusée pour un dossier partagé par plusieurs jeux.
+    pub(super) fn suivre_reparation(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.reparation_en_cours else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(reparations) => {
+                self.reparation_en_cours = None;
+                if self.bib.appliquer_reparations(reparations) > 0 {
+                    self.sauver();
+                }
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(Duration::from_millis(200))
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.reparation_en_cours = None;
+                journal::erreur(
+                    "Réparation des dossiers",
+                    "le fil s'est arrêté sans conclure",
+                );
+            }
+        }
+    }
+
     /// Vrai tant que la liste des sauvegardes est en cours de lecture.
     pub(super) fn sauvegardes_en_cours_de_lecture(&self) -> bool {
         self.sauvegardes_en_lecture.is_some()

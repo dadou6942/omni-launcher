@@ -21,7 +21,7 @@ mod tv;
 mod visuels;
 mod xmb;
 
-use crate::bibliotheque::{Bibliotheque, ErreurLancement, Filtre, Intelligente, Section};
+use crate::bibliotheque::{self, Bibliotheque, ErreurLancement, Filtre, Intelligente, Section};
 use crate::config::{
     Affichage, Chargement, Config, Dossiers, Jeu, Statut, TAILLE_TUILE_MAX, TAILLE_TUILE_MIN, Tri,
     cle_chemin, maintenant,
@@ -290,6 +290,8 @@ pub struct App {
     /// Lecture des sauvegardes en cours dans un fil : 10 configurations
     /// complètes à analyser prendraient près d'une seconde sur l'interface.
     sauvegardes_en_lecture: Option<Receiver<Vec<InfoSauvegarde>>>,
+    /// Réparation des dossiers de collections en cours dans un fil (migration).
+    reparation_en_cours: Option<Receiver<Vec<bibliotheque::Reparation>>>,
     manette: Receiver<MsgManette>,
     manette_connectee: Option<(String, crate::manette::FamilleManette)>,
     commandes: Vec<Commande>,
@@ -380,8 +382,8 @@ impl App {
         let icones = ChargeurIcones::nouveau(ctx, &dossiers);
         let cle_sgdb = steamgriddb::lire_cle(&dossiers);
         let mut bib = Bibliotheque::nouvelle(dossiers, config);
-        let dossiers_repares = bib.reparer_dossiers_collections();
-        let mut app = Self {
+        let reparation_en_cours = Self::lancer_reparation(&mut bib, ctx);
+        Self {
             bib,
             icones,
             vue: Vue::Bibliotheque,
@@ -410,6 +412,7 @@ impl App {
             sauvegarde_differee: false,
             sauvegardes: Vec::new(),
             sauvegardes_en_lecture: None,
+            reparation_en_cours,
             manette,
             manette_connectee: None,
             commandes: Vec::new(),
@@ -420,11 +423,7 @@ impl App {
             edition_visuels: None,
             lot_visuels: None,
             maj: mises_a_jour::EtatMaj::Inconnu,
-        };
-        if dossiers_repares > 0 {
-            app.sauver();
         }
-        app
     }
 
     // ------------------------------------------------------------------
@@ -671,6 +670,7 @@ impl eframe::App for App {
         }
         self.suivre_parties(ctx);
         self.suivre_sauvegardes(ctx);
+        self.suivre_reparation(ctx);
         self.suivre_manette(ctx);
         if self.sauvegarde_differee && !ctx.input(|i| i.pointer.any_down()) {
             self.sauver();
