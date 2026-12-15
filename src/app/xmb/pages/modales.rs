@@ -6,16 +6,8 @@ use crate::app::dialogues::RISQUES_AFFICHES;
 impl App {
     pub(super) fn elements_fichiers(&mut self, but: &But, dossier: Option<&Path>) -> Vec<Element> {
         let extensions = but.extensions();
-        let entrees: Vec<EntreeFichier> = match self.xmb.cache_fichiers(dossier) {
-            Some(e) => e,
-            None => {
-                let e = match dossier {
-                    Some(d) => fichiers::lister(d, extensions),
-                    None => fichiers::lecteurs(),
-                };
-                self.xmb.memoriser_fichiers(dossier, e.clone());
-                e
-            }
+        let Some(entrees) = self.xmb.entrees_fichiers(dossier, extensions) else {
+            return vec![info("Lecture en cours…", "")];
         };
         let mut liste = Vec::new();
         if let (true, Some(d)) = (but.cherche_un_dossier(), dossier) {
@@ -30,13 +22,13 @@ impl App {
                 Interne::Selection(but.clone(), d.to_path_buf()),
             ));
         }
-        liste.extend(entrees.into_iter().map(|e| {
+        liste.extend(entrees.iter().map(|e| {
             let (glyphe, effet) = if e.dossier {
-                ("🗁", Interne::Entrer(but.clone(), e.chemin))
+                ("🗁", Interne::Entrer(but.clone(), e.chemin.clone()))
             } else {
-                ("▶", Interne::Selection(but.clone(), e.chemin))
+                ("▶", Interne::Selection(but.clone(), e.chemin.clone()))
             };
-            interne(glyphe, e.nom, "", effet)
+            interne(glyphe, e.nom.clone(), "", effet)
         }));
         if liste.is_empty() {
             liste.push(info("Rien à afficher ici", ""));

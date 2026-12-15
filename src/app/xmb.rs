@@ -102,7 +102,10 @@ pub(super) struct EtatXmb {
     /// Jeu à retrouver dès que possible (fin de partie).
     focus_voulu: Option<u64>,
     /// Dernier dossier lu, pour ne pas relire le disque à chaque image.
-    fichiers: Option<(Option<PathBuf>, Vec<EntreeFichier>)>,
+    fichiers: Option<(Option<PathBuf>, Arc<Vec<EntreeFichier>>)>,
+    /// Lecture d'un dossier en cours dans un fil : un lecteur réseau absent
+    /// ne doit pas geler l'interface.
+    lecture_fichiers: Option<(Option<PathBuf>, Receiver<Vec<EntreeFichier>>)>,
     /// Position affichée de la liste, qui rejoint le focus en continu.
     pos_liste: Lisseur,
     pos_categorie: Lisseur,
@@ -201,13 +204,74 @@ impl EtatXmb {
             .any(|n| matches!(n.page, Page::Dialogue | Page::Revue))
     }
 
-    fn cache_fichiers(&self, dossier: Option<&Path>) -> Option<Vec<EntreeFichier>> {
+    fn cache_fichiers(&self, dossier: Option<&Path>) -> Option<Arc<Vec<EntreeFichier>>> {
         let (cle, entrees) = self.fichiers.as_ref()?;
-        (cle.as_deref() == dossier).then(|| entrees.clone())
+        (cle.as_deref() == dossier).then(|| Arc::clone(entrees))
     }
 
-    fn memoriser_fichiers(&mut self, dossier: Option<&Path>, entrees: Vec<EntreeFichier>) {
-        self.fichiers = Some((dossier.map(Path::to_path_buf), entrees));
+    fn memoriser_fichiers(
+        &mut self,
+        dossier: Option<&Path>,
+        entrees: Vec<EntreeFichier>,
+    ) -> Arc<Vec<EntreeFichier>> {
+        let entrees = Arc::new(entrees);
+        self.fichiers = Some((dossier.map(Path::to_path_buf), Arc::clone(&entrees)));
+        entrees
+    }
+
+    /// Oublie le dernier dossier lu et toute lecture en cours.
+    fn oublier_fichiers(&mut self) {
+        self.fichiers = None;
+        self.lecture_fichiers = None;
+    }
+
+    /// Contenu d'un dossier (ou la liste des lecteurs si `dossier` est `None`).
+    /// Le disque n'est lu que dans un fil : tant que la réponse n'est pas
+    /// arrivée, renvoie `None` et l'appelant affiche une ligne d'attente.
+    fn entrees_fichiers(
+        &mut self,
+        dossier: Option<&Path>,
+        extensions: &'static [&'static str],
+    ) -> Option<Arc<Vec<EntreeFichier>>> {
+        if let Some(entrees) = self.cache_fichiers(dossier) {
+            return Some(entrees);
+        }
+        if let Some((cle, reception)) = &self.lecture_fichiers
+            && cle.as_deref() == dossier
+        {
+            return match reception.try_recv() {
+                Ok(entrees) => {
+                    self.lecture_fichiers = None;
+                    Some(self.memoriser_fichiers(dossier, entrees))
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => None,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.lecture_fichiers = None;
+                    Some(self.memoriser_fichiers(dossier, Vec::new()))
+                }
+            };
+        }
+        let (tx, reception) = std::sync::mpsc::channel();
+        let a_lire = dossier.map(Path::to_path_buf);
+        let lecture = a_lire.clone();
+        let lancement = std::thread::Builder::new()
+            .name("fichiers".into())
+            .spawn(move || {
+                let _ = tx.send(match lecture {
+                    Some(d) => fichiers::lister(&d, extensions),
+                    None => fichiers::lecteurs(),
+                });
+            });
+        if journal::noter("Lecture d'un dossier", lancement).is_err() {
+            // Sans fil, mieux vaut un gel qu'un navigateur vide.
+            let entrees = match dossier {
+                Some(d) => fichiers::lister(d, extensions),
+                None => fichiers::lecteurs(),
+            };
+            return Some(self.memoriser_fichiers(dossier, entrees));
+        }
+        self.lecture_fichiers = Some((a_lire, reception));
+        None
     }
 }
 
@@ -432,7 +496,7 @@ impl App {
         }
         self.xmb.pile.clear();
         self.xmb.clavier = None;
-        self.xmb.fichiers = None;
+        self.xmb.oublier_fichiers();
     }
 
     /// Replace le focus sur un jeu après une partie.
@@ -496,7 +560,7 @@ impl App {
         ) {
             self.xmb.pile.pop();
         }
-        self.xmb.fichiers = None;
+        self.xmb.oublier_fichiers();
     }
 
     pub(super) fn commande_xmb(
@@ -713,6 +777,10 @@ impl App {
         } else {
             ctx.request_repaint_after(Duration::from_secs(20)); // L'horloge.
         }
+        if self.xmb.lecture_fichiers.is_some() {
+            // Un dossier se lit dans un fil : on repasse pour afficher sa liste.
+            ctx.request_repaint_after(Duration::from_millis(50));
+        }
         let temps = if !anime {
             0.0
         } else if veille {
@@ -810,6 +878,41 @@ mod tests {
             visuel,
             effet: Effet::Aucun,
         }
+    }
+
+    #[test]
+    fn un_dossier_se_lit_dans_un_fil_puis_reste_en_memoire_sans_copie() {
+        let dir =
+            std::env::temp_dir().join(format!("omni_test_fil_fichiers_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Sous-dossier")).unwrap();
+        std::fs::write(dir.join("jeu.exe"), "x").unwrap();
+
+        let mut etat = EtatXmb::default();
+        // Premier appel : le disque n'est pas lu ici, l'interface n'attend pas.
+        assert!(etat.entrees_fichiers(Some(&dir), &["exe"]).is_none());
+        let debut = std::time::Instant::now();
+        let entrees = loop {
+            if let Some(e) = etat.entrees_fichiers(Some(&dir), &["exe"]) {
+                break e;
+            }
+            assert!(
+                debut.elapsed() < std::time::Duration::from_secs(5),
+                "lecture trop longue"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        let noms: Vec<&str> = entrees.iter().map(|e| e.nom.as_str()).collect();
+        assert_eq!(noms, ["Sous-dossier", "jeu.exe"]);
+        // Ensuite, la même liste est partagée : pas de copie à chaque image.
+        let encore = etat.entrees_fichiers(Some(&dir), &["exe"]).unwrap();
+        assert!(Arc::ptr_eq(&entrees, &encore));
+        // Changer de dossier relance une lecture.
+        assert!(
+            etat.entrees_fichiers(Some(&dir.join("Sous-dossier")), &["exe"])
+                .is_none()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

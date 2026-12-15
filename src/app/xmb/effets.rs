@@ -16,7 +16,7 @@ impl App {
                 if let Page::ImagesJeu(id) = page {
                     self.ouvrir_visuels(id);
                 }
-                self.xmb.fichiers = None;
+                self.xmb.oublier_fichiers();
                 self.xmb.ouvrir(page);
             }
             Effet::Saisir(titre, initial, saisie) => {
@@ -168,7 +168,7 @@ impl App {
     }
 
     fn entrer_dans_dossier(&mut self, but: But, chemin: PathBuf) {
-        self.xmb.fichiers = None;
+        self.xmb.oublier_fichiers();
         self.xmb.ouvrir(Page::Fichiers(but, Some(chemin)));
     }
 

@@ -5,7 +5,6 @@ mod jeu;
 mod modales;
 mod reglages;
 
-use super::fichiers::{self, EntreeFichier};
 use super::*;
 use crate::config::{Glyphes, StylePleinEcran, Theme};
 use crate::maj;
