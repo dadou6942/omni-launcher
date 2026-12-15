@@ -137,7 +137,10 @@ impl Jeu {
     pub fn mettre_a_jour_session(&mut self, debut: u64, duree: u64) {
         match self.sessions.iter_mut().rev().find(|s| s.debut == debut) {
             Some(session) => {
-                self.temps_jeu = self.temps_jeu.saturating_sub(session.duree) + duree;
+                self.temps_jeu = self
+                    .temps_jeu
+                    .saturating_sub(session.duree)
+                    .saturating_add(duree);
                 session.duree = duree;
             }
             None => self.ajouter_session(debut, duree),
@@ -145,7 +148,7 @@ impl Jeu {
     }
 
     pub fn ajouter_session(&mut self, debut: u64, duree: u64) {
-        self.temps_jeu += duree;
+        self.temps_jeu = self.temps_jeu.saturating_add(duree);
         self.sessions.push(Session { debut, duree });
         if self.sessions.len() > SESSIONS_MAX {
             let trop = self.sessions.len() - SESSIONS_MAX;
@@ -803,6 +806,21 @@ mod tests {
             r#"{{"version":6,"prochain_id":{prochain},"jeux":[{}]}}"#,
             jeux.join(",")
         )
+    }
+
+    #[test]
+    fn un_temps_de_jeu_demesure_sature_au_lieu_de_deborder() {
+        let json = format!(
+            r#"{{"version":6,"jeux":[{{"id":1,"nom":"A","exe":"C:/a.exe","temps_jeu":{},"sessions":[{{"debut":1,"duree":{}}}]}}]}}"#,
+            u64::MAX - 5,
+            u64::MAX - 5
+        );
+        let mut c = Config::depuis_json(&json).unwrap();
+        let j = &mut c.jeux[0];
+        j.ajouter_session(10, 100);
+        assert_eq!(j.temps_jeu, u64::MAX);
+        j.mettre_a_jour_session(10, 200);
+        assert_eq!(j.temps_jeu, u64::MAX);
     }
 
     #[test]

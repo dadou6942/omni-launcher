@@ -41,8 +41,7 @@ pub fn temps_depuis(jeux: &[Jeu], depuis: u64) -> u64 {
     jeux.iter()
         .flat_map(|j| &j.sessions)
         .filter(|s| s.debut >= depuis)
-        .map(|s| s.duree)
-        .sum()
+        .fold(0u64, |total, s| total.saturating_add(s.duree))
 }
 
 /// Marge couvrant un changement d'heure autour du premier jour compté.
@@ -79,7 +78,8 @@ pub fn activite_par_jour(
             && d >= premier
             && d <= aujourdhui
         {
-            jours[(d - premier).num_days() as usize].1 += s.duree;
+            let jour = &mut jours[(d - premier).num_days() as usize].1;
+            *jour = jour.saturating_add(s.duree);
         }
     }
     jours
@@ -103,7 +103,7 @@ pub fn temps_par_tag(jeux: &[Jeu]) -> Vec<(String, u64)> {
     for j in jeux.iter().filter(|j| j.temps_jeu > 0) {
         for t in &j.tags {
             match v.iter_mut().find(|(n, _)| memes_tags(n, t)) {
-                Some((_, s)) => *s += j.temps_jeu,
+                Some((_, s)) => *s = s.saturating_add(j.temps_jeu),
                 None => v.push((t.clone(), j.temps_jeu)),
             }
         }
@@ -123,6 +123,15 @@ pub fn libelle_jour(d: NaiveDate) -> String {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn des_durees_demesurees_saturent_dans_les_statistiques() {
+        let a = jeu(1, &[(1000, u64::MAX - 1), (2000, u64::MAX - 1)], &["Coop"]);
+        let b = jeu(2, &[(3000, u64::MAX)], &["coop"]);
+        let jeux = [a, b];
+        assert_eq!(temps_depuis(&jeux, 0), u64::MAX);
+        assert_eq!(temps_par_tag(&jeux), vec![("Coop".to_string(), u64::MAX)]);
+    }
 
     fn jeu(id: u64, sessions: &[(u64, u64)], tags: &[&str]) -> Jeu {
         let mut j = Jeu::nouveau(

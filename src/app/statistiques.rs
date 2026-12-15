@@ -9,7 +9,9 @@ impl App {
     pub(super) fn statistiques(&mut self, ui: &mut egui::Ui) {
         let p = theme::p();
         let jeux = &self.bib.config.jeux;
-        let total: u64 = jeux.iter().map(|j| j.temps_jeu).sum();
+        let total = jeux
+            .iter()
+            .fold(0u64, |total, j| total.saturating_add(j.temps_jeu));
         let maintenant = maintenant();
 
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
