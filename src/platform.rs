@@ -294,6 +294,61 @@ mod imp {
         (lignes as u32 == h).then_some(pixels)
     }
 
+    /// Dossiers connus de Windows (profil, Documents, Bureau, Program Files…) à
+    /// leur emplacement réel : l'utilisateur peut les avoir déplacés, vers
+    /// OneDrive ou un autre disque, et les chemins usuels ne les retrouveraient pas.
+    pub fn dossiers_connus() -> Vec<PathBuf> {
+        use std::os::windows::ffi::OsStringExt;
+        use windows::Win32::UI::Shell::{
+            FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData,
+            FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_ProgramData,
+            FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_Public,
+            FOLDERID_RoamingAppData, FOLDERID_SavedGames, FOLDERID_Videos, FOLDERID_Windows,
+            KF_FLAG_DEFAULT, SHGetKnownFolderPath,
+        };
+
+        // `CoTaskMemFree` vit dans ole32, toujours présent : on le déclare ici
+        // plutôt que d'activer une fonctionnalité de plus de la dépendance.
+        #[link(name = "ole32")]
+        unsafe extern "system" {
+            fn CoTaskMemFree(pv: *const std::ffi::c_void);
+        }
+
+        let identifiants = [
+            FOLDERID_Profile,
+            FOLDERID_Desktop,
+            FOLDERID_Documents,
+            FOLDERID_Downloads,
+            FOLDERID_Pictures,
+            FOLDERID_Music,
+            FOLDERID_Videos,
+            FOLDERID_SavedGames,
+            FOLDERID_ProgramFiles,
+            FOLDERID_ProgramFilesX86,
+            FOLDERID_ProgramData,
+            FOLDERID_RoamingAppData,
+            FOLDERID_LocalAppData,
+            FOLDERID_Public,
+            FOLDERID_Windows,
+        ];
+        identifiants
+            .iter()
+            .filter_map(|id| {
+                // SAFETY: `id` pointe vers un GUID valide ; en cas de succès la
+                // chaîne renvoyée est terminée par un zéro et nous appartient.
+                let chaine = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) }.ok()?;
+                // SAFETY: `chaine` est valide jusqu'au `CoTaskMemFree` plus bas ;
+                // `as_wide` s'arrête au zéro final.
+                let chemin =
+                    PathBuf::from(std::ffi::OsString::from_wide(unsafe { chaine.as_wide() }));
+                // SAFETY: la mémoire vient de SHGetKnownFolderPath, qui demande
+                // de la libérer ainsi ; `chaine` n'est plus utilisé ensuite.
+                unsafe { CoTaskMemFree(chaine.0 as *const _) };
+                Some(chemin)
+            })
+            .collect()
+    }
+
     /// Les processus en cours d'exécution, hors celui-ci.
     /// Les processus protégés (système, anti-triche…) sont simplement ignorés.
     pub fn processus_actifs() -> Vec<Processus> {
@@ -451,6 +506,11 @@ mod imp {
         None
     }
 
+    /// Pas de dossiers connus hors de Windows.
+    pub fn dossiers_connus() -> Vec<std::path::PathBuf> {
+        Vec::new()
+    }
+
     /// Sous Linux, via `/proc` ; ailleurs, liste vide.
     pub fn processus_actifs() -> Vec<Processus> {
         let moi = std::process::id();
@@ -477,7 +537,10 @@ mod imp {
     }
 }
 
-pub use imp::{extraire_icone, lancer, ouvrir_dans_explorateur, ouvrir_dossier, processus_actifs};
+pub use imp::{
+    dossiers_connus, extraire_icone, lancer, ouvrir_dans_explorateur, ouvrir_dossier,
+    processus_actifs,
+};
 
 #[cfg(all(test, windows))]
 mod tests {

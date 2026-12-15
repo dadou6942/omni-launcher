@@ -501,11 +501,15 @@ impl Bibliotheque {
         {
             return Err("Chemin avec « .. » refusé par sécurité.".into());
         }
-        let profondeur = cible
-            .components()
-            .filter(|c| matches!(c, Component::Normal(_)))
-            .count();
-        if profondeur < 2 {
+        // Une jonction, un lien ou un nom court (8.3) peut désigner un tout autre
+        // dossier que celui écrit : les garde-fous jugent aussi l'emplacement réel.
+        let reel = chemin_reel(&cible);
+        let profondeur = |c: &Path| {
+            c.components()
+                .filter(|c| matches!(c, Component::Normal(_)))
+                .count()
+        };
+        if profondeur(&cible).min(profondeur(&reel)) < 2 {
             return Err(format!(
                 "« {} » est trop proche de la racine du disque.",
                 cible.display()
@@ -515,7 +519,7 @@ impl Bibliotheque {
             return Err("L'exécutable n'est pas dans le dossier ciblé.".into());
         }
 
-        if self.est_protege(&cible) {
+        if self.est_protege(&cible) || self.est_protege(&reel) {
             return Err(format!("« {} » est un dossier protégé.", cible.display()));
         }
 
@@ -577,10 +581,19 @@ impl Bibliotheque {
         if let Some(profil) = std::env::var_os("USERPROFILE").map(PathBuf::from) {
             proteges.extend(DOSSIERS_DU_PROFIL.iter().map(|d| profil.join(d)));
         }
+        proteges.extend(platform::dossiers_connus());
         if let Some(d) = &self.config.dernier_dossier_scan {
             proteges.push(d.clone());
             proteges.push(scan::resoudre_racine(d));
         }
+        // Un dossier protégé peut lui-même être une jonction : on protège aussi
+        // l'endroit où il mène.
+        let reels: Vec<PathBuf> = proteges
+            .iter()
+            .map(|p| chemin_reel(p))
+            .filter(|r| !proteges.contains(r))
+            .collect();
+        proteges.extend(reels);
         proteges
     }
 }
@@ -614,6 +627,19 @@ pub fn tirer_au_hasard(ids: &[u64], graine: u64) -> Option<u64> {
         return None;
     }
     ids.get((graine % ids.len() as u64) as usize).copied()
+}
+
+/// Emplacement réel d'un chemin : liens, jonctions et noms courts résolus, sans
+/// le préfixe `\\?\` de Windows. Un chemin illisible reste tel quel.
+fn chemin_reel(chemin: &Path) -> PathBuf {
+    let Ok(reel) = std::fs::canonicalize(chemin) else {
+        return chemin.to_path_buf();
+    };
+    let texte = reel.to_string_lossy();
+    match texte.strip_prefix(r"\\?\UNC\") {
+        Some(reste) => PathBuf::from(format!(r"\\{reste}")),
+        None => PathBuf::from(texte.strip_prefix(r"\\?\").unwrap_or(&texte)),
+    }
 }
 
 fn est_dans(chemin: &Path, dossier: &Path) -> bool {
@@ -1222,6 +1248,93 @@ mod tests {
             let erreur = b.verifier_suppression(&jeu).unwrap_err();
             assert!(erreur.contains("protégé"), "{forme:?} : {erreur}");
         }
+    }
+
+    /// Crée une jonction Windows `lien` vers `cible` (sans privilège particulier).
+    #[cfg(windows)]
+    fn creer_jonction(lien: &Path, cible: &Path) {
+        let sortie = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(lien)
+            .arg(cible)
+            .output()
+            .expect("cmd lancé");
+        assert!(sortie.status.success(), "mklink a échoué");
+    }
+
+    /// Forme courte (8.3) d'un chemin existant, ou `None` si le volume n'en a pas.
+    #[cfg(windows)]
+    fn forme_courte(chemin: &Path) -> Option<PathBuf> {
+        let sortie = std::process::Command::new("cmd")
+            .args(["/C", "for", "%I", "in"])
+            .arg(format!("(\"{}\")", chemin.display()))
+            .args(["do", "@echo", "%~sI"])
+            .output()
+            .ok()?;
+        let court = PathBuf::from(String::from_utf8_lossy(&sortie.stdout).trim());
+        (court.exists() && court != chemin).then_some(court)
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn suppression_refusee_par_une_jonction_vers_un_dossier_protege() {
+        let mut b = bib_test("jonction", &[("A", Statut::Aucun, false, None)]);
+        let racine = b.dossiers.racine.clone();
+        let jeux = racine.join("jeux");
+        fs::create_dir_all(&jeux).unwrap();
+        let lien = jeux.join("lien");
+        creer_jonction(&lien, &racine);
+        b.config.jeux[0].exe = lien.join("jeu.exe");
+        b.config.jeux[0].cible_suppression = Some(lien);
+        let jeu = b.jeu(1).unwrap().clone();
+        let erreur = b.verifier_suppression(&jeu).unwrap_err();
+        assert!(erreur.contains("protégé"), "{erreur}");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn suppression_refusee_pour_un_dossier_protege_ecrit_en_nom_court() {
+        let mut b = bib_test("nom_court_protege", &[("A", Statut::Aucun, false, None)]);
+        let racine = b.dossiers.racine.clone();
+        let Some(court) = forme_courte(&racine) else {
+            return; // Pas de noms 8.3 sur ce volume : rien à vérifier.
+        };
+        b.config.jeux[0].exe = court.join("jeu.exe");
+        b.config.jeux[0].cible_suppression = Some(court.clone());
+        let jeu = b.jeu(1).unwrap().clone();
+        let erreur = b.verifier_suppression(&jeu).unwrap_err();
+        assert!(erreur.contains("protégé"), "{court:?} : {erreur}");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn les_dossiers_connus_de_windows_sont_proteges_ou_qu_ils_soient() {
+        let connus = platform::dossiers_connus();
+        assert!(connus.len() >= 5, "{connus:?}");
+        assert!(connus.iter().all(|d| d.is_absolute()));
+        let b = bib_test("connus", &[("A", Statut::Aucun, false, None)]);
+        let protege = b.dossiers_proteges();
+        for d in &connus {
+            assert!(
+                protege.contains(d),
+                "{d:?} manque dans les dossiers protégés"
+            );
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn suppression_acceptee_pour_un_dossier_ordinaire_reel() {
+        // Les garde-fous ne doivent pas refuser un vrai dossier de jeu.
+        let mut b = bib_test("ordinaire", &[("A", Statut::Aucun, false, None)]);
+        let dossier = std::env::temp_dir().join(format!("omni_ordinaire_{}", std::process::id()));
+        fs::create_dir_all(&dossier).unwrap();
+        b.config.jeux[0].exe = dossier.join("jeu.exe");
+        b.config.jeux[0].cible_suppression = Some(dossier.clone());
+        let jeu = b.jeu(1).unwrap().clone();
+        let resultat = b.verifier_suppression(&jeu);
+        let _ = fs::remove_dir_all(&dossier);
+        assert_eq!(resultat, Ok(dossier));
     }
 
     #[cfg(windows)]
