@@ -8,6 +8,8 @@ use crate::config::{cle_chemin, maintenant};
 use eframe::egui;
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
@@ -88,16 +90,24 @@ fn dossier_cle(d: &Path) -> String {
 }
 
 /// Lance la surveillance dans un thread. Les messages arrivent dans l'ordre
-/// `Debut` puis `Fin`, ou bien `NonDetectee` seul.
-pub fn surveiller(cible: Cible, ctx: egui::Context) -> Receiver<MsgPartie> {
+/// `Debut` puis `Fin`, ou bien `NonDetectee` seul. Le second résultat donne le
+/// dernier instant où le jeu a été vu actif : si le launcher se ferme avant la
+/// conclusion, la durée s'arrête là et n'inclut pas l'attente de détection.
+pub fn surveiller(cible: Cible, ctx: egui::Context) -> (Receiver<MsgPartie>, Arc<AtomicU64>) {
     let (tx, rx) = channel();
+    let dernier_vu = Arc::new(AtomicU64::new(0));
+    let partage = Arc::clone(&dernier_vu);
     std::thread::spawn(move || {
         let mut suivi = Suivi::nouveau(Instant::now());
         loop {
             let actif = crate::platform::processus_actifs()
                 .iter()
                 .any(|(pid, p)| cible.correspond(*pid, p));
-            let msg = suivi.releve(actif, maintenant(), Instant::now());
+            let horloge = maintenant();
+            if actif {
+                partage.store(horloge, Ordering::Relaxed);
+            }
+            let msg = suivi.releve(actif, horloge, Instant::now());
             let fini = matches!(msg, Some(MsgPartie::Fin { .. } | MsgPartie::NonDetectee));
             if let Some(m) = msg {
                 if tx.send(m).is_err() {
@@ -111,7 +121,7 @@ pub fn surveiller(cible: Cible, ctx: egui::Context) -> Receiver<MsgPartie> {
             std::thread::sleep(INTERVALLE);
         }
     });
-    rx
+    (rx, dernier_vu)
 }
 
 /// Machine à états de la surveillance, séparée du thread pour être testable.

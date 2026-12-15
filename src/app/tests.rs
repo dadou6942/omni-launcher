@@ -107,11 +107,27 @@ fn app_avec_partie(
         nom: "Cité Néon".into(),
         debut: Some(maintenant() - joue),
         reception,
+        dernier_vu: Arc::new(AtomicU64::new(maintenant() - joue)),
         dernier_point: Instant::now()
             .checked_sub(ancien_point)
             .expect("horloge assez avancée"),
     });
     (app, tx)
+}
+
+#[test]
+fn la_fermeture_du_launcher_compte_jusqu_au_dernier_releve_du_jeu() {
+    // Le jeu s'est fermé il y a 5 minutes ; le launcher se ferme maintenant, avant
+    // que la surveillance ait conclu : la durée s'arrête au dernier relevé.
+    let (mut app, _tx) = app_avec_partie("fermeture_duree", 1200, Duration::ZERO);
+    let debut = app.parties[0].debut.unwrap();
+    app.parties[0]
+        .dernier_vu
+        .store(debut + 900, Ordering::Relaxed);
+    app.enregistrer_parties_en_cours();
+    let session = *app.bib.jeu(1).unwrap().sessions.last().unwrap();
+    assert_eq!(session.debut, debut);
+    assert_eq!(session.duree, 900);
 }
 
 #[test]

@@ -45,7 +45,7 @@ use eframe::egui::{
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 use tuile::{
@@ -240,6 +240,8 @@ struct PartieEnCours {
     /// Horodatage de détection du jeu, une fois qu'il tourne.
     debut: Option<u64>,
     reception: Receiver<MsgPartie>,
+    /// Dernier instant où le jeu a été vu actif (0 : pas encore vu).
+    dernier_vu: Arc<AtomicU64>,
     /// Dernier enregistrement du temps joué (point de contrôle).
     dernier_point: Instant,
 }

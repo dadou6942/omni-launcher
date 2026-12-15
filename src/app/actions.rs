@@ -334,11 +334,13 @@ impl App {
                 self.sauver();
                 self.notifier(format!("Lancement de «\u{a0}{}\u{a0}»…", lancement.nom));
                 if !suivi_existant {
+                    let (reception, dernier_vu) = partie::surveiller(lancement.cible, ctx.clone());
                     self.parties.push(PartieEnCours {
                         id,
                         nom: lancement.nom,
                         debut: None,
-                        reception: partie::surveiller(lancement.cible, ctx.clone()),
+                        reception,
+                        dernier_vu,
                         dernier_point: Instant::now(),
                     });
                 }
@@ -470,15 +472,17 @@ impl App {
         ctx.request_repaint_after(POINT_DE_CONTROLE);
     }
 
-    /// Enregistre le temps des parties encore en cours (fermeture du launcher).
+    /// Enregistre le temps des parties encore en cours (fermeture du launcher),
+    /// jusqu'au dernier relevé où le jeu tournait : le jeu a peut-être fini
+    /// avant que la surveillance l'ait constaté.
     pub(super) fn enregistrer_parties_en_cours(&mut self) {
-        let fin = maintenant();
         let mut modifie = false;
         for p in std::mem::take(&mut self.parties) {
             if let Some(debut) = p.debut
                 && let Some(j) = self.bib.config.jeu_mut(p.id)
             {
-                j.mettre_a_jour_session(debut, fin.saturating_sub(debut));
+                let fin = p.dernier_vu.load(Ordering::Relaxed).max(debut);
+                j.mettre_a_jour_session(debut, fin - debut);
                 modifie = true;
             }
         }
