@@ -51,6 +51,7 @@ impl But {
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Page {
     Collection(String),
+    Intelligente(Intelligente),
     ParStatut(Statut),
     Recherche,
     OptionsJeu(u64),
@@ -387,6 +388,17 @@ impl App {
                 "Bouton d'options sur un jeu, puis Tags",
             ));
         }
+        // Sans aucun jeu, quatre collections vides n'apprennent rien.
+        if !self.bib.config.jeux.is_empty() {
+            e.extend(Intelligente::TOUTES.into_iter().map(|i| {
+                el(
+                    "✨",
+                    i.libelle(),
+                    format!("{} jeu(x)", self.nombre_intelligente(i)),
+                    Effet::Ouvrir(Page::Intelligente(i)),
+                )
+            }));
+        }
         e
     }
 
@@ -395,6 +407,10 @@ impl App {
         match page_courante {
             Page::Collection(t) => {
                 let e = self.elements_jeux(&Section::Collection(t.clone()), "", None);
+                ou_aucun_jeu(e, "Aucun jeu dans cette collection")
+            }
+            Page::Intelligente(i) => {
+                let e = self.elements_jeux(&Section::Intelligente(*i), "", None);
                 ou_aucun_jeu(e, "Aucun jeu dans cette collection")
             }
             Page::ParStatut(s) => {
@@ -569,6 +585,7 @@ impl App {
         let nom = |id: &u64| self.bib.jeu(*id).map(|j| j.nom.clone()).unwrap_or_default();
         match p {
             Page::Collection(t) => t.clone(),
+            Page::Intelligente(i) => i.libelle().to_string(),
             Page::ParStatut(s) => s.libelle().to_string(),
             Page::Recherche => format!("Recherche : {}", self.recherche),
             Page::OptionsJeu(id) => nom(id),
@@ -664,6 +681,7 @@ mod tests {
         }
         let pages = [
             Page::Collection("Coop".into()),
+            Page::Intelligente(Intelligente::AFinir),
             Page::ParStatut(Statut::EnCours),
             Page::Recherche,
             Page::OptionsJeu(1),

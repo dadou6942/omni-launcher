@@ -127,6 +127,17 @@ fn entree(
 }
 
 impl App {
+    /// Nombre de jeux d'une collection calculée.
+    pub(super) fn nombre_intelligente(&self, collection: Intelligente) -> usize {
+        let maintenant = crate::config::maintenant();
+        self.bib
+            .config
+            .jeux
+            .iter()
+            .filter(|j| collection.contient(j, maintenant))
+            .count()
+    }
+
     fn section_active(&self, section: &Section) -> bool {
         self.vue == Vue::Bibliotheque && self.section == *section
     }
@@ -207,6 +218,15 @@ impl App {
                         .max_height(hauteur)
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
+                            for i in Intelligente::TOUTES {
+                                let n = self.nombre_intelligente(i);
+                                let section = Section::Intelligente(i);
+                                let actif = self.section_active(&section);
+                                if entree(ui, "✨", i.libelle(), Some(n), actif, replie).clicked()
+                                {
+                                    actions.push(Action::AllerSection(section));
+                                }
+                            }
                             for (tag, n) in tags {
                                 let section = Section::Collection(tag.clone());
                                 let actif = self.section_active(&section);

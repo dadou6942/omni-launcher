@@ -124,6 +124,7 @@ impl App {
             Section::Recents => "Récents".to_string(),
             Section::Favoris => "Favoris".to_string(),
             Section::Collection(t) => t.clone(),
+            Section::Intelligente(i) => i.libelle().to_string(),
         }
     }
 

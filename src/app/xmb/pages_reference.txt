@@ -15,6 +15,10 @@
   • | À jouer | 1 jeu(x) | Ouvrir(ParStatut(AJouer))
   • | En cours | 1 jeu(x) | Ouvrir(ParStatut(EnCours))
   • | Terminé | 1 jeu(x) | Ouvrir(ParStatut(Termine))
+  ✨ | Jamais lancés | 2 jeu(x) | Ouvrir(Intelligente(JamaisLances))
+  ✨ | À finir | 1 jeu(x) | Ouvrir(Intelligente(AFinir))
+  ✨ | Joués cette semaine | 0 jeu(x) | Ouvrir(Intelligente(JoueesCetteSemaine))
+  ✨ | Terminés | 1 jeu(x) | Ouvrir(Intelligente(Terminees))
 [Parametres]
   🏠 | Bibliothèque | Ajouter, scanner, trier, vérifier | Ouvrir(Bibliotheque)
   🖼 | Apparence | Thème et couleur d'accent | Ouvrir(Apparence)
@@ -31,6 +35,8 @@
   × | Quitter Omni Launcher |  | Quitter
 [Collection("Coop") : Coop]
   jeu 2 | aventure polaire |  | Lancer(2)
+  jeu 1 | Cité Néon |  | Lancer(1)
+[Intelligente(AFinir) : À finir]
   jeu 1 | Cité Néon |  | Lancer(1)
 [ParStatut(EnCours) : En cours]
   jeu 1 | Cité Néon |  | Lancer(1)

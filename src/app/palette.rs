@@ -146,6 +146,13 @@ impl App {
             let libelle = format!("Thème : {}", theme::nom(theme_choisi));
             e.push(entree(libelle, "", Action::ChangerTheme(theme_choisi)));
         }
+        for i in Intelligente::TOUTES {
+            e.push(entree(
+                format!("Aller à : {}", i.libelle()),
+                "",
+                Action::AllerSection(Section::Intelligente(i)),
+            ));
+        }
         for echelle in crate::config::Echelle::TOUTES {
             let libelle = format!("Taille de l'interface : {}", echelle.libelle());
             e.push(entree(libelle, "", Action::ChangerEchelle(echelle)));

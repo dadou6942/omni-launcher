@@ -20,7 +20,7 @@ mod tv;
 mod visuels;
 mod xmb;
 
-use crate::bibliotheque::{Bibliotheque, ErreurLancement, Filtre, Section};
+use crate::bibliotheque::{Bibliotheque, ErreurLancement, Filtre, Intelligente, Section};
 use crate::config::{
     Affichage, Chargement, Config, Dossiers, Jeu, Statut, TAILLE_TUILE_MAX, TAILLE_TUILE_MIN, Tri,
     cle_chemin, maintenant,

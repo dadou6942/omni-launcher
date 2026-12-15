@@ -20,6 +20,51 @@ pub enum Section {
     Favoris,
     /// Une collection est un tag.
     Collection(String),
+    /// Une collection calculée à partir des données existantes.
+    Intelligente(Intelligente),
+}
+
+/// Durée de « Joués cette semaine », en secondes.
+const SEMAINE: u64 = 7 * 86_400;
+
+/// Collections calculées, sans tag ni champ de plus dans `config.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Intelligente {
+    /// Aucun lancement enregistré.
+    JamaisLances,
+    /// Commencés, pas finis : le statut « En cours ».
+    AFinir,
+    JoueesCetteSemaine,
+    Terminees,
+}
+
+impl Intelligente {
+    pub const TOUTES: [Intelligente; 4] = [
+        Intelligente::JamaisLances,
+        Intelligente::AFinir,
+        Intelligente::JoueesCetteSemaine,
+        Intelligente::Terminees,
+    ];
+
+    pub fn libelle(self) -> &'static str {
+        match self {
+            Intelligente::JamaisLances => "Jamais lancés",
+            Intelligente::AFinir => "À finir",
+            Intelligente::JoueesCetteSemaine => "Joués cette semaine",
+            Intelligente::Terminees => "Terminés",
+        }
+    }
+
+    pub fn contient(self, jeu: &Jeu, maintenant: u64) -> bool {
+        match self {
+            Intelligente::JamaisLances => jeu.nb_lancements == 0 && jeu.dernier_lancement.is_none(),
+            Intelligente::AFinir => jeu.statut == Statut::EnCours,
+            Intelligente::JoueesCetteSemaine => jeu
+                .dernier_lancement
+                .is_some_and(|t| maintenant.saturating_sub(t) <= SEMAINE),
+            Intelligente::Terminees => jeu.statut == Statut::Termine,
+        }
+    }
 }
 
 /// Critères d'affichage d'une liste de jeux.
@@ -140,6 +185,7 @@ impl Bibliotheque {
             .map(str::to_lowercase)
             .collect();
 
+        let maintenant = maintenant();
         let mut jeux: Vec<&Jeu> = self
             .config
             .jeux
@@ -149,6 +195,7 @@ impl Bibliotheque {
                 Section::Recents => j.dernier_lancement.is_some(),
                 Section::Favoris => j.favori,
                 Section::Collection(t) => j.a_tag(t),
+                Section::Intelligente(i) => i.contient(j, maintenant),
             })
             .filter(|j| filtre.statut.is_none_or(|s| j.statut == s))
             .filter(|j| correspond_a_la_recherche(j, &termes))
@@ -583,6 +630,48 @@ mod tests {
             config.jeux.push(j);
         }
         Bibliotheque::nouvelle(Dossiers::depuis_racine(dir), config)
+    }
+
+    #[test]
+    fn les_collections_intelligentes_se_calculent_sur_les_donnees_existantes() {
+        let maintenant = maintenant();
+        let jour = 86_400;
+        let mut b = bib_test(
+            "intelligentes",
+            &[
+                ("Jamais", Statut::Aucun, false, None),
+                ("Hier", Statut::EnCours, false, Some(maintenant - jour)),
+                (
+                    "Ancien",
+                    Statut::Termine,
+                    false,
+                    Some(maintenant - 30 * jour),
+                ),
+                ("Limite", Statut::Aucun, false, Some(maintenant - 7 * jour)),
+                (
+                    "Trop vieux",
+                    Statut::Abandonne,
+                    false,
+                    Some(maintenant - 7 * jour - 1),
+                ),
+            ],
+        );
+        let ids = |b: &Bibliotheque, i: Intelligente| {
+            let mut v = b.lister(Filtre {
+                section: &Section::Intelligente(i),
+                recherche: "",
+                statut: None,
+            });
+            v.sort_unstable();
+            v
+        };
+        assert_eq!(ids(&b, Intelligente::JamaisLances), [1]);
+        assert_eq!(ids(&b, Intelligente::AFinir), [2]);
+        assert_eq!(ids(&b, Intelligente::JoueesCetteSemaine), [2, 4]);
+        assert_eq!(ids(&b, Intelligente::Terminees), [3]);
+        // Un jeu lancé dont la date a disparu n'est pas « jamais lancé ».
+        b.config.jeux[0].nb_lancements = 3;
+        assert!(ids(&b, Intelligente::JamaisLances).is_empty());
     }
 
     #[test]

@@ -186,6 +186,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 ### Mode plein écran XMB
 
 - [x] Barre de catégories : Jeux, Récents, Favoris, Collections, Paramètres, Quitter
+- [~] Collections intelligentes (Jamais lancés, À finir, Joués cette semaine, Terminés) : barre latérale, page Collections du XMB, palette ; pas dans la Grille
 - [x] Liste verticale pour les menus, carrousel horizontal de jaquettes pour les jeux, élément focalisé agrandi avec nom et infos secondaires
 - [x] Fond en vagues lié au thème, désactivable
 - [~] Le fond s'immobilise après une minute sans entrée (clavier, souris, manette) et repart à la première
