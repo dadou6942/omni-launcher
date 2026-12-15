@@ -52,7 +52,6 @@ cargo build --release -q
 
 ## Pièges connus
 
-- Clippy signale des `chunks_exact` dans `platform.rs` et `sons.rs` : connu, sans gravité.
 - Vérifier le code de sortie de `cargo test` : un `grep` en sortie de pipe masque l'échec.
 - `cargo build --release` échoue avec « Accès refusé » si l'exe tourne. Ne pas fermer l'application : compiler avec `--target-dir target/v3`.
 - Dans un heredoc Bash, les antislashs sont divisés par deux et certaines apostrophes cassent la commande. Pour un script, écrire un fichier.
