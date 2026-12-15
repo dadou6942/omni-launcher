@@ -9,9 +9,18 @@ const LIGNES: [&str; 5] = [
     "wxcvbn,.-'",
     "éèêàçùô!?:",
 ];
+/// Page des chiffres et symboles, atteinte par la touche « 123 ».
+const LIGNES_SYMBOLES: [&str; 5] = [
+    "1234567890",
+    "@#&_()=+*/",
+    "\"'`;:!?,.-",
+    r"[]{}<>\|^~",
+    "$€£%°²§¿¡¤",
+];
 /// Dernière rangée : touches spéciales.
-const SPECIALES: [Speciale; 4] = [
+const SPECIALES: [Speciale; 5] = [
     Speciale::Majuscule,
+    Speciale::Symboles,
     Speciale::Espace,
     Speciale::Effacer,
     Speciale::Valider,
@@ -23,15 +32,18 @@ const ECART_TOUCHE: f32 = 8.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Speciale {
     Majuscule,
+    Symboles,
     Espace,
     Effacer,
     Valider,
 }
 
 impl Speciale {
-    fn libelle(self) -> &'static str {
+    fn libelle(self, symboles: bool) -> &'static str {
         match self {
             Speciale::Majuscule => "Maj",
+            Speciale::Symboles if symboles => "abc",
+            Speciale::Symboles => "123",
             Speciale::Espace => "Espace",
             Speciale::Effacer => "Effacer",
             Speciale::Valider => "Valider",
@@ -55,6 +67,8 @@ pub(super) struct Clavier {
     ligne: usize,
     colonne: usize,
     majuscule: bool,
+    /// Page des symboles affichée à la place des lettres.
+    symboles: bool,
 }
 
 impl Clavier {
@@ -68,12 +82,21 @@ impl Clavier {
             ligne: 1,
             colonne: 0,
             majuscule: false,
+            symboles: false,
+        }
+    }
+
+    fn lignes(&self) -> &'static [&'static str; 5] {
+        if self.symboles {
+            &LIGNES_SYMBOLES
+        } else {
+            &LIGNES
         }
     }
 
     fn colonnes(&self, ligne: usize) -> usize {
         if ligne < LIGNES.len() {
-            LIGNES[ligne].chars().count()
+            self.lignes()[ligne].chars().count()
         } else {
             SPECIALES.len()
         }
@@ -101,7 +124,7 @@ impl Clavier {
         if self.texte.chars().count() >= LONGUEUR_MAX {
             return;
         }
-        if self.majuscule {
+        if self.majuscule && !self.symboles {
             self.texte.extend(c.to_uppercase());
             self.majuscule = false;
         } else {
@@ -110,7 +133,7 @@ impl Clavier {
     }
 
     fn appuyer(&mut self) -> IssueClavier {
-        match LIGNES.get(self.ligne) {
+        match self.lignes().get(self.ligne) {
             Some(rangee) => {
                 if let Some(c) = rangee.chars().nth(self.colonne) {
                     self.ecrire(c);
@@ -118,6 +141,7 @@ impl Clavier {
             }
             None => match SPECIALES[self.colonne] {
                 Speciale::Majuscule => self.majuscule = !self.majuscule,
+                Speciale::Symboles => self.symboles = !self.symboles,
                 Speciale::Espace => self.ecrire(' '),
                 Speciale::Effacer => {
                     self.texte.pop();
@@ -192,11 +216,11 @@ impl Clavier {
         );
         y = champ.bottom() + theme::ESPACE_L;
 
-        for (l, rangee) in LIGNES.iter().enumerate() {
+        for (l, rangee) in self.lignes().iter().enumerate() {
             for (c, touche) in rangee.chars().enumerate() {
                 let x = x0 + c as f32 * (COTE_TOUCHE + ECART_TOUCHE);
                 let r = egui::Rect::from_min_size(egui::pos2(x, y), Vec2::splat(COTE_TOUCHE));
-                let texte: String = if self.majuscule {
+                let texte: String = if self.majuscule && !self.symboles {
                     touche.to_uppercase().collect()
                 } else {
                     touche.to_string()
@@ -206,12 +230,12 @@ impl Clavier {
             y += COTE_TOUCHE + ECART_TOUCHE;
         }
 
-        let l_speciale = (largeur - 3.0 * ECART_TOUCHE) / 4.0;
+        let l_speciale = (largeur - 4.0 * ECART_TOUCHE) / 5.0;
         for (c, s) in SPECIALES.iter().enumerate() {
             let x = x0 + c as f32 * (l_speciale + ECART_TOUCHE);
             let r = egui::Rect::from_min_size(egui::pos2(x, y), Vec2::new(l_speciale, COTE_TOUCHE));
             let actif = self.ligne == LIGNES.len() && c == self.colonne;
-            touche_clavier(&peintre, r, s.libelle(), actif);
+            touche_clavier(&peintre, r, s.libelle(self.symboles), actif);
         }
     }
 }
@@ -269,15 +293,52 @@ mod tests {
         let mut c = clavier();
         c.commande(Commande::Gauche);
         assert_eq!(c.colonne, 9);
-        // La rangée spéciale n'a que 4 touches.
+        // La rangée spéciale n'a que 5 touches.
         for _ in 0..4 {
             c.commande(Commande::Bas);
         }
         assert_eq!(c.ligne, LIGNES.len());
-        assert_eq!(c.colonne, 3);
+        assert_eq!(c.colonne, SPECIALES.len() - 1);
         assert_eq!(c.commande(Commande::Valider), IssueClavier::Valider);
         c.commande(Commande::Bas);
         assert_eq!(c.ligne, 0);
+    }
+
+    #[test]
+    fn la_page_des_symboles_permet_de_taper_un_chemin_ou_une_cle() {
+        let mut c = clavier();
+        // Rangée des touches spéciales, deuxième touche : « 123 ».
+        c.ligne = LIGNES.len();
+        c.colonne = 1;
+        assert_eq!(SPECIALES[c.colonne].libelle(false), "123");
+        c.commande(Commande::Valider);
+        assert!(c.symboles);
+        assert_eq!(SPECIALES[c.colonne].libelle(true), "abc");
+        // « @ » : rangée 1, colonne 0.
+        c.ligne = 1;
+        c.colonne = 0;
+        c.majuscule = true;
+        c.commande(Commande::Valider);
+        c.ligne = 2;
+        c.colonne = 9;
+        c.commande(Commande::Valider);
+        assert_eq!(c.texte, "@-", "la majuscule ne change pas un symbole");
+        // Retour aux lettres.
+        c.ligne = LIGNES.len();
+        c.colonne = 1;
+        c.commande(Commande::Valider);
+        assert!(!c.symboles);
+        c.ligne = 1;
+        c.colonne = 0;
+        c.commande(Commande::Valider);
+        assert_eq!(c.texte, "@-A", "la majuscule en attente reste valable");
+    }
+
+    #[test]
+    fn chaque_page_a_cinq_rangees_de_dix_touches() {
+        for page in [&LIGNES, &LIGNES_SYMBOLES] {
+            assert!(page.iter().all(|r| r.chars().count() == 10));
+        }
     }
 
     #[test]

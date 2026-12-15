@@ -194,6 +194,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - [x] Horloge et barre d'aide des boutons
 - [~] Mapping : A lancer, B retour, Y options, X recherche, LB/RB catégories, Start paramètres
 - [x] Clavier virtuel
+- [~] Clavier virtuel : touche « 123 » pour les chiffres et symboles (@ # / \ : _ …), « abc » pour revenir
 - [x] Navigateur de dossiers interne pour scanner à la manette
 - [~] Glyphes Xbox et PlayStation
 - [~] Paramètres entièrement utilisables à la manette (style XMB seulement)
