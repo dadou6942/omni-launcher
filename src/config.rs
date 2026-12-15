@@ -119,6 +119,20 @@ impl Jeu {
         }
     }
 
+    /// Fixe la durée de la session qui a commencé à `debut`, en la créant si
+    /// besoin. Les points de contrôle d'une partie en cours puis sa fin réécrivent
+    /// ainsi la même session au lieu d'en empiler : si le launcher plante, le
+    /// temps joué jusqu'au dernier point reste enregistré.
+    pub fn mettre_a_jour_session(&mut self, debut: u64, duree: u64) {
+        match self.sessions.iter_mut().rev().find(|s| s.debut == debut) {
+            Some(session) => {
+                self.temps_jeu = self.temps_jeu.saturating_sub(session.duree) + duree;
+                session.duree = duree;
+            }
+            None => self.ajouter_session(debut, duree),
+        }
+    }
+
     pub fn ajouter_session(&mut self, debut: u64, duree: u64) {
         self.temps_jeu += duree;
         self.sessions.push(Session { debut, duree });
@@ -749,6 +763,18 @@ mod tests {
         assert_eq!(Echelle::facteur_auto(4320.0), 2.0);
         assert_eq!(Echelle::Auto.facteur(), None);
         assert_eq!(Echelle::Pct125.facteur(), Some(1.25));
+    }
+
+    #[test]
+    fn une_session_mise_a_jour_remplace_la_precedente_sans_compter_deux_fois() {
+        let mut j = Jeu::nouveau(1, "A".into(), PathBuf::from("C:/a.exe"), None);
+        j.mettre_a_jour_session(1000, 300);
+        assert_eq!((j.temps_jeu, j.sessions.len()), (300, 1));
+        j.mettre_a_jour_session(1000, 900);
+        assert_eq!((j.temps_jeu, j.sessions.len()), (900, 1));
+        // Une autre partie est une autre session.
+        j.mettre_a_jour_session(5000, 60);
+        assert_eq!((j.temps_jeu, j.sessions.len()), (960, 2));
     }
 
     #[test]

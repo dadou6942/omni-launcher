@@ -322,6 +322,7 @@ impl App {
                         nom: lancement.nom,
                         debut: None,
                         reception: partie::surveiller(lancement.cible, ctx.clone()),
+                        dernier_point: Instant::now(),
                     });
                 }
                 // Le launcher s'efface pendant la partie et revient à la fin.
@@ -347,7 +348,10 @@ impl App {
         for (i, p) in self.parties.iter_mut().enumerate() {
             while let Ok(m) = p.reception.try_recv() {
                 match m {
-                    MsgPartie::Debut(t) => p.debut = Some(t),
+                    MsgPartie::Debut(t) => {
+                        p.debut = Some(t);
+                        p.dernier_point = Instant::now();
+                    }
                     MsgPartie::Fin { debut, fin } => {
                         terminees.push(i);
                         messages.push((p.id, p.nom.clone(), Some((debut, fin))));
@@ -359,6 +363,7 @@ impl App {
                 }
             }
         }
+        self.enregistrer_points_de_controle(ctx);
         if terminees.is_empty() {
             return;
         }
@@ -375,7 +380,7 @@ impl App {
                 Some((debut, fin)) => {
                     let duree = fin.saturating_sub(debut);
                     if let Some(j) = self.bib.config.jeu_mut(id) {
-                        j.ajouter_session(debut, duree);
+                        j.mettre_a_jour_session(debut, duree);
                     }
                     self.sauver();
                     self.notifier(format!(
@@ -401,6 +406,31 @@ impl App {
         }
     }
 
+    /// Toutes les [`POINT_DE_CONTROLE`], écrit le temps déjà joué de chaque partie
+    /// en cours : une partie de quatre heures ne disparaît pas si le launcher
+    /// plante avant sa fin.
+    fn enregistrer_points_de_controle(&mut self, ctx: &egui::Context) {
+        let fin = maintenant();
+        let mut modifie = false;
+        for p in &mut self.parties {
+            let Some(debut) = p.debut else { continue };
+            if p.dernier_point.elapsed() < POINT_DE_CONTROLE {
+                continue;
+            }
+            p.dernier_point = Instant::now();
+            if let Some(j) = self.bib.config.jeu_mut(p.id) {
+                j.mettre_a_jour_session(debut, fin.saturating_sub(debut));
+                modifie = true;
+            }
+        }
+        if modifie {
+            self.sauver();
+        }
+        // Le launcher est souvent réduit pendant une partie : sans réveil
+        // programmé, rien ne le ferait repasser ici.
+        ctx.request_repaint_after(POINT_DE_CONTROLE);
+    }
+
     /// Enregistre le temps des parties encore en cours (fermeture du launcher).
     pub(super) fn enregistrer_parties_en_cours(&mut self) {
         let fin = maintenant();
@@ -409,7 +439,7 @@ impl App {
             if let Some(debut) = p.debut
                 && let Some(j) = self.bib.config.jeu_mut(p.id)
             {
-                j.ajouter_session(debut, fin.saturating_sub(debut));
+                j.mettre_a_jour_session(debut, fin.saturating_sub(debut));
                 modifie = true;
             }
         }

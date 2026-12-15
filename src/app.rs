@@ -52,6 +52,8 @@ use tuile::{
 };
 
 const DUREE_NOTIF: Duration = Duration::from_secs(4);
+/// Intervalle entre deux enregistrements du temps d'une partie en cours.
+const POINT_DE_CONTROLE: Duration = Duration::from_secs(5 * 60);
 /// Délai entre le lancement d'un jeu et la réduction du launcher, le temps
 /// de lire la notification.
 const DELAI_REDUCTION: Duration = Duration::from_millis(1200);
@@ -207,6 +209,8 @@ struct PartieEnCours {
     /// Horodatage de détection du jeu, une fois qu'il tourne.
     debut: Option<u64>,
     reception: Receiver<MsgPartie>,
+    /// Dernier enregistrement du temps joué (point de contrôle).
+    dernier_point: Instant,
 }
 
 pub struct App {
@@ -884,6 +888,77 @@ mod tests {
         app.bib.config.jeux[0].retirer_tag("Rétro");
         app.corriger_section();
         assert_eq!(app.section, Section::Tout);
+    }
+
+    /// Une partie détectée il y a `joue` secondes, dont le dernier point date de
+    /// `ancien_point`. L'émetteur reste ouvert : un canal fermé vaudrait « fin ».
+    fn app_avec_partie(
+        nom: &str,
+        joue: u64,
+        ancien_point: Duration,
+    ) -> (App, std::sync::mpsc::Sender<MsgPartie>) {
+        let mut app = app_de_test(nom, config_de_reference());
+        let (tx, reception) = std::sync::mpsc::channel();
+        app.parties.push(PartieEnCours {
+            id: 1,
+            nom: "Cité Néon".into(),
+            debut: Some(maintenant() - joue),
+            reception,
+            dernier_point: Instant::now()
+                .checked_sub(ancien_point)
+                .expect("horloge assez avancée"),
+        });
+        (app, tx)
+    }
+
+    #[test]
+    fn une_partie_longue_est_enregistree_avant_sa_fin() {
+        let (mut app, _tx) = app_avec_partie("point_controle", 600, POINT_DE_CONTROLE * 2);
+        let avant = app.bib.jeu(1).unwrap().temps_jeu;
+        app.suivre_parties(&egui::Context::default());
+        let jeu = app.bib.jeu(1).unwrap();
+        assert!(
+            jeu.temps_jeu >= avant + 600,
+            "{} -> {}",
+            avant,
+            jeu.temps_jeu
+        );
+        let ecrit = std::fs::read_to_string(&app.bib.dossiers.config).unwrap_or_default();
+        assert!(ecrit.contains(&format!(
+            "\"duree\": {}",
+            jeu.sessions.last().unwrap().duree
+        )));
+        assert_eq!(app.parties.len(), 1, "la partie continue");
+    }
+
+    #[test]
+    fn un_point_de_controle_recent_n_ecrit_rien() {
+        let (mut app, _tx) = app_avec_partie("point_recent", 600, Duration::from_secs(10));
+        let avant = app.bib.jeu(1).unwrap().sessions.len();
+        app.suivre_parties(&egui::Context::default());
+        assert_eq!(app.bib.jeu(1).unwrap().sessions.len(), avant);
+    }
+
+    #[test]
+    fn la_fin_de_partie_remplace_le_point_de_controle() {
+        let (mut app, tx) = app_avec_partie("point_puis_fin", 600, POINT_DE_CONTROLE * 2);
+        let debut = app.parties[0].debut.unwrap();
+        let avant = app.bib.jeu(1).unwrap().clone();
+        app.suivre_parties(&egui::Context::default());
+        tx.send(MsgPartie::Fin {
+            debut,
+            fin: debut + 1500,
+        })
+        .unwrap();
+        app.suivre_parties(&egui::Context::default());
+        let jeu = app.bib.jeu(1).unwrap();
+        assert_eq!(
+            jeu.sessions.len(),
+            avant.sessions.len() + 1,
+            "une seule session"
+        );
+        assert_eq!(jeu.temps_jeu, avant.temps_jeu + 1500);
+        assert_eq!(jeu.sessions.last().unwrap().duree, 1500);
     }
 
     #[test]
