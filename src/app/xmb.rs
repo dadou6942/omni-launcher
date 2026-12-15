@@ -353,8 +353,20 @@ impl App {
 
     /// Les confirmations et la revue d'un scan deviennent des pages du menu.
     fn synchroniser_xmb(&mut self) {
+        let avant = self.xmb.pile.last().map(|n| n.page.clone());
         self.xmb
             .synchroniser(self.dialogue.is_some(), self.revue.is_some());
+        // Une confirmation qui vient de s'ouvrir démarre sur sa première ligne
+        // actionnable, pas sur la ligne d'information qui pose la question.
+        let apres = self.xmb.pile.last().map(|n| n.page.clone());
+        if apres != avant && matches!(apres, Some(Page::Dialogue | Page::Revue)) {
+            let premier = self
+                .elements_courants()
+                .iter()
+                .position(|e| !matches!(e.effet, Effet::Aucun))
+                .unwrap_or(0);
+            self.xmb.definir_focus(premier);
+        }
         // Un jeu retiré emporte les pages qui le concernent.
         let jeux = &self.bib;
         self.xmb.pile.retain(|n| match n.page {
@@ -733,6 +745,22 @@ mod tests {
             visuel,
             effet: Effet::Aucun,
         }
+    }
+
+    #[test]
+    fn une_confirmation_demarre_sur_sa_premiere_ligne_actionnable() {
+        use crate::app::essais::{app_de_test, config_de_reference};
+        let mut app = app_de_test("xmb_focus_confirmation", config_de_reference());
+        app.mode_tv = true;
+        app.dialogue = Some(Dialogue::Retirer(1));
+        app.synchroniser_xmb();
+        // Ligne 0 : « Retirer « Cité Néon » ? » (information). Ligne 1 : « Retirer ».
+        assert_eq!(app.xmb.focus_courant(), 1);
+
+        // Un déplacement du joueur n'est pas écrasé à l'image suivante.
+        app.xmb.definir_focus(2);
+        app.synchroniser_xmb();
+        assert_eq!(app.xmb.focus_courant(), 2);
     }
 
     #[test]
