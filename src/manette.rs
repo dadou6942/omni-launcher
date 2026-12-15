@@ -44,6 +44,16 @@ pub enum FamilleManette {
     PlayStation,
 }
 
+/// Noms des gâchettes hautes gauche et droite : Q et E au clavier, LB et RB
+/// sur une manette Xbox, L1 et R1 sur une manette PlayStation.
+pub fn noms_gachettes(famille: Option<FamilleManette>) -> (&'static str, &'static str) {
+    match famille {
+        None => ("Q", "E"),
+        Some(FamilleManette::Xbox) => ("LB", "RB"),
+        Some(FamilleManette::PlayStation) => ("L1", "R1"),
+    }
+}
+
 const VENDEUR_SONY: u16 = 0x054c;
 
 /// Sans information sur le fabricant, on suppose une manette de type Xbox.
@@ -266,6 +276,16 @@ mod tests {
         assert_eq!(bouton(Button::RightTrigger), Some(Commande::FiltreSuivant));
         assert_eq!(bouton(Button::Start), Some(Commande::Parametres));
         assert_eq!(bouton(Button::Select), None);
+    }
+
+    #[test]
+    fn les_gachettes_portent_le_nom_de_la_famille() {
+        assert_eq!(noms_gachettes(None), ("Q", "E"));
+        assert_eq!(noms_gachettes(Some(FamilleManette::Xbox)), ("LB", "RB"));
+        assert_eq!(
+            noms_gachettes(Some(FamilleManette::PlayStation)),
+            ("L1", "R1")
+        );
     }
 
     #[test]

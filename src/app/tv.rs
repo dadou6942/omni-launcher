@@ -295,16 +295,10 @@ impl App {
 
         // Filtres : LB / RB pour passer de l'un à l'autre.
         let filtres = self.filtres_tv();
+        let (gauche, droite) = crate::manette::noms_gachettes(self.famille_glyphes());
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
-            badge(
-                ui,
-                if self.manette_connectee.is_some() {
-                    "LB"
-                } else {
-                    "Q"
-                },
-            );
+            badge(ui, gauche);
             for f in &filtres {
                 let actif = *f == self.tv.filtre;
                 let r = ui.add(
@@ -323,14 +317,7 @@ impl App {
                     self.tv.defiler = true;
                 }
             }
-            badge(
-                ui,
-                if self.manette_connectee.is_some() {
-                    "RB"
-                } else {
-                    "E"
-                },
-            );
+            badge(ui, droite);
         });
     }
 
