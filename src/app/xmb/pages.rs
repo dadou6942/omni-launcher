@@ -556,15 +556,10 @@ impl App {
             ],
             Page::MisesAJour => self.elements_maj(),
             Page::Statistiques => self.elements_stats(),
-            Page::Astuces => vec![
-                info("Options d'un jeu", "Bouton d'options sur un jeu"),
-                info("Recherche", "Bouton de recherche, avec le clavier virtuel"),
-                info("Catégories", "Gâchettes hautes, ou gauche et droite"),
-                info(
-                    "Suppression",
-                    "Le dossier du jeu part à la corbeille\u{a0}: c'est récupérable",
-                ),
-            ],
+            Page::Astuces => crate::astuces::ASTUCES
+                .iter()
+                .map(|(titre, detail)| info(*titre, *detail))
+                .collect(),
             Page::Fichiers(but, dossier) => self.elements_fichiers(but, dossier.as_deref()),
             Page::Revue => self.elements_revue(),
             Page::Dialogue => self.elements_dialogue(),

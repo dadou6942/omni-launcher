@@ -4,6 +4,7 @@
 #![warn(clippy::undocumented_unsafe_blocks)]
 
 mod app;
+mod astuces;
 mod bibliotheque;
 mod config;
 mod icons;

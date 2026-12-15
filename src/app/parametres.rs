@@ -386,14 +386,7 @@ fn apercu_theme(ui: &mut egui::Ui, t: crate::config::Theme, actif: bool) -> egui
 
 fn carte_astuces(ui: &mut egui::Ui) {
     let p = theme::p();
-    for astuce in [
-        "Double-clic sur un jeu pour le lancer, clic droit pour les options.",
-        "Le menu à côté du tri passe des icônes aux jaquettes ou à la liste.",
-        "Ctrl+F pour rechercher (nom ou tag), Entrée lance le premier résultat, Échap efface.",
-        "F11 ou le bouton Start de la manette ouvre le mode plein écran.",
-        "Glissez-déposez des .exe ou un dossier de jeux directement dans la fenêtre.",
-        "«\u{a0}Supprimer le jeu du disque\u{a0}» envoie son dossier à la corbeille\u{a0}: c'est récupérable.",
-    ] {
-        ui.label(RichText::new(format!("•  {astuce}")).color(p.fg_muted));
+    for (titre, detail) in crate::astuces::ASTUCES {
+        ui.label(RichText::new(format!("•  {titre}\u{a0}: {detail}.")).color(p.fg_muted));
     }
 }
