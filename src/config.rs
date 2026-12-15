@@ -96,6 +96,26 @@ pub struct Session {
 /// Au-delà, les plus anciennes sessions sont oubliées (le cumul reste juste).
 const SESSIONS_MAX: usize = 1000;
 
+/// Fichier temporaire voisin de `chemin`, où l'on écrit avant de renommer.
+pub fn chemin_temporaire(chemin: &Path) -> PathBuf {
+    let mut nom = chemin.as_os_str().to_os_string();
+    nom.push(".tmp");
+    PathBuf::from(nom)
+}
+
+/// Écrit `octets` dans `chemin` sans jamais le laisser à moitié écrit : on
+/// écrit un fichier temporaire voisin, puis on le renomme. Une coupure en
+/// cours d'écriture laisse l'ancien fichier intact.
+pub fn ecrire_atomiquement(chemin: &Path, octets: &[u8]) -> std::io::Result<()> {
+    let tmp = chemin_temporaire(chemin);
+    {
+        let mut f = fs::File::create(&tmp)?;
+        f.write_all(octets)?;
+        f.sync_all()?;
+    }
+    fs::rename(&tmp, chemin)
+}
+
 /// Deux tags sont le même, quelle que soit la casse : « Rétro » et « RÉTRO »
 /// forment une seule collection (la comparaison ASCII les séparait).
 pub fn memes_tags(a: &str, b: &str) -> bool {
@@ -549,13 +569,7 @@ impl Config {
     /// laisser un JSON à moitié écrit en cas de coupure.
     pub fn sauvegarder(&self, chemin: &Path) -> std::io::Result<()> {
         let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
-        let tmp = chemin.with_extension("json.tmp");
-        {
-            let mut f = fs::File::create(&tmp)?;
-            f.write_all(json.as_bytes())?;
-            f.sync_all()?;
-        }
-        fs::rename(&tmp, chemin)
+        ecrire_atomiquement(chemin, json.as_bytes())
     }
 
     /// Sécurité si le fichier a été édité à la main : deux jeux au même
@@ -806,6 +820,26 @@ mod tests {
             r#"{{"version":6,"prochain_id":{prochain},"jeux":[{}]}}"#,
             jeux.join(",")
         )
+    }
+
+    #[test]
+    fn l_ecriture_atomique_laisse_l_ancien_fichier_si_elle_echoue() {
+        let dir = std::env::temp_dir().join(format!("omni_test_atomique_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let cible = dir.join("donnees.txt");
+        ecrire_atomiquement(&cible, b"ancien").unwrap();
+        assert_eq!(fs::read(&cible).unwrap(), b"ancien");
+        assert!(
+            !chemin_temporaire(&cible).exists(),
+            "pas de reste après succès"
+        );
+
+        // Le fichier temporaire ne peut pas être créé : la cible n'est pas touchée.
+        fs::create_dir(chemin_temporaire(&cible)).unwrap();
+        assert!(ecrire_atomiquement(&cible, b"nouveau").is_err());
+        assert_eq!(fs::read(&cible).unwrap(), b"ancien");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

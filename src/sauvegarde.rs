@@ -78,11 +78,16 @@ pub fn sauvegarde_immediate(d: &Dossiers, etiquette: &str) -> std::io::Result<()
 /// garde la date de modification de la source, et la copie semblerait alors
 /// aussi ancienne que le dernier enregistrement de `config.json`.
 fn copier_a_la_date_du_jour(source: &Path, cible: &Path) -> std::io::Result<()> {
-    fs::copy(source, cible)?;
+    // Copie dans un fichier temporaire puis renommage : une coupure en cours de
+    // copie ne laisse pas un fichier tronqué, que « une copie par jour » prendrait
+    // ensuite pour la copie du jour.
+    let tmp = crate::config::chemin_temporaire(cible);
+    fs::copy(source, &tmp)?;
     fs::File::options()
         .write(true)
-        .open(cible)?
-        .set_modified(std::time::SystemTime::now())
+        .open(&tmp)?
+        .set_modified(std::time::SystemTime::now())?;
+    fs::rename(&tmp, cible)
 }
 
 /// Sauvegardes existantes, les plus récentes d'abord.
@@ -113,7 +118,7 @@ pub fn lire(chemin: &Path) -> Result<Config, String> {
 
 pub fn exporter(config: &Config, chemin: &Path) -> Result<(), String> {
     let json = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
-    fs::write(chemin, json).map_err(|e| e.to_string())
+    crate::config::ecrire_atomiquement(chemin, json.as_bytes()).map_err(|e| e.to_string())
 }
 
 /// Texte lisible pour une date de sauvegarde, en heure locale.
@@ -238,6 +243,33 @@ mod tests {
             liste.len(),
             chrono.elapsed()
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn une_copie_interrompue_ne_laisse_pas_de_fichier_tronque() {
+        let dir =
+            std::env::temp_dir().join(format!("omni_test_copie_atomique_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let d = Dossiers::depuis_racine(dir.clone());
+        let mut c = Config::default();
+        c.jeux
+            .push(Jeu::nouveau(1, "A".into(), PathBuf::from("C:/a.exe"), None));
+        c.sauvegarder(&d.config).unwrap();
+        let cible = d
+            .sauvegardes
+            .join(format!("config_{}.json", Local::now().format("%Y-%m-%d")));
+        // La copie temporaire ne peut pas s'écrire : la copie du jour n'existe pas.
+        fs::create_dir(crate::config::chemin_temporaire(&cible)).unwrap();
+        assert!(sauvegarde_du_jour(&d).is_err());
+        assert!(
+            !cible.exists(),
+            "aucun fichier tronqué pris pour la copie du jour"
+        );
+        // Le problème disparu, la copie du jour se refait.
+        fs::remove_dir(crate::config::chemin_temporaire(&cible)).unwrap();
+        assert!(sauvegarde_du_jour(&d).unwrap());
+        assert_eq!(lister(&d.sauvegardes)[0].nb_jeux, Some(1));
         let _ = fs::remove_dir_all(&dir);
     }
 

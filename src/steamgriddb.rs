@@ -62,7 +62,7 @@ pub fn ecrire_cle(d: &Dossiers, cle: &str) -> std::io::Result<()> {
             _ => Ok(()),
         };
     }
-    fs::write(&d.cle_api, cle)
+    crate::config::ecrire_atomiquement(&d.cle_api, cle.as_bytes())
 }
 
 /// Encode un texte pour l'insérer comme segment de chemin d'une URL.
