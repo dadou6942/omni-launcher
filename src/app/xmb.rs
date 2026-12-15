@@ -48,6 +48,9 @@ const HAUTEUR_LEGENDE: f32 = 86.0;
 const HAUTEUR_BARRE_AIDE: f32 = 64.0;
 /// Les vagues sont lentes : 30 images par seconde suffisent et ménagent le processeur.
 const INTERVALLE_VAGUES: Duration = Duration::from_millis(33);
+/// Sans aucune entrée pendant ce délai, le fond s'immobilise : plus d'image à
+/// 30 par seconde pour un menu que personne ne regarde.
+const DELAI_VEILLE_FOND: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Categorie {
@@ -105,9 +108,41 @@ pub(super) struct EtatXmb {
     pos_categorie: Lisseur,
     /// Liste affichée : en changer replace la position sans animation.
     cle_liste: (usize, usize),
+    /// Dernière entrée de l'utilisateur (temps d'egui) ; `None` depuis l'entrée
+    /// en plein écran, la veille repart alors de zéro.
+    derniere_activite: Option<f64>,
+    /// Ce que l'utilisateur voyait à la dernière image : une manette qui
+    /// change la sélection compte comme une entrée.
+    signature_activite: (usize, usize, usize),
+    /// Temps figé du fond pendant la veille.
+    temps_fige: Option<f32>,
 }
 
 impl EtatXmb {
+    /// Repart d'un menu actif (entrée en plein écran).
+    pub(super) fn reveiller(&mut self) {
+        self.derniere_activite = None;
+        self.temps_fige = None;
+    }
+
+    /// Note l'activité de cette image ; `true` si le fond doit rester immobile.
+    fn fond_en_veille(
+        &mut self,
+        signature: (usize, usize, usize),
+        entree: bool,
+        maintenant: f64,
+    ) -> bool {
+        let derniere = self.derniere_activite.unwrap_or(maintenant);
+        let derniere = if entree || signature != self.signature_activite {
+            maintenant
+        } else {
+            derniere
+        };
+        self.signature_activite = signature;
+        self.derniere_activite = Some(derniere);
+        maintenant - derniere >= DELAI_VEILLE_FOND.as_secs_f64()
+    }
+
     pub(super) fn retrouver_jeu(&mut self, id: u64) {
         self.focus_voulu = Some(id);
     }
@@ -656,15 +691,29 @@ impl App {
 
         let anime = self.bib.config.fond_anime;
         let actif = ctx.input(|i| i.viewport().focused != Some(false));
-        if anime && actif {
+        let (maintenant, entree) = ctx.input(|i| {
+            let evenements = i.events.iter().any(|e| {
+                !matches!(
+                    e,
+                    egui::Event::WindowFocused(_) | egui::Event::MouseMoved(_)
+                ) || i.pointer.is_moving()
+            });
+            (i.time, evenements)
+        });
+        let signature = (self.xmb.categorie, self.xmb.pile.len(), focus);
+        let veille = self.xmb.fond_en_veille(signature, entree, maintenant);
+        if anime && actif && !veille {
             ctx.request_repaint_after(INTERVALLE_VAGUES);
         } else {
             ctx.request_repaint_after(Duration::from_secs(20)); // L'horloge.
         }
-        let temps = if anime {
-            ctx.input(|i| i.time) as f32
-        } else {
+        let temps = if !anime {
             0.0
+        } else if veille {
+            *self.xmb.temps_fige.get_or_insert(maintenant as f32)
+        } else {
+            self.xmb.temps_fige = None;
+            maintenant as f32
         };
 
         let cle = (self.xmb.categorie, self.xmb.pile.len());
@@ -755,6 +804,27 @@ mod tests {
             visuel,
             effet: Effet::Aucun,
         }
+    }
+
+    #[test]
+    fn le_fond_s_immobilise_apres_une_minute_sans_entree_et_repart_a_la_moindre() {
+        let mut etat = EtatXmb::default();
+        let sig = (0, 0, 0);
+        assert!(!etat.fond_en_veille(sig, false, 1000.0), "premier appel");
+        assert!(!etat.fond_en_veille(sig, false, 1059.0));
+        assert!(
+            etat.fond_en_veille(sig, false, 1061.0),
+            "plus d'entrée depuis 61 s"
+        );
+        // Une entrée (clavier, souris) réveille aussitôt.
+        assert!(!etat.fond_en_veille(sig, true, 1062.0));
+        // Un changement de sélection, par la manette par exemple, aussi.
+        assert!(etat.fond_en_veille(sig, false, 1125.0));
+        assert!(!etat.fond_en_veille((0, 0, 3), false, 1126.0));
+        // Entrer de nouveau en plein écran repart de zéro.
+        assert!(etat.fond_en_veille((0, 0, 3), false, 1200.0));
+        etat.reveiller();
+        assert!(!etat.fond_en_veille((0, 0, 3), false, 1500.0));
     }
 
     #[test]

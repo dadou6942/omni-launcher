@@ -187,6 +187,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - [x] Barre de catégories : Jeux, Récents, Favoris, Collections, Paramètres, Quitter
 - [x] Liste verticale pour les menus, carrousel horizontal de jaquettes pour les jeux, élément focalisé agrandi avec nom et infos secondaires
 - [x] Fond en vagues lié au thème, désactivable
+- [~] Le fond s'immobilise après une minute sans entrée (clavier, souris, manette) et repart à la première
 - [x] Horloge et barre d'aide des boutons
 - [~] Mapping : A lancer, B retour, Y options, X recherche, LB/RB catégories, Start paramètres
 - [x] Clavier virtuel

@@ -36,6 +36,7 @@ impl App {
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.mode_tv));
         if self.mode_tv {
             self.tv.entrer();
+            self.xmb.reveiller();
         }
     }
 
