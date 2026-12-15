@@ -122,7 +122,8 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 |---|---|---|---|
 | `config.json` unique, écriture atomique | Automatique | [~] | [~] |
 | Migration depuis les anciennes versions | Automatique | [x] | [x] |
-| Fichier corrompu mis de côté (`.bak`) | Automatique | [~] | [~] |
+| Fichier corrompu mis de côté (`.bak` horodaté) | Automatique | [~] | [~] |
+| Fichier d'une version plus récente laissé intact, écriture bloquée | Automatique | [~] | [~] |
 | Fichier corrompu signalé au démarrage, sans copie quotidienne | Notification | [~] | [~] |
 | Erreur qui bloque l'enregistrement : bandeau fermable, jamais effacé seul | Notification | [~] | [~] |
 | Fichier enregistré par le Bloc-notes (BOM) accepté | Automatique | [~] | [~] |

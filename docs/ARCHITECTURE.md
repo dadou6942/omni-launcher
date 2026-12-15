@@ -45,7 +45,7 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 ### Démarrage
 
 1. `Dossiers::detecter` choisit `donnees\` à côté de l'exe, sinon `%APPDATA%\OmniLauncher`.
-2. `Config::lire_fichier` lit `config.json` et distingue quatre cas : lu, absent, invalide (copié en `.bak`), illisible.
+2. `Config::lire_fichier` lit `config.json` et distingue cinq cas : lu, absent, invalide (copié en `config.json.<date>.bak`), écrit par une version plus récente (laissé intact, écriture bloquée), illisible.
 3. `sauvegarde_du_jour` copie la configuration si la copie du jour n'existe pas.
 4. `App::avec_donnees` construit l'état : fils de chargement d'images, vérification des exécutables manquants.
 5. Si l'option est active, un fil cherche une nouvelle version.
@@ -85,4 +85,4 @@ Les demandes partent dans une file lue par 1 à 4 fils. Les icônes d'exécutabl
 
 ## Données
 
-Tout est dans le dossier des données : `config.json`, `config.json.bak`, `cle_steamgriddb.txt`, `omni_launcher.log`, `icones\`, `jaquettes\`, `cache_icones\`, `sauvegardes\`. Le format exact de `config.json` est figé par le test `format_du_fichier_fige` de `config.rs`.
+Tout est dans le dossier des données : `config.json`, `config.json.<date>.bak`, `cle_steamgriddb.txt`, `omni_launcher.log`, `icones\`, `jaquettes\`, `cache_icones\`, `sauvegardes\`. Le format exact de `config.json` est figé par le test `format_du_fichier_fige` de `config.rs`.

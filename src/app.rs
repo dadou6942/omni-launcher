@@ -259,17 +259,27 @@ impl App {
             dossiers.racine.display()
         ));
         let chargement = Config::lire_fichier(&dossiers.config);
-        let invalide = matches!(chargement, Chargement::Corrompue);
+        let copie_invalide = match &chargement {
+            Chargement::Corrompue(copie) => Some(copie.clone()),
+            _ => None,
+        };
+        let plus_recente = match &chargement {
+            Chargement::PlusRecente(version) => Some(*version),
+            _ => None,
+        };
         let (config, illisible) = match chargement {
             Chargement::Lue(config) => (config, None),
-            Chargement::Absente | Chargement::Corrompue => (Config::default(), None),
+            Chargement::Absente | Chargement::Corrompue(_) => (Config::default(), None),
+            Chargement::PlusRecente(version) => {
+                (Config::default(), Some(format!("format {version}")))
+            }
             Chargement::Illisible(raison) => (Config::default(), Some(raison)),
         };
         theme::appliquer(ctx, config.theme, config.accent_perso);
         // Copie de la configuration telle qu'elle était au premier lancement du
         // jour. Un fichier inutilisable n'en prend pas la place : il chasserait
         // une bonne copie des plus anciennes.
-        if !invalide && illisible.is_none() {
+        if copie_invalide.is_none() && illisible.is_none() {
             let copie = sauvegarde::sauvegarde_du_jour(&dossiers);
             let _ = journal::noter("Sauvegarde du jour", copie);
         }
@@ -278,11 +288,13 @@ impl App {
 
         let manette = manette::demarrer(ctx.clone());
         let mut app = Self::avec_donnees(ctx, dossiers, config, manette);
-        if let Some(raison) = illisible {
+        if let Some(version) = plus_recente {
+            app.signaler_config_plus_recente(version);
+        } else if let Some(raison) = illisible {
             app.bloquer_ecriture(raison);
         }
-        if invalide {
-            app.signaler_config_invalide();
+        if let Some(copie) = copie_invalide {
+            app.signaler_config_invalide(copie.as_deref());
         }
         app.proposer_introuvables();
         if app.bib.config.verifier_maj {
@@ -366,11 +378,25 @@ impl App {
     /// session repart d'une bibliothèque vide. Sans ce message, l'utilisateur
     /// recommencerait sa bibliothèque pendant que les bonnes copies
     /// quotidiennes disparaissent une à une.
-    fn signaler_config_invalide(&mut self) {
-        self.notifier_erreur_persistante(
-            "config.json était invalide : il a été mis de côté en config.json.bak. \
-             Restaurez une copie depuis Paramètres, Sauvegardes.",
-        );
+    fn signaler_config_invalide(&mut self, copie: Option<&str>) {
+        let copie = copie.unwrap_or("config.json.<date>.bak");
+        self.notifier_erreur_persistante(format!(
+            "config.json était invalide : il a été mis de côté en {copie}. \
+             Restaurez une copie depuis Paramètres, Sauvegardes."
+        ));
+    }
+
+    /// `config.json` vient d'une version plus récente : il reste intact et rien
+    /// n'est enregistré, sinon la première sauvegarde l'écraserait par une
+    /// bibliothèque vide.
+    fn signaler_config_plus_recente(&mut self, version: u32) {
+        self.notifier_erreur_persistante(format!(
+            "config.json a été écrit par une version plus récente d'Omni Launcher \
+             (format {version}, celle-ci lit jusqu'au format {}). Il n'est pas modifié \
+             et rien ne sera enregistré : relancez la version récente.",
+            crate::config::VERSION_CONFIG
+        ));
+        self.bib.ecriture_bloquee = Some(format!("format {version} plus récent"));
     }
 
     fn sauver(&mut self) {
@@ -738,10 +764,14 @@ mod tests {
     #[test]
     fn une_config_invalide_est_signalee_avec_le_moyen_de_la_restaurer() {
         let mut app = app_de_test("config_invalide", Config::default());
-        app.signaler_config_invalide();
+        app.signaler_config_invalide(Some("config.json.2026-12-15_101500.bak"));
         let n = app.notification.as_ref().unwrap();
         assert!(n.erreur);
-        assert!(n.texte.contains("config.json.bak"), "{}", n.texte);
+        assert!(
+            n.texte.contains("config.json.2026-12-15_101500.bak"),
+            "{}",
+            n.texte
+        );
         assert!(n.texte.contains("Sauvegardes"), "{}", n.texte);
     }
 
@@ -895,8 +925,19 @@ mod tests {
     #[test]
     fn la_config_invalide_est_aussi_persistante() {
         let mut app = app_de_test("invalide_persistante", Config::default());
-        app.signaler_config_invalide();
+        app.signaler_config_invalide(None);
         assert!(app.notification.as_ref().unwrap().persistante);
+    }
+
+    #[test]
+    fn une_config_plus_recente_bloque_l_ecriture_et_previent() {
+        let mut app = app_de_test("config_recente", config_de_reference());
+        app.signaler_config_plus_recente(99);
+        let n = app.notification.as_ref().unwrap();
+        assert!(n.erreur && n.persistante);
+        assert!(n.texte.contains("plus récente"), "{}", n.texte);
+        assert!(app.bib.ecriture_bloquee.is_some());
+        assert!(app.bib.sauver().is_err(), "aucune écriture sur le fichier");
     }
 
     fn texte_notification(app: &App) -> &str {

@@ -253,14 +253,32 @@ pub enum Theme {
     Clair,
 }
 
+/// Numéro de format écrit dans un `config.json`, sans lire le reste : une
+/// variante inconnue d'une version plus récente ne doit pas faire échouer la lecture.
+fn version_du_fichier(texte: &str) -> Option<u32> {
+    #[derive(Deserialize)]
+    struct EnTete {
+        #[serde(default)]
+        version: u32,
+    }
+    let texte = texte.strip_prefix('\u{feff}').unwrap_or(texte);
+    serde_json::from_str::<EnTete>(texte)
+        .ok()
+        .map(|e| e.version)
+}
+
 /// Issue de la lecture de `config.json` au démarrage.
 #[derive(Debug)]
 pub enum Chargement {
     Lue(Config),
     /// Premier lancement : le fichier n'existe pas encore.
     Absente,
-    /// Contenu invalide, copié en `.bak` : on repart d'une configuration vide.
-    Corrompue,
+    /// Contenu invalide, copié en `.bak` (nom de la copie, s'il a pu être
+    /// fait) : on repart d'une configuration vide.
+    Corrompue(Option<String>),
+    /// Écrit par une version plus récente (son numéro de format) : le fichier
+    /// n'est ni lu ni copié ni remplacé, pour ne rien perdre en l'écrasant.
+    PlusRecente(u32),
     /// Le fichier existe mais n'a pas pu être lu (verrou, droits, encodage).
     /// L'écraser ferait perdre la bibliothèque : voir
     /// `Bibliotheque::ecriture_bloquee`.
@@ -300,9 +318,10 @@ impl Config {
     pub fn charger(chemin: &Path) -> Self {
         match Self::lire_fichier(chemin) {
             Chargement::Lue(config) => config,
-            Chargement::Absente | Chargement::Corrompue | Chargement::Illisible(_) => {
-                Config::default()
-            }
+            Chargement::Absente
+            | Chargement::Corrompue(_)
+            | Chargement::PlusRecente(_)
+            | Chargement::Illisible(_) => Config::default(),
         }
     }
 
@@ -318,14 +337,29 @@ impl Config {
                 return Chargement::Illisible(e.to_string());
             }
         };
+        if let Some(version) = version_du_fichier(&texte)
+            && version > VERSION_CONFIG
+        {
+            journal::info(format_args!(
+                "config.json au format {version}, plus récent que {VERSION_CONFIG} : laissé intact"
+            ));
+            return Chargement::PlusRecente(version);
+        }
         match Self::depuis_json(&texte) {
             Ok(config) => Chargement::Lue(config),
             Err(e) => {
                 journal::erreur("config.json invalide, mis de côté en .bak", &e);
-                // Mis de côté au lieu d'être écrasé à la prochaine écriture.
-                let copie = fs::copy(chemin, chemin.with_extension("json.bak"));
+                // Mis de côté au lieu d'être écrasé à la prochaine écriture. Le
+                // nom porte la date : un second fichier invalide ne remplace pas
+                // la première copie.
+                let nom = format!(
+                    "config.json.{}.bak",
+                    chrono::Local::now().format("%Y-%m-%d_%H%M%S")
+                );
+                let copie = fs::copy(chemin, chemin.with_file_name(&nom));
+                let reussie = copie.is_ok();
                 let _ = journal::noter("Copie de config.json en .bak", copie);
-                Chargement::Corrompue
+                Chargement::Corrompue(reussie.then_some(nom))
             }
         }
     }
@@ -678,6 +712,75 @@ mod tests {
         assert!(j.tags.is_empty() && j.sessions.is_empty() && !j.favori);
     }
 
+    /// Copies `config.json.*.bak` d'un dossier de données.
+    fn bak_du_dossier(dir: &Path) -> Vec<PathBuf> {
+        let Ok(entrees) = fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        entrees
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.to_string_lossy().ends_with(".bak"))
+            .collect()
+    }
+
+    /// L'unique copie `.bak` d'un dossier de données.
+    fn copie_bak(dir: &Path) -> PathBuf {
+        let mut copies = bak_du_dossier(dir);
+        assert_eq!(copies.len(), 1, "{copies:?}");
+        copies.remove(0)
+    }
+
+    #[test]
+    fn une_config_d_une_version_plus_recente_n_est_ni_copiee_ni_ecrasee() {
+        let dir = std::env::temp_dir().join(format!("omni_test_recente_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let d = Dossiers::depuis_racine(dir.clone());
+        let futur = format!(
+            r#"{{"version":{},"jeux":[{{"id":1,"nom":"X","exe":"C:/x.exe","statut":"VarianteDuFutur"}}]}}"#,
+            VERSION_CONFIG + 1
+        );
+        fs::write(&d.config, &futur).unwrap();
+        match Config::lire_fichier(&d.config) {
+            Chargement::PlusRecente(v) => assert_eq!(v, VERSION_CONFIG + 1),
+            autre => panic!("attendu PlusRecente, obtenu {autre:?}"),
+        }
+        assert_eq!(fs::read_to_string(&d.config).unwrap(), futur);
+        assert!(bak_du_dossier(&dir).is_empty());
+        // Le format courant reste lu normalement.
+        Config::default().sauvegarder(&d.config).unwrap();
+        assert!(matches!(
+            Config::lire_fichier(&d.config),
+            Chargement::Lue(_)
+        ));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn les_copies_bak_sont_horodatees_et_ne_s_ecrasent_pas() {
+        let dir = std::env::temp_dir().join(format!("omni_test_horo_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let d = Dossiers::depuis_racine(dir.clone());
+        fs::write(&d.config, "{ premier").unwrap();
+        let Chargement::Corrompue(Some(nom)) = Config::lire_fichier(&d.config) else {
+            panic!("attendu Corrompue avec une copie");
+        };
+        assert!(
+            nom.starts_with("config.json.") && nom.ends_with(".bak"),
+            "{nom}"
+        );
+        assert!(dir.join(&nom).is_file());
+        // Une seconde copie, d'un autre contenu, garde le premier .bak.
+        fs::write(dir.join("config.json.2000-01-01_000000.bak"), "ancien").unwrap();
+        fs::write(&d.config, "{ second").unwrap();
+        let _ = Config::lire_fichier(&d.config);
+        assert_eq!(
+            fs::read_to_string(dir.join("config.json.2000-01-01_000000.bak")).unwrap(),
+            "ancien"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn fichier_corrompu_copie_en_bak_et_ecriture_sans_reste() {
         let dir = std::env::temp_dir().join(format!("omni_test_bak_{}", std::process::id()));
@@ -687,7 +790,7 @@ mod tests {
 
         let c = Config::charger(&d.config);
         assert!(c.jeux.is_empty());
-        let bak = d.config.with_extension("json.bak");
+        let bak = copie_bak(&dir);
         assert_eq!(fs::read_to_string(&bak).unwrap(), "{ pas du json");
 
         c.sauvegarder(&d.config).unwrap();
@@ -727,7 +830,7 @@ mod tests {
             Chargement::Illisible(_)
         ));
         assert!(
-            !d.config.with_extension("json.bak").exists(),
+            bak_du_dossier(&dir).is_empty(),
             "rien n'est copié ni écrasé quand la lecture échoue"
         );
         let _ = fs::remove_dir_all(&dir);
