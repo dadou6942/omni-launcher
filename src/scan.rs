@@ -4,6 +4,7 @@
 //! les exécutables parasites (désinstalleurs, redistribuables, crash
 //! reporters…) sont écartés.
 
+use crate::journal;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -306,7 +307,10 @@ pub fn scanner(
     let racine = resoudre_racine(racine);
     let mut resultats = Vec::new();
 
-    let Ok(lecture) = std::fs::read_dir(&racine) else {
+    let Ok(lecture) = journal::noter(
+        "Lecture du dossier à scanner",
+        std::fs::read_dir(&racine).map_err(|e| format!("{} : {e}", racine.display())),
+    ) else {
         return resultats;
     };
     let mut entrees: Vec<PathBuf> = lecture.filter_map(|e| e.ok().map(|e| e.path())).collect();

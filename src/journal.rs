@@ -143,6 +143,25 @@ pub fn noter<T, E: Display>(contexte: &str, resultat: Result<T, E>) -> Result<T,
     resultat
 }
 
+/// Supprime un fichier dont l'absence ne gêne personne : un fichier déjà parti
+/// est normal, toute autre erreur (verrou, droits) est notée au journal.
+pub fn supprimer_fichier(chemin: &Path) {
+    let _ = noter_suppression(chemin);
+}
+
+fn noter_suppression(chemin: &Path) -> std::io::Result<()> {
+    match fs::remove_file(chemin) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => noter(
+            "Suppression d'un fichier",
+            Err(std::io::Error::new(
+                e.kind(),
+                format!("{} : {e}", chemin.display()),
+            )),
+        ),
+        _ => Ok(()),
+    }
+}
+
 fn ecrire(niveau: &str, message: &dyn Display) {
     let Some(verrou) = FICHIER.get() else { return };
     let Ok(mut sortie) = verrou.lock() else {
@@ -199,6 +218,24 @@ fn archiver_si_trop_gros(chemin: &Path, ancien: &Path, taille_max: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn supprimer_un_fichier_absent_n_est_pas_une_erreur_mais_un_refus_l_est() {
+        let dir = std::env::temp_dir().join(format!("omni_test_suppr_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("dossier")).unwrap();
+        fs::write(dir.join("a.txt"), b"x").unwrap();
+        assert!(noter_suppression(&dir.join("a.txt")).is_ok());
+        assert!(!dir.join("a.txt").exists());
+        assert!(
+            noter_suppression(&dir.join("absent.txt")).is_ok(),
+            "déjà parti"
+        );
+        // Un dossier n'est pas un fichier : l'erreur est remontée au journal.
+        let erreur = noter_suppression(&dir.join("dossier")).unwrap_err();
+        assert!(erreur.to_string().contains("dossier"), "{erreur}");
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn le_journal_tourne_en_cours_de_session() {

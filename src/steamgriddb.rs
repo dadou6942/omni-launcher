@@ -183,7 +183,7 @@ pub fn telecharger_visuels(
             Err(e) => {
                 // Pas de fichier orphelin si la seconde image échoue.
                 if let Some(f) = resultat.jaquette.iter().chain(&resultat.banniere).next() {
-                    let _ = fs::remove_file(dossier.join(f));
+                    crate::journal::supprimer_fichier(&dossier.join(f));
                 }
                 return Err(e);
             }

@@ -630,7 +630,7 @@ impl App {
     pub(super) fn vider_cache(&mut self) {
         if let Ok(entrees) = std::fs::read_dir(&self.bib.dossiers.cache) {
             for e in entrees.flatten() {
-                let _ = std::fs::remove_file(e.path());
+                journal::supprimer_fichier(&e.path());
             }
         }
         self.icones.tout_invalider();

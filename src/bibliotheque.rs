@@ -4,6 +4,7 @@
 
 use crate::config::{Config, Dossiers, Jeu, Statut, Tri, cle_chemin, maintenant};
 use crate::icons::Genre;
+use crate::journal;
 use crate::partie::Cible;
 use crate::platform;
 use crate::scan::{self, Candidat};
@@ -348,7 +349,7 @@ impl Bibliotheque {
             None => None,
         };
         if let Some(a) = ancien {
-            let _ = std::fs::remove_file(self.dossiers.icones.join(a));
+            journal::supprimer_fichier(&self.dossiers.icones.join(a));
         }
     }
 
@@ -357,7 +358,7 @@ impl Bibliotheque {
     pub fn changer_visuel(&mut self, id: u64, genre: Genre, nom: Option<String>) {
         let Some(jeu) = self.config.jeu_mut(id) else {
             if let Some(n) = nom {
-                let _ = std::fs::remove_file(self.dossiers.jaquettes.join(n));
+                journal::supprimer_fichier(&self.dossiers.jaquettes.join(n));
             }
             return;
         };
@@ -369,7 +370,7 @@ impl Bibliotheque {
         if let Some(a) = ancien
             && Some(&a) != nom.as_ref()
         {
-            let _ = std::fs::remove_file(self.dossiers.jaquettes.join(a));
+            journal::supprimer_fichier(&self.dossiers.jaquettes.join(a));
         }
     }
 
@@ -378,10 +379,10 @@ impl Bibliotheque {
         let pos = self.config.jeux.iter().position(|j| j.id == id)?;
         let jeu = self.config.jeux.remove(pos);
         if let Some(nom) = &jeu.icone_perso {
-            let _ = std::fs::remove_file(self.dossiers.icones.join(nom));
+            journal::supprimer_fichier(&self.dossiers.icones.join(nom));
         }
         for nom in [&jeu.jaquette, &jeu.banniere].into_iter().flatten() {
-            let _ = std::fs::remove_file(self.dossiers.jaquettes.join(nom));
+            journal::supprimer_fichier(&self.dossiers.jaquettes.join(nom));
         }
         self.manquants.remove(&id);
         Some(jeu)

@@ -354,11 +354,14 @@ impl ChargeurIcones {
         let generation = self.generations.get(&cle).copied().unwrap_or(0);
         self.etats.insert(cle, Etat::EnCours);
         let source = source(self);
-        let _ = self.envoi.send(Demande {
-            cle,
-            generation,
-            source,
-        });
+        let _ = journal::noter(
+            "Envoi d'une demande de chargement d'image",
+            self.envoi.send(Demande {
+                cle,
+                generation,
+                source,
+            }),
+        );
         None
     }
 
