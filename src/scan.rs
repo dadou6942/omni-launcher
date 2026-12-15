@@ -348,7 +348,12 @@ pub fn scanner(
             continue;
         }
 
-        for (prefixe, exes) in regrouper(lister_exes(&chemin), 0) {
+        let exes_du_dossier = lister_exes(&chemin, annule);
+        // Annulé pendant le parcours : la liste est incomplète, on ne la propose pas.
+        if annule.load(Ordering::Relaxed) {
+            break;
+        }
+        for (prefixe, exes) in regrouper(exes_du_dossier, 0) {
             let dossier_jeu = chemin.join(&prefixe);
             let dossier_nom = dossier_du_nom(&chemin, &prefixe, &exes);
             ajouter_jeu(
@@ -365,8 +370,10 @@ pub fn scanner(
     resultats
 }
 
-/// Exe utiles sous `dossier`, en chemins relatifs, avec leur taille.
-fn lister_exes(dossier: &Path) -> Vec<(PathBuf, u64)> {
+/// Exe utiles sous `dossier`, en chemins relatifs, avec leur taille. Le
+/// parcours s'arrête dès que `annule` est levé : un gros dossier ne retient
+/// pas l'annulation jusqu'à la fin de son exploration.
+fn lister_exes(dossier: &Path, annule: &AtomicBool) -> Vec<(PathBuf, u64)> {
     WalkDir::new(dossier)
         .max_depth(PROFONDEUR_MAX)
         .into_iter()
@@ -376,6 +383,7 @@ fn lister_exes(dossier: &Path) -> Vec<(PathBuf, u64)> {
                 && est_dossier_parasite(&e.file_name().to_string_lossy()))
         })
         .take(ENTREES_MAX_PAR_JEU)
+        .take_while(|_| !annule.load(Ordering::Relaxed))
         .filter_map(Result::ok)
         .filter(|e| e.file_type().is_file() && est_exe(e.path()) && !est_exe_parasite(e.path()))
         .filter_map(|e| {
@@ -509,7 +517,7 @@ fn ajouter_jeu(
 /// collection était pris pour un seul jeu.
 pub fn dossier_du_jeu(dossier: &Path, exe: &Path) -> Option<PathBuf> {
     let relatif = exe.strip_prefix(dossier).ok()?;
-    regrouper(lister_exes(dossier), 0)
+    regrouper(lister_exes(dossier, &AtomicBool::new(false)), 0)
         .into_iter()
         .find(|(_, exes)| exes.iter().any(|(p, _)| p == relatif))
         .map(|(prefixe, _)| dossier.join(prefixe))
@@ -705,6 +713,36 @@ mod tests {
             ),
             Some(base.join("Crusader Kings III"))
         );
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn l_annulation_interrompt_le_parcours_d_un_dossier() {
+        let base =
+            std::env::temp_dir().join(format!("omni_test_annule_dans_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        for i in 0..20 {
+            creer(&base, &format!("Gros/dossier{i}/jeu{i}.exe"), 100);
+        }
+        let libre = AtomicBool::new(false);
+        assert_eq!(lister_exes(&base.join("Gros"), &libre).len(), 20);
+        // Déjà annulé : rien n'est parcouru.
+        let annule = AtomicBool::new(true);
+        assert!(lister_exes(&base.join("Gros"), &annule).is_empty());
+        // Levé pendant l'exploration du dossier : le scan rend la main sans
+        // proposer un jeu à moitié exploré.
+        let annule = AtomicBool::new(false);
+        let r = scanner(
+            &base,
+            |_| false,
+            |_, _, nom| {
+                if nom == "Gros" {
+                    annule.store(true, Ordering::Relaxed);
+                }
+            },
+            &annule,
+        );
+        assert!(r.is_empty(), "{r:?}");
         let _ = fs::remove_dir_all(&base);
     }
 
