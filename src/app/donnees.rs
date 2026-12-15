@@ -142,7 +142,9 @@ impl App {
     }
 
     /// Ajoute les jeux d'un fichier importé absents de la bibliothèque.
-    pub(super) fn importer_par_fusion(&mut self, config: Config) {
+    pub(super) fn importer_par_fusion(&mut self, mut config: Config) {
+        // Comme pour un remplacement : les images d'un autre PC n'existent pas ici.
+        self.bib.oublier_images_absentes(&mut config);
         let n = self.bib.config.fusionner(config);
         self.sauver();
         self.bib.verifier_manquants();
@@ -166,6 +168,37 @@ mod tests {
             std::env::temp_dir().join(format!("omni_import_{nom}_{}.json", std::process::id()));
         std::fs::write(&chemin, format!(r#"{{"version":6,"jeux":[{jeux}]}}"#)).unwrap();
         chemin
+    }
+
+    #[test]
+    fn la_fusion_oublie_les_images_d_un_autre_pc() {
+        let mut app = app_de_test("fusion_images", config_de_reference());
+        let presente = app.bib.dossiers.jaquettes.join("presente.png");
+        std::fs::write(&presente, b"x").unwrap();
+        let fichier = fichier_import(
+            "fusion_images",
+            r#"{"id":50,"nom":"Venu d'ailleurs","exe":"C:/Autre/ailleurs.exe",
+                "jaquette":"absente.png","banniere":"presente.png","icone_perso":"autre.ico"}"#,
+        );
+        app.lire_import(&fichier);
+        let Some(Dialogue::Importer { config, .. }) = app.dialogue.take() else {
+            panic!("la boîte d'import devrait être ouverte");
+        };
+        app.importer_par_fusion(*config);
+        let jeu = app
+            .bib
+            .config
+            .jeux
+            .iter()
+            .find(|j| j.nom == "Venu d'ailleurs")
+            .expect("jeu fusionné");
+        assert_eq!(jeu.jaquette, None, "image absente ici");
+        assert_eq!(jeu.icone_perso, None, "icône absente ici");
+        assert_eq!(
+            jeu.banniere.as_deref(),
+            Some("presente.png"),
+            "image présente gardée"
+        );
     }
 
     #[test]
