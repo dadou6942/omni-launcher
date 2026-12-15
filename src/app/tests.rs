@@ -1,0 +1,558 @@
+//! Tests de ce module, sortis du fichier principal pour le garder sous le plafond de lignes.
+
+use super::*;
+
+use essais::{app_de_test, config_de_reference};
+
+#[test]
+fn une_config_invalide_est_signalee_avec_le_moyen_de_la_restaurer() {
+    let mut app = app_de_test("config_invalide", Config::default());
+    app.signaler_config_invalide(Some("config.json.2026-12-15_101500.bak"));
+    let n = app.notification.as_ref().unwrap();
+    assert!(n.erreur);
+    assert!(
+        n.texte.contains("config.json.2026-12-15_101500.bak"),
+        "{}",
+        n.texte
+    );
+    assert!(n.texte.contains("Sauvegardes"), "{}", n.texte);
+}
+
+#[test]
+fn une_erreur_n_est_pas_recouverte_dans_la_meme_image() {
+    let mut app = app_de_test("erreur_visible", config_de_reference());
+    app.bib.ecriture_bloquee = Some("verrou".into());
+    app.sauver();
+    app.notifier("Jeu ajouté.");
+    let n = app.notification.as_ref().unwrap();
+    assert!(n.erreur, "{}", n.texte);
+    assert!(
+        n.texte
+            .starts_with("Impossible d'enregistrer la configuration")
+    );
+
+    // À l'image suivante, les messages ordinaires reprennent leur place.
+    app.erreur_du_tour = false;
+    app.notifier("Jeu ajouté.");
+    assert!(!app.notification.as_ref().unwrap().erreur);
+}
+
+#[test]
+fn une_suppression_ratee_garde_le_jeu_dans_la_bibliotheque() {
+    let mut app = app_de_test("suppression_ratee", config_de_reference());
+    let absent = app.bib.dossiers.racine.join("dossier_qui_n_existe_pas");
+    app.supprimer(1, absent, &egui::Context::default());
+    assert!(
+        app.bib.jeu(1).is_some(),
+        "le jeu attend la fin de l'opération"
+    );
+
+    let limite = Instant::now() + Duration::from_secs(20);
+    while !app.suppressions.is_empty() && Instant::now() < limite {
+        app.erreur_du_tour = false;
+        app.suivre_suppressions();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(app.suppressions.is_empty(), "la corbeille n'a pas répondu");
+    assert!(app.bib.jeu(1).is_some());
+    let n = app.notification.as_ref().unwrap();
+    assert!(
+        n.erreur
+            && n.texte
+                .starts_with("Échec de la suppression de «\u{a0}Cité Néon\u{a0}»")
+    );
+}
+
+#[test]
+fn supprimer_le_tag_affiche_repasse_a_tout() {
+    let mut app = app_de_test("section_tag_supprime", config_de_reference());
+    app.section = Section::Collection("Rétro".into());
+    app.supprimer_tag_partout("Rétro");
+    assert_eq!(app.section, Section::Tout);
+    // Une autre collection n'est pas touchée.
+    app.section = Section::Collection("Coop".into());
+    app.supprimer_tag_partout("Rétro");
+    assert_eq!(app.section, Section::Collection("Coop".into()));
+}
+
+#[test]
+fn renommer_le_tag_affiche_suit_la_collection() {
+    let mut app = app_de_test("section_tag_renomme", config_de_reference());
+    app.section = Section::Collection("coop".into());
+    app.renommer_tag_partout("Coop", " Duo ");
+    assert_eq!(app.section, Section::Collection("Duo".into()));
+    assert!(app.bib.config.jeux.iter().any(|j| j.a_tag("Duo")));
+}
+
+#[test]
+fn une_collection_vide_est_quittee() {
+    let mut app = app_de_test("section_vide", config_de_reference());
+    app.section = Section::Collection("Rétro".into());
+    app.bib.config.jeux[0].retirer_tag("Rétro");
+    app.corriger_section();
+    assert_eq!(app.section, Section::Tout);
+}
+
+/// Une partie détectée il y a `joue` secondes, dont le dernier point date de
+/// `ancien_point`. L'émetteur reste ouvert : un canal fermé vaudrait « fin ».
+fn app_avec_partie(
+    nom: &str,
+    joue: u64,
+    ancien_point: Duration,
+) -> (App, std::sync::mpsc::Sender<MsgPartie>) {
+    let mut app = app_de_test(nom, config_de_reference());
+    let (tx, reception) = std::sync::mpsc::channel();
+    app.parties.push(PartieEnCours {
+        id: 1,
+        nom: "Cité Néon".into(),
+        debut: Some(maintenant() - joue),
+        reception,
+        dernier_point: Instant::now()
+            .checked_sub(ancien_point)
+            .expect("horloge assez avancée"),
+    });
+    (app, tx)
+}
+
+#[test]
+fn une_partie_longue_est_enregistree_avant_sa_fin() {
+    let (mut app, _tx) = app_avec_partie("point_controle", 600, POINT_DE_CONTROLE * 2);
+    let avant = app.bib.jeu(1).unwrap().temps_jeu;
+    app.suivre_parties(&egui::Context::default());
+    let jeu = app.bib.jeu(1).unwrap();
+    assert!(
+        jeu.temps_jeu >= avant + 600,
+        "{} -> {}",
+        avant,
+        jeu.temps_jeu
+    );
+    let ecrit = std::fs::read_to_string(&app.bib.dossiers.config).unwrap_or_default();
+    assert!(ecrit.contains(&format!(
+        "\"duree\": {}",
+        jeu.sessions.last().unwrap().duree
+    )));
+    assert_eq!(app.parties.len(), 1, "la partie continue");
+}
+
+#[test]
+fn la_liste_des_sauvegardes_arrive_sans_bloquer_l_interface() {
+    let mut app = app_de_test("sauvegardes_fil", config_de_reference());
+    let dossier = app.bib.dossiers.sauvegardes.clone();
+    std::fs::create_dir_all(&dossier).unwrap();
+    std::fs::write(dossier.join("config_2026-02-01.json"), "{\"jeux\": []}").unwrap();
+    app.rafraichir_sauvegardes();
+    // L'appel rend la main ; la liste arrive ensuite, image après image.
+    let debut = Instant::now();
+    while app.sauvegardes_en_cours_de_lecture() && debut.elapsed() < Duration::from_secs(5) {
+        app.suivre_sauvegardes(&egui::Context::default());
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(!app.sauvegardes_en_cours_de_lecture());
+    assert_eq!(app.sauvegardes.len(), 1);
+    assert_eq!(app.sauvegardes[0].nb_jeux, Some(0));
+}
+
+#[test]
+fn un_fil_de_surveillance_mort_libere_la_partie() {
+    let (mut app, tx) = app_avec_partie("fil_mort", 600, Duration::from_secs(10));
+    drop(tx);
+    app.suivre_parties(&egui::Context::default());
+    assert!(app.parties.is_empty(), "la partie ne reste pas en cours");
+    let n = app.notification.as_ref().unwrap();
+    assert!(n.texte.contains("n'a pas pu être mesuré"), "{}", n.texte);
+}
+
+#[test]
+fn une_fin_suivie_de_la_fermeture_du_canal_n_est_comptee_qu_une_fois() {
+    let (mut app, tx) = app_avec_partie("fin_puis_ferme", 600, Duration::from_secs(10));
+    let debut = app.parties[0].debut.unwrap();
+    let avant = app.bib.jeu(1).unwrap().sessions.len();
+    tx.send(MsgPartie::Fin {
+        debut,
+        fin: debut + 900,
+    })
+    .unwrap();
+    drop(tx);
+    app.suivre_parties(&egui::Context::default());
+    assert_eq!(app.bib.jeu(1).unwrap().sessions.len(), avant + 1);
+    assert!(
+        app.notification
+            .as_ref()
+            .unwrap()
+            .texte
+            .contains("terminée")
+    );
+}
+
+#[test]
+fn un_point_de_controle_recent_n_ecrit_rien() {
+    let (mut app, _tx) = app_avec_partie("point_recent", 600, Duration::from_secs(10));
+    let avant = app.bib.jeu(1).unwrap().sessions.len();
+    app.suivre_parties(&egui::Context::default());
+    assert_eq!(app.bib.jeu(1).unwrap().sessions.len(), avant);
+}
+
+#[test]
+fn la_fin_de_partie_remplace_le_point_de_controle() {
+    let (mut app, tx) = app_avec_partie("point_puis_fin", 600, POINT_DE_CONTROLE * 2);
+    let debut = app.parties[0].debut.unwrap();
+    let avant = app.bib.jeu(1).unwrap().clone();
+    app.suivre_parties(&egui::Context::default());
+    tx.send(MsgPartie::Fin {
+        debut,
+        fin: debut + 1500,
+    })
+    .unwrap();
+    app.suivre_parties(&egui::Context::default());
+    let jeu = app.bib.jeu(1).unwrap();
+    assert_eq!(
+        jeu.sessions.len(),
+        avant.sessions.len() + 1,
+        "une seule session"
+    );
+    assert_eq!(jeu.temps_jeu, avant.temps_jeu + 1500);
+    assert_eq!(jeu.sessions.last().unwrap().duree, 1500);
+}
+
+#[test]
+fn rejouer_le_dernier_message_le_remontre_sans_le_remplacer() {
+    let mut app = app_de_test("rejouer", config_de_reference());
+    app.rejouer_dernier_message();
+    assert!(app.notification.is_none(), "rien à rejouer au départ");
+    app.notifier_erreur("Impossible d'enregistrer.");
+    app.notification = None;
+    app.erreur_du_tour = false;
+    app.notifier("Jeu ajouté.");
+    app.notification = None;
+    app.rejouer_dernier_message();
+    let n = app.notification.as_ref().unwrap();
+    assert_eq!(n.texte, "Jeu ajouté.");
+    assert!(!n.erreur);
+    assert_eq!(app.dernier_message.as_ref().unwrap().0, "Jeu ajouté.");
+}
+
+#[test]
+fn la_notification_se_pose_au_dessus_de_la_barre_d_aide_en_plein_ecran() {
+    assert_eq!(marge_basse_notification(false, true, 0.0), 20.0);
+    assert_eq!(marge_basse_notification(false, false, 90.0), 20.0);
+    assert_eq!(
+        marge_basse_notification(true, true, 0.0),
+        20.0 + xmb::HAUTEUR_BARRE_AIDE
+    );
+    assert_eq!(marge_basse_notification(true, false, 90.0), 110.0);
+}
+
+#[test]
+fn l_echelle_choisie_prime_et_l_automatique_ne_change_rien_au_bureau() {
+    use crate::config::Echelle;
+    let ctx = egui::Context::default();
+    let mut app = app_de_test("echelle", config_de_reference());
+    assert_eq!(app.facteur_echelle(&ctx), 1.0);
+    app.mode_tv = true;
+    // Sans taille d'écran connue, « Automatique » reste à 100 %.
+    assert_eq!(app.facteur_echelle(&ctx), 1.0);
+    app.changer_echelle(Echelle::Pct150);
+    assert_eq!(app.facteur_echelle(&ctx), 1.5);
+    app.mode_tv = false;
+    assert_eq!(app.facteur_echelle(&ctx), 1.5);
+    // egui applique le nouveau zoom au début de la passe suivante.
+    ctx.run_ui(Default::default(), |_| app.appliquer_echelle(&ctx))
+        .textures_delta
+        .clear();
+    ctx.run_ui(Default::default(), |_| {})
+        .textures_delta
+        .clear();
+    assert_eq!(ctx.zoom_factor(), 1.5);
+    let ecrit = std::fs::read_to_string(&app.bib.dossiers.config).unwrap_or_default();
+    assert!(ecrit.contains("Pct150"), "le choix n'est pas enregistré");
+}
+
+#[test]
+fn fermer_une_boite_introuvable_vaut_plus_tard() {
+    let mut app = app_de_test("introuvable_fermee", config_de_reference());
+    app.dialogue = Some(Dialogue::Introuvable(1));
+    app.introuvables_a_proposer = vec![2, 3];
+    app.fermer_dialogue();
+    assert!(app.dialogue.is_none());
+    assert!(
+        app.introuvables_a_proposer.is_empty(),
+        "la file doit être vidée"
+    );
+}
+
+#[test]
+fn fermer_une_autre_boite_garde_la_file_des_introuvables() {
+    let mut app = app_de_test("autre_boite_fermee", config_de_reference());
+    app.dialogue = Some(Dialogue::SupprimerTag("Coop".into()));
+    app.introuvables_a_proposer = vec![2, 3];
+    app.fermer_dialogue();
+    assert!(app.dialogue.is_none());
+    assert_eq!(app.introuvables_a_proposer, [2, 3]);
+}
+
+#[test]
+fn config_illisible_bloque_l_ecriture_et_previent() {
+    let mut app = app_de_test("illisible", Config::default());
+    std::fs::write(&app.bib.dossiers.config, "contenu d'origine").unwrap();
+    app.bloquer_ecriture("accès refusé".into());
+    assert!(
+        app.notification
+            .as_ref()
+            .unwrap()
+            .texte
+            .contains("accès refusé")
+    );
+    app.sauver();
+    assert_eq!(
+        std::fs::read_to_string(&app.bib.dossiers.config).unwrap(),
+        "contenu d'origine"
+    );
+}
+
+#[test]
+fn une_erreur_qui_bloque_l_enregistrement_reste_affichee() {
+    let mut app = app_de_test("erreur_persistante", Config::default());
+    app.bloquer_ecriture("accès refusé".into());
+    let n = app.notification.as_mut().unwrap();
+    assert!(n.persistante);
+    n.depuis = Instant::now()
+        .checked_sub(DUREE_NOTIF * 20)
+        .expect("horloge assez avancée");
+    assert!(!n.expiree(), "une erreur bloquante ne s'efface pas seule");
+
+    // Une notification ordinaire ou une autre erreur ne la recouvre pas.
+    app.erreur_du_tour = false;
+    app.notifier("Jeu ajouté.");
+    app.notifier_erreur("Autre erreur.");
+    assert!(texte_notification(&app).contains("accès refusé"));
+}
+
+#[test]
+fn une_notification_ordinaire_s_efface_apres_quelques_secondes() {
+    let mut app = app_de_test("notif_ordinaire", Config::default());
+    app.notifier("Jeu ajouté.");
+    let n = app.notification.as_mut().unwrap();
+    assert!(!n.persistante && !n.expiree());
+    n.depuis = Instant::now()
+        .checked_sub(DUREE_NOTIF * 2)
+        .expect("horloge assez avancée");
+    assert!(n.expiree());
+}
+
+#[test]
+fn la_config_invalide_est_aussi_persistante() {
+    let mut app = app_de_test("invalide_persistante", Config::default());
+    app.signaler_config_invalide(None);
+    assert!(app.notification.as_ref().unwrap().persistante);
+}
+
+#[test]
+fn une_config_plus_recente_bloque_l_ecriture_et_previent() {
+    let mut app = app_de_test("config_recente", config_de_reference());
+    app.signaler_config_plus_recente(99);
+    let n = app.notification.as_ref().unwrap();
+    assert!(n.erreur && n.persistante);
+    assert!(n.texte.contains("plus récente"), "{}", n.texte);
+    assert!(app.bib.ecriture_bloquee.is_some());
+    assert!(app.bib.sauver().is_err(), "aucune écriture sur le fichier");
+}
+
+#[test]
+fn le_repli_des_donnees_est_signale_a_l_utilisateur() {
+    let mut app = app_de_test("repli_donnees", config_de_reference());
+    app.signaler_repli(crate::config::Repli::AppData);
+    let n = app.notification.as_ref().unwrap();
+    assert!(!n.persistante && n.texte.contains("pas accessible en écriture"));
+    // Dans %TEMP%, les données peuvent disparaître : le message reste.
+    app.notification = None;
+    app.signaler_repli(crate::config::Repli::Temp);
+    let n = app.notification.as_ref().unwrap();
+    assert!(n.erreur && n.persistante, "{}", n.texte);
+    assert!(n.texte.contains("disparaître"));
+}
+
+fn texte_notification(app: &App) -> &str {
+    app.notification.as_ref().map_or("", |n| n.texte.as_str())
+}
+
+#[test]
+fn actions_de_navigation_et_de_reglage() {
+    let mut app = app_de_test("actions", config_de_reference());
+    let ctx = egui::Context::default();
+    app.filtre_statut = Some(Statut::EnCours);
+    app.vue = Vue::Statistiques;
+    app.executer(Action::AllerSection(Section::Favoris), &ctx);
+    assert_eq!(app.vue, Vue::Bibliotheque);
+    assert_eq!(app.section, Section::Favoris);
+    assert_eq!(app.filtre_statut, None);
+
+    app.executer(Action::ChangerTri(Tri::TempsDeJeu), &ctx);
+    app.executer(Action::ChangerAffichage(Affichage::Liste), &ctx);
+    app.executer(Action::BasculerBarre, &ctx);
+    let relue = Config::charger(&app.bib.dossiers.config);
+    assert_eq!(relue.tri, Tri::TempsDeJeu);
+    assert_eq!(relue.affichage, Affichage::Liste);
+    assert!(relue.barre_repliee);
+
+    app.executer(Action::VerifierIntrouvables, &ctx);
+    assert_eq!(texte_notification(&app), "4 jeux introuvables.");
+    app.executer(Action::Rescanner, &ctx);
+    assert_eq!(
+        texte_notification(&app),
+        "Aucun dossier scanné pour l'instant."
+    );
+    app.executer(Action::RecupererImages, &ctx);
+    assert!(texte_notification(&app).starts_with("Ajoutez d'abord votre clé SteamGridDB"));
+}
+
+#[test]
+fn actions_sur_un_jeu() {
+    let mut app = app_de_test("actions_jeu", config_de_reference());
+    let ctx = egui::Context::default();
+    app.executer(Action::BasculerFavori(3), &ctx);
+    app.executer(Action::Renommer(3, "Forêt Retrouvée".into()), &ctx);
+    app.executer(Action::Selectionner(3), &ctx);
+    assert_eq!(app.selection, Some(3));
+    let relue = Config::charger(&app.bib.dossiers.config);
+    let jeu = relue.jeux.iter().find(|j| j.id == 3).unwrap();
+    assert!(jeu.favori);
+    assert_eq!(jeu.nom, "Forêt Retrouvée");
+
+    app.executer(Action::EditerNotes(1), &ctx);
+    assert!(matches!(
+        &app.dialogue,
+        Some(Dialogue::Notes { id: 1, statut: Statut::EnCours, texte }) if texte == "Reprendre au chapitre 3"
+    ));
+    app.executer(Action::EditerArguments(1), &ctx);
+    assert!(matches!(
+        &app.dialogue,
+        Some(Dialogue::Arguments { id: 1, texte }) if texte == "-fenetre"
+    ));
+    app.executer(Action::DemanderRetrait(2), &ctx);
+    assert!(matches!(app.dialogue, Some(Dialogue::Retirer(2))));
+}
+
+#[test]
+fn tags_ajoutes_retires_et_supprimes_partout() {
+    let mut app = app_de_test("tags", config_de_reference());
+    app.ajouter_tag(3, "Coop");
+    app.retirer_tag(1, "Rétro");
+    let tags = |app: &App| app.bib.config.tags();
+    assert_eq!(tags(&app), vec![("Coop".to_string(), 3)]);
+    app.supprimer_tag_partout("coop");
+    assert!(tags(&app).is_empty());
+    assert!(Config::charger(&app.bib.dossiers.config).tags().is_empty());
+}
+
+fn candidat(exe: &str, nom: &str) -> Candidat {
+    Candidat {
+        exe: PathBuf::from(exe),
+        nom: nom.into(),
+        cible_suppression: PathBuf::from(exe).parent().unwrap().to_path_buf(),
+        coche: true,
+        groupe: nom.into(),
+        doublon: false,
+    }
+}
+
+#[test]
+fn les_jeux_introuvables_sont_proposes_un_par_un() {
+    let mut app = app_de_test("introuvables_file", config_de_reference());
+    assert_eq!(app.bib.manquants.len(), 4);
+    app.proposer_introuvables();
+
+    // Rien ne s'ouvre par-dessus une autre fenêtre.
+    app.aide_ouverte = true;
+    app.proposer_introuvable_suivant();
+    assert!(app.dialogue.is_none());
+    app.aide_ouverte = false;
+
+    app.proposer_introuvable_suivant();
+    assert!(matches!(app.dialogue, Some(Dialogue::Introuvable(1))));
+    // Le dialogue ouvert n'est pas remplacé.
+    app.proposer_introuvable_suivant();
+    assert!(matches!(app.dialogue, Some(Dialogue::Introuvable(1))));
+
+    app.retirer(1);
+    app.dialogue = None;
+    app.proposer_introuvable_suivant();
+    assert!(matches!(app.dialogue, Some(Dialogue::Introuvable(2))));
+
+    app.reporter_introuvables();
+    app.proposer_introuvable_suivant();
+    assert!(app.dialogue.is_none(), "« Plus tard » vide la file");
+}
+
+#[test]
+fn un_import_sans_cle_ne_lance_pas_la_recuperation_d_images() {
+    let mut app = app_de_test("import_sans_cle", config_de_reference());
+    app.cle_sgdb.clear();
+    let ctx = egui::Context::default();
+    app.importer_revue(vec![candidat("C:/absent/neuf/neuf.exe", "Neuf")], &ctx);
+    assert!(app.lot_visuels.is_none());
+    assert_eq!(app.notification.as_ref().unwrap().texte, "1 jeu importé.");
+}
+
+#[test]
+fn seuls_les_jeux_importes_sont_completes() {
+    let mut app = app_de_test("import_cible", config_de_reference());
+    let ids = app.bib.importer_candidats(vec![
+        candidat("C:/absent/a/a.exe", "A"),
+        candidat("C:/absent/b/b.exe", "B"),
+    ]);
+    assert_eq!(ids, vec![5, 6]);
+    let vises: Vec<u64> = app
+        .jeux_incomplets(Some(&ids))
+        .iter()
+        .map(|j| j.0)
+        .collect();
+    assert_eq!(vises, vec![5, 6]);
+    assert_eq!(app.jeux_incomplets(None).len(), 6);
+}
+
+#[test]
+fn import_par_fusion_n_ajoute_que_les_jeux_absents() {
+    let mut app = app_de_test("fusion", config_de_reference());
+    let mut autre = Config::default();
+    for exe in ["C:/ABSENT/cite.exe", "C:/ailleurs/nouveau.exe"] {
+        let id = autre.nouvel_id();
+        autre
+            .jeux
+            .push(Jeu::nouveau(id, "Importé".into(), PathBuf::from(exe), None));
+    }
+    app.importer_par_fusion(autre);
+    assert_eq!(app.bib.config.jeux.len(), 5);
+    assert_eq!(texte_notification(&app), "1 jeu importé.");
+    assert!(app.bib.manquants.contains(&5));
+    assert_eq!(Config::charger(&app.bib.dossiers.config).jeux.len(), 5);
+}
+
+#[test]
+fn fenetre_minuscule_detectee() {
+    assert!(fenetre_trop_petite(egui::vec2(64.0, 64.0)));
+    assert!(fenetre_trop_petite(egui::vec2(1200.0, 100.0)));
+    assert!(!fenetre_trop_petite(egui::Vec2::from(
+        theme::TAILLE_MIN_FENETRE
+    )));
+    assert!(!fenetre_trop_petite(egui::Vec2::from(
+        theme::TAILLE_FENETRE
+    )));
+}
+
+#[test]
+fn apercu_des_notes_sur_une_ligne() {
+    assert_eq!(apercu_notes("  a\n\n b  c "), "a b c");
+    assert_eq!(apercu_notes(""), "");
+}
+
+#[test]
+fn apercu_des_notes_coupe_les_longs_textes() {
+    let long = "é".repeat(APERCU_NOTES_MAX + 10);
+    let apercu = apercu_notes(&long);
+    assert_eq!(apercu.chars().count(), APERCU_NOTES_MAX + 1);
+    assert!(apercu.ends_with('…'));
+    assert_eq!(
+        apercu_notes(&"é".repeat(APERCU_NOTES_MAX)).chars().count(),
+        APERCU_NOTES_MAX
+    );
+}

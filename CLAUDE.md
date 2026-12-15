@@ -39,7 +39,7 @@ cargo build --release -q
 - Couleurs, espacements, rayons, polices et durées dans `src/theme.rs`.
 - Une action utilisateur passe par `Action`, ou par un élément de `src/app/xmb/pages.rs` en plein écran. Toute fonction doit être accessible dans les deux modes et dans la palette `Ctrl+K`.
 - Une fonction d'un sous-module de `app` appelée ailleurs est `pub(super)`.
-- Tests dans un module `#[cfg(test)]` à la fin du fichier. Pour un test d'interface : `app::essais::app_de_test`.
+- Tests dans un module `#[cfg(test)]` à la fin du fichier ; quand il pousserait le fichier au-delà de 800 lignes, dans un fichier voisin `tests.rs` (déjà le cas de `app/tests.rs` et `app/xmb/tests.rs`). Pour un test d'interface : `app::essais::app_de_test`.
 - Une erreur tolérée est journalisée avec `journal::noter`, jamais ignorée en silence.
 - Commits : `feat:`, `fix:`, `perf:`, `refactor:`, `test:`, `docs:`, `style:`.
 

@@ -20,6 +20,8 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 | `journal.rs` | Journal de diagnostic `omni_launcher.log` |
 | `theme.rs` | Couleurs, espacements, polices, durées, thèmes |
 | `app.rs` | État `App`, types `Action` et `Dialogue`, boucle d'une image |
+| `app/composants.rs` | Petits composants partagés : titre de section, puce, carte, ligne tronquée |
+| `app/tests.rs`, `app/essais.rs` | Tests de l'état `App` et outils communs aux tests d'interface |
 | `app/` | Interface, un fichier par zone (tableau suivant) |
 
 ### Interface (`src/app/`)
@@ -37,6 +39,7 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 | `tv.rs` | Plein écran en grille, et aiguillage des commandes vers le style choisi |
 | `xmb.rs` | Plein écran XMB : état, navigation, cadence d'affichage |
 | `xmb/dessin.rs`, `xmb/effets.rs` | Dessin du menu, effets des éléments |
+| `xmb/mouvement.rs`, `xmb/glyphes_boutons.rs`, `xmb/tests.rs` | Ressort de défilement et placement du carrousel, glyphes des boutons, tests |
 | `xmb/pages.rs`, `xmb/pages/` | Contenu des pages : types, puis `jeu`, `reglages`, `modales` |
 | `xmb/clavier.rs`, `xmb/fichiers.rs`, `xmb/fond.rs` | Clavier virtuel, navigateur de dossiers, vagues |
 

@@ -1,0 +1,363 @@
+//! Tests de ce module, sortis du fichier principal pour le garder sous le plafond de lignes.
+
+use super::*;
+
+fn element(visuel: Visuel) -> Element {
+    Element {
+        titre: String::new(),
+        detail: String::new(),
+        visuel,
+        effet: Effet::Aucun,
+    }
+}
+
+#[test]
+fn un_dossier_se_lit_dans_un_fil_puis_reste_en_memoire_sans_copie() {
+    let dir = std::env::temp_dir().join(format!("omni_test_fil_fichiers_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Sous-dossier")).unwrap();
+    std::fs::write(dir.join("jeu.exe"), "x").unwrap();
+
+    let mut etat = EtatXmb::default();
+    // Premier appel : le disque n'est pas lu ici, l'interface n'attend pas.
+    assert!(etat.entrees_fichiers(Some(&dir), &["exe"]).is_none());
+    let debut = std::time::Instant::now();
+    let entrees = loop {
+        if let Some(e) = etat.entrees_fichiers(Some(&dir), &["exe"]) {
+            break e;
+        }
+        assert!(
+            debut.elapsed() < std::time::Duration::from_secs(5),
+            "lecture trop longue"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    let noms: Vec<&str> = entrees.iter().map(|e| e.nom.as_str()).collect();
+    assert_eq!(noms, ["Sous-dossier", "jeu.exe"]);
+    // Ensuite, la même liste est partagée : pas de copie à chaque image.
+    let encore = etat.entrees_fichiers(Some(&dir), &["exe"]).unwrap();
+    assert!(Arc::ptr_eq(&entrees, &encore));
+    // Changer de dossier relance une lecture.
+    assert!(
+        etat.entrees_fichiers(Some(&dir.join("Sous-dossier")), &["exe"])
+            .is_none()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn le_fond_s_immobilise_apres_une_minute_sans_entree_et_repart_a_la_moindre() {
+    let mut etat = EtatXmb::default();
+    let sig = (0, 0, 0);
+    assert!(!etat.fond_en_veille(sig, false, 1000.0), "premier appel");
+    assert!(!etat.fond_en_veille(sig, false, 1059.0));
+    assert!(
+        etat.fond_en_veille(sig, false, 1061.0),
+        "plus d'entrée depuis 61 s"
+    );
+    // Une entrée (clavier, souris) réveille aussitôt.
+    assert!(!etat.fond_en_veille(sig, true, 1062.0));
+    // Un changement de sélection, par la manette par exemple, aussi.
+    assert!(etat.fond_en_veille(sig, false, 1125.0));
+    assert!(!etat.fond_en_veille((0, 0, 3), false, 1126.0));
+    // Entrer de nouveau en plein écran repart de zéro.
+    assert!(etat.fond_en_veille((0, 0, 3), false, 1200.0));
+    etat.reveiller();
+    assert!(!etat.fond_en_veille((0, 0, 3), false, 1500.0));
+}
+
+#[test]
+fn le_menu_s_ouvre_sur_le_dernier_jeu_lance() {
+    use crate::app::essais::{app_de_test, config_de_reference};
+    let mut app = app_de_test("xmb_ouverture_dernier", config_de_reference());
+    let ctx = egui::Context::default();
+    let dernier = app.bib.config.recents(1).first().copied();
+    assert!(
+        dernier.is_some(),
+        "la configuration de référence a des parties"
+    );
+    app.basculer_mode_tv(&ctx);
+    assert!(app.mode_tv);
+    assert_eq!(app.xmb.focus_voulu, dernier);
+
+    // Sans jeu lancé, rien n'est demandé.
+    let mut vierge = app_de_test("xmb_ouverture_vierge", crate::config::Config::default());
+    vierge.basculer_mode_tv(&ctx);
+    assert_eq!(vierge.xmb.focus_voulu, None);
+}
+
+#[test]
+fn une_confirmation_demarre_sur_sa_premiere_ligne_actionnable() {
+    use crate::app::essais::{app_de_test, config_de_reference};
+    let mut app = app_de_test("xmb_focus_confirmation", config_de_reference());
+    app.mode_tv = true;
+    app.dialogue = Some(Dialogue::Retirer(1));
+    app.synchroniser_xmb();
+    // Ligne 0 : « Retirer « Cité Néon » ? » (information). Ligne 1 : « Retirer ».
+    assert_eq!(app.xmb.focus_courant(), 1);
+
+    // Un déplacement du joueur n'est pas écrasé à l'image suivante.
+    app.xmb.definir_focus(2);
+    app.synchroniser_xmb();
+    assert_eq!(app.xmb.focus_courant(), 2);
+}
+
+#[test]
+fn b_sur_la_revue_mene_d_abord_a_annuler_puis_annule() {
+    use crate::app::essais::{app_de_test, config_de_reference};
+    let mut app = app_de_test("xmb_revue_retour", config_de_reference());
+    app.mode_tv = true;
+    app.revue = Some(Revue {
+        candidats: vec![Candidat {
+            exe: PathBuf::from("C:/absent/neuf/neuf.exe"),
+            nom: "Neuf".into(),
+            cible_suppression: PathBuf::from("C:/absent/neuf"),
+            coche: true,
+            groupe: "Neuf".into(),
+            doublon: false,
+        }],
+    });
+    let ctx = egui::Context::default();
+    let mut actions = Vec::new();
+    app.commande_xmb(Commande::Retour, &ctx, &mut actions);
+    assert!(app.revue.is_some(), "un premier B ne doit pas annuler");
+    assert_eq!(app.xmb.focus_courant(), INDEX_ANNULER_REVUE);
+    app.commande_xmb(Commande::Retour, &ctx, &mut actions);
+    assert!(app.revue.is_none(), "un second B annule la revue");
+}
+
+#[test]
+fn les_reperes_de_position_suivent_les_listes_qu_ils_decrivent() {
+    use crate::app::essais::{app_de_test, config_de_reference};
+    assert_eq!(CATEGORIES[INDEX_PARAMETRES], Categorie::Parametres);
+
+    let mut app = app_de_test("xmb_reperes", config_de_reference());
+    app.revue = Some(Revue {
+        candidats: vec![Candidat {
+            exe: PathBuf::from("C:/absent/neuf/neuf.exe"),
+            nom: "Neuf".into(),
+            cible_suppression: PathBuf::from("C:/absent/neuf"),
+            coche: true,
+            groupe: "Neuf".into(),
+            doublon: false,
+        }],
+    });
+    let elements = app.elements_revue();
+    assert_eq!(elements.len(), ACTIONS_REVUE + 1);
+    assert!(matches!(
+        elements[INDEX_ANNULER_REVUE].effet,
+        Effet::Interne(Interne::AnnulerRevue)
+    ));
+    assert_eq!(elements[ACTIONS_REVUE].titre, "Neuf");
+}
+
+#[test]
+fn la_recherche_est_ignoree_pendant_une_confirmation() {
+    use crate::app::essais::{app_de_test, config_de_reference};
+    let mut app = app_de_test("xmb_recherche_bloquee", config_de_reference());
+    app.mode_tv = true;
+    app.dialogue = Some(Dialogue::Retirer(1));
+    let ctx = egui::Context::default();
+    app.commande_xmb(Commande::Recherche, &ctx, &mut Vec::new());
+    assert!(app.xmb.clavier.is_none());
+}
+
+#[test]
+fn une_nouvelle_recherche_ne_double_pas_la_page() {
+    use crate::app::essais::{app_de_test, config_de_reference};
+    let mut app = app_de_test("xmb_recherche_unique", config_de_reference());
+    app.mode_tv = true;
+    let ctx = egui::Context::default();
+    app.appliquer_saisie(Saisie::Recherche, "cité".into(), &ctx);
+    app.xmb.ouvrir(Page::OptionsJeu(1));
+    app.appliquer_saisie(Saisie::Recherche, "forêt".into(), &ctx);
+    let n = app
+        .xmb
+        .pile
+        .iter()
+        .filter(|n| n.page == Page::Recherche)
+        .count();
+    assert_eq!(n, 1, "une seule page de résultats");
+    app.appliquer_saisie(Saisie::Recherche, "".into(), &ctx);
+    assert!(app.xmb.pile.iter().all(|n| n.page != Page::Recherche));
+}
+
+#[test]
+fn le_lissage_garde_une_vitesse_reguliere_sous_une_cible_qui_avance() {
+    // Une répétition toutes les 110 ms, affichée à 60 images par seconde.
+    let dt = 1.0 / 60.0;
+    let (mut l, mut cible, mut vitesses) = (Lisseur::default(), 0.0, Vec::new());
+    for image in 0..240 {
+        if image % 7 == 0 {
+            cible += 1.0;
+        }
+        let avant = l.pos;
+        l.avancer(cible, dt);
+        assert!(l.pos >= avant, "jamais de recul");
+        vitesses.push(l.pos - avant);
+    }
+    // Une fois lancé, le défilement ne s'arrête jamais entre deux répétitions.
+    let regime = &vitesses[60..];
+    let lente = regime.iter().cloned().fold(f32::INFINITY, f32::min);
+    let rapide = regime.iter().cloned().fold(0.0, f32::max);
+    assert!(lente > rapide * 0.5, "{lente} contre {rapide}");
+}
+
+#[test]
+fn le_lissage_arrive_exactement_et_sans_depasser() {
+    let (mut l, cible) = (Lisseur::default(), 3.0);
+    let mut images = 0;
+    while l.pos != cible {
+        l.avancer(cible, 1.0 / 60.0);
+        assert!(l.pos <= cible);
+        images += 1;
+        assert!(images < 120, "n'arrive jamais");
+    }
+}
+
+#[test]
+fn le_lissage_reste_stable_sur_une_image_lente() {
+    let mut l = Lisseur::a(0.0);
+    l.avancer(5.0, 0.05);
+    assert!(l.pos > 0.0 && l.pos < 5.0, "{}", l.pos);
+}
+
+#[test]
+fn seules_les_listes_de_jeux_sont_en_carrousel() {
+    assert!(est_carrousel(&[
+        element(Visuel::Jeu(1)),
+        element(Visuel::Jeu(2))
+    ]));
+    assert!(!est_carrousel(&[
+        element(Visuel::Jeu(1)),
+        element(Visuel::Glyphe("x"))
+    ]));
+    assert!(!est_carrousel(&[]));
+}
+
+#[test]
+fn le_carrousel_garde_l_ordre_sans_chevauchement() {
+    let largeur = 400.0;
+    let (centre, echelle) = place_carrousel(0.0, largeur);
+    assert_eq!((centre, echelle), (0.0, 1.0));
+    let (droite, _) = place_carrousel(1.0, largeur);
+    let (gauche, _) = place_carrousel(-1.0, largeur);
+    assert_eq!(gauche, -droite);
+    assert!(droite >= largeur * (1.0 + ECHELLE_VOISINE) / 2.0);
+
+    // Le mouvement reste continu et monotone entre deux positions.
+    let mut precedent = f32::NEG_INFINITY;
+    for i in -300..=300 {
+        let (x, _) = place_carrousel(i as f32 / 100.0, largeur);
+        assert!(x > precedent);
+        precedent = x;
+    }
+}
+
+#[test]
+fn le_focus_reste_dans_la_liste() {
+    assert_eq!(deplacer_focus(0, 5, -1), 0);
+    assert_eq!(deplacer_focus(0, 5, 1), 1);
+    assert_eq!(deplacer_focus(4, 5, 1), 4);
+    assert_eq!(deplacer_focus(3, 0, 1), 0);
+}
+
+#[test]
+fn les_categories_bouclent_et_ferment_les_pages() {
+    let mut x = EtatXmb::default();
+    x.ouvrir(Page::Tri);
+    x.changer_categorie(-1);
+    assert_eq!(x.categorie, CATEGORIES.len() - 1);
+    assert!(x.pile.is_empty());
+    x.changer_categorie(1);
+    assert_eq!(x.categorie, 0);
+}
+
+#[test]
+fn chaque_categorie_garde_son_focus() {
+    let mut x = EtatXmb::default();
+    x.definir_focus(3);
+    x.changer_categorie(1);
+    assert_eq!(x.focus_courant(), 0);
+    x.changer_categorie(-1);
+    assert_eq!(x.focus_courant(), 3);
+}
+
+#[test]
+fn une_sous_page_a_son_propre_focus() {
+    let mut x = EtatXmb::default();
+    x.definir_focus(2);
+    x.ouvrir(Page::Tri);
+    x.definir_focus(1);
+    assert_eq!(x.focus_courant(), 1);
+    x.pile.pop();
+    assert_eq!(x.focus_courant(), 2);
+}
+
+#[test]
+fn une_page_s_ouvre_par_dessus_une_confirmation() {
+    let mut x = EtatXmb::default();
+    x.synchroniser(true, false);
+    assert_eq!(x.pile.len(), 1);
+    x.ouvrir(Page::Fichiers(But::Localiser(1), None));
+    x.synchroniser(true, false);
+    assert_eq!(x.pile.len(), 2, "la confirmation ne repasse pas devant");
+    assert!(matches!(x.pile[1].page, Page::Fichiers(..)));
+    x.synchroniser(false, false);
+    assert_eq!(x.pile.len(), 1, "seule la confirmation disparaît");
+    assert!(matches!(x.pile[0].page, Page::Fichiers(..)));
+}
+
+#[test]
+fn revue_et_confirmation_bloquent_le_changement_de_categorie() {
+    let mut x = EtatXmb::default();
+    assert!(!x.page_bloquante());
+    x.synchroniser(false, true);
+    assert!(x.page_bloquante());
+    x.synchroniser(false, false);
+    assert!(!x.page_bloquante());
+}
+
+#[test]
+fn l_export_n_ecrase_pas_un_fichier_existant() {
+    let d = std::env::temp_dir().join(format!("omni_export_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let premier = chemin_export_libre(&d, "2026-11-06");
+    assert!(premier.ends_with("omni_launcher_2026-11-06.json"));
+    std::fs::write(&premier, "{}").unwrap();
+    let second = chemin_export_libre(&d, "2026-11-06");
+    assert!(second.ends_with("omni_launcher_2026-11-06_2.json"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn lecture_d_une_couleur() {
+    assert_eq!(analyser_couleur("ff8800"), Some([255, 136, 0]));
+    assert_eq!(analyser_couleur(" #FF8800 "), Some([255, 136, 0]));
+    assert_eq!(analyser_couleur("ff88"), None);
+    assert_eq!(analyser_couleur("gggggg"), None);
+    assert_eq!(analyser_couleur("éééé"), None);
+}
+
+#[test]
+fn principaux_sans_doublons() {
+    let candidat = |groupe: &str, doublon| Candidat {
+        exe: PathBuf::from("C:/a.exe"),
+        nom: "A".into(),
+        cible_suppression: PathBuf::from("C:/"),
+        coche: false,
+        groupe: groupe.into(),
+        doublon,
+    };
+    let mut c = vec![
+        candidat("A", false),
+        candidat("A", false),
+        candidat("B", true),
+    ];
+    cocher_principaux(&mut c);
+    assert_eq!(
+        c.iter().map(|x| x.coche).collect::<Vec<_>>(),
+        [true, false, false]
+    );
+}
