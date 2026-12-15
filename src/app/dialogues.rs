@@ -18,11 +18,6 @@ impl App {
             return;
         };
         let mut issue = Issue::default();
-        // Une commande « Retour » de la manette ferme la boîte de dialogue.
-        if let Some(i) = self.commandes.iter().position(|c| *c == Commande::Retour) {
-            self.commandes.remove(i);
-            issue.fermer = true;
-        }
         let bibliotheque = &self.bib.config;
 
         let reponse = egui::Modal::new(egui::Id::unique("dialogue")).show(ctx, |ui| {

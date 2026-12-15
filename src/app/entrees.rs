@@ -139,6 +139,9 @@ impl App {
                 self.basculer_mode_tv(ctx);
             } else if self.mode_tv {
                 self.commande_tv(c, ctx, actions);
+            } else if c == Commande::Retour && self.dialogue.is_some() {
+                // Au bureau, B ferme la boîte de dialogue ouverte.
+                self.fermer_dialogue();
             }
         }
     }
@@ -148,6 +151,20 @@ impl App {
 mod tests {
     use super::super::essais::{app_de_test, config_de_reference};
     use super::*;
+
+    #[test]
+    fn au_bureau_retour_de_la_manette_ferme_la_boite_de_dialogue() {
+        let mut app = app_de_test("bureau_retour", config_de_reference());
+        app.dialogue = Some(Dialogue::SupprimerTag("Coop".into()));
+        app.commandes = vec![Commande::Retour];
+        app.traiter_commandes(&egui::Context::default(), &mut Vec::new());
+        assert!(app.dialogue.is_none());
+        assert!(!app.mode_tv);
+        // Sans boîte ouverte, Retour ne fait rien au bureau.
+        app.commandes = vec![Commande::Retour];
+        app.traiter_commandes(&egui::Context::default(), &mut Vec::new());
+        assert!(!app.mode_tv);
+    }
 
     #[test]
     fn un_fichier_depose_sous_une_fenetre_ouverte_est_refuse() {
