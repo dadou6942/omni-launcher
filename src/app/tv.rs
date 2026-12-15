@@ -207,7 +207,7 @@ impl App {
     /// dialogue, la revue ou la fenêtre d'images, sinon annule le scan ou le lot.
     fn fermer_fenetre_grille(&mut self) {
         if self.dialogue.is_some() {
-            self.dialogue = None;
+            self.fermer_dialogue();
         } else if self.revue.is_some() {
             self.revue = None;
         } else if self.edition_visuels.as_ref().is_some_and(|e| !e.occupe()) {

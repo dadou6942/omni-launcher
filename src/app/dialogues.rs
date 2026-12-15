@@ -72,7 +72,7 @@ impl App {
             self.dialogue = None;
             action(self, ctx);
         } else if issue.fermer {
-            self.dialogue = None;
+            self.fermer_dialogue();
         }
     }
 }

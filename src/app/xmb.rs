@@ -406,7 +406,7 @@ impl App {
 
     fn fermer_page(&mut self) {
         match self.xmb.pile.last().map(|n| n.page.clone()) {
-            Some(Page::Dialogue) => self.dialogue = None,
+            Some(Page::Dialogue) => self.fermer_dialogue(),
             Some(Page::Revue) => self.revue = None,
             Some(Page::Recherche) => {
                 self.recherche.clear();

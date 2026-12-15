@@ -137,6 +137,17 @@ impl App {
         self.introuvables_a_proposer.clear();
     }
 
+    /// Ferme la boîte de dialogue sans choisir (Échap, B, clic à côté).
+    /// Pour un jeu introuvable cela vaut « Plus tard » : sinon la boîte du jeu
+    /// suivant s'ouvrirait aussitôt, autant de fois que de jeux manquants.
+    pub(super) fn fermer_dialogue(&mut self) {
+        if matches!(self.dialogue, Some(Dialogue::Introuvable(_))) {
+            self.reporter_introuvables();
+        } else {
+            self.dialogue = None;
+        }
+    }
+
     fn proposer_retrait_introuvables(&mut self) {
         self.bib.verifier_manquants();
         if self.bib.manquants.is_empty() {

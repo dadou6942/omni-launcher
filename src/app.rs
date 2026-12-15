@@ -785,6 +785,29 @@ mod tests {
     }
 
     #[test]
+    fn fermer_une_boite_introuvable_vaut_plus_tard() {
+        let mut app = app_de_test("introuvable_fermee", config_de_reference());
+        app.dialogue = Some(Dialogue::Introuvable(1));
+        app.introuvables_a_proposer = vec![2, 3];
+        app.fermer_dialogue();
+        assert!(app.dialogue.is_none());
+        assert!(
+            app.introuvables_a_proposer.is_empty(),
+            "la file doit être vidée"
+        );
+    }
+
+    #[test]
+    fn fermer_une_autre_boite_garde_la_file_des_introuvables() {
+        let mut app = app_de_test("autre_boite_fermee", config_de_reference());
+        app.dialogue = Some(Dialogue::SupprimerTag("Coop".into()));
+        app.introuvables_a_proposer = vec![2, 3];
+        app.fermer_dialogue();
+        assert!(app.dialogue.is_none());
+        assert_eq!(app.introuvables_a_proposer, [2, 3]);
+    }
+
+    #[test]
     fn config_illisible_bloque_l_ecriture_et_previent() {
         let mut app = app_de_test("illisible", Config::default());
         std::fs::write(&app.bib.dossiers.config, "contenu d'origine").unwrap();
