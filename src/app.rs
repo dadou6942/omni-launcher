@@ -668,6 +668,11 @@ impl eframe::App for App {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.enregistrer_parties_en_cours();
+        if self.lot_visuels.is_some() {
+            // Un lot en cours a déjà modifié des jeux : ne pas les perdre.
+            self.annuler_lot();
+            self.sauver();
+        }
     }
 }
 

@@ -6,6 +6,8 @@ use crate::steamgriddb::{self, ResultatJeu, Telecharges};
 
 /// Le lot s'arrête après ce nombre d'échecs d'affilée (clé refusée, réseau…).
 const ERREURS_MAX: u32 = 3;
+/// Nombre de jeux dont les images sont trouvées entre deux enregistrements.
+const ENREGISTRER_TOUS_LES: usize = 10;
 
 enum MsgEdition {
     Resultats(Result<Vec<ResultatJeu>, String>),
@@ -92,8 +94,16 @@ fn traiter_lot(
             }
         }
     }
-    let _ = tx.send(MsgLot::Fini { erreur });
+    let _ = tx.send(MsgLot::Fini {
+        erreur: erreur_d_arret(echecs, erreur),
+    });
     ctx.request_repaint();
+}
+
+/// La récupération n'est « interrompue » que si elle s'est arrêtée sur des
+/// échecs répétés. Une seule erreur, même sur le dernier jeu, n'en est pas une.
+fn erreur_d_arret(echecs: u32, derniere: Option<String>) -> Option<String> {
+    derniere.filter(|_| echecs >= ERREURS_MAX)
 }
 
 impl EditionVisuels {
@@ -424,6 +434,11 @@ impl App {
                         && let Some(lot) = &mut self.lot_visuels
                     {
                         lot.trouves += 1;
+                        // Fermer l'application pendant un long lot ne doit pas
+                        // laisser les images déjà téléchargées sans référence.
+                        if lot.trouves % ENREGISTRER_TOUS_LES == 0 {
+                            self.sauver();
+                        }
                     }
                 }
                 MsgLot::Fini { erreur } => {
@@ -563,5 +578,78 @@ fn recherche_steamgriddb(ui: &mut egui::Ui, e: &mut EditionVisuels, choix: &mut 
         if ui.add_enabled(!occupe, egui::Button::new(&r.nom)).clicked() {
             *choix = Some(Choix::Telecharger(r.id));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::essais::{app_de_test, config_de_reference};
+    use super::*;
+
+    fn lot_avec(messages: Vec<MsgLot>) -> LotVisuels {
+        let (tx, reception) = channel();
+        for m in messages {
+            tx.send(m).unwrap();
+        }
+        // Émetteur gardé ouvert : un canal fermé vaudrait « lot terminé ».
+        std::mem::forget(tx);
+        LotVisuels {
+            reception,
+            annule: Arc::new(AtomicBool::new(false)),
+            fait: 0,
+            total: 20,
+            nom: String::new(),
+            trouves: 0,
+        }
+    }
+
+    fn images(nom: &str) -> MsgLot {
+        MsgLot::Images {
+            id: 1,
+            images: Telecharges {
+                jaquette: Some(nom.into()),
+                banniere: None,
+            },
+        }
+    }
+
+    #[test]
+    fn une_seule_erreur_n_interrompt_pas_le_lot() {
+        assert_eq!(erreur_d_arret(1, Some("réseau".into())), None);
+        assert_eq!(erreur_d_arret(0, None), None);
+        assert_eq!(
+            erreur_d_arret(ERREURS_MAX, Some("réseau".into())),
+            Some("réseau".into())
+        );
+    }
+
+    #[test]
+    fn le_lot_enregistre_tous_les_dix_jeux() {
+        let mut app = app_de_test("lot_enregistre", config_de_reference());
+        let messages = (0..ENREGISTRER_TOUS_LES)
+            .map(|i| images(&format!("1_jaq_{i}.png")))
+            .collect();
+        app.lot_visuels = Some(lot_avec(messages));
+        app.suivre_lot();
+        let ecrit = std::fs::read_to_string(&app.bib.dossiers.config).unwrap_or_default();
+        assert!(
+            ecrit.contains("1_jaq_9.png"),
+            "le lot n'a pas été enregistré"
+        );
+    }
+
+    #[test]
+    fn fermer_l_application_pendant_un_lot_enregistre() {
+        let mut app = app_de_test("lot_sortie", config_de_reference());
+        app.lot_visuels = Some(lot_avec(vec![images("1_jaq_a.png")]));
+        app.suivre_lot();
+        assert!(
+            !std::fs::read_to_string(&app.bib.dossiers.config)
+                .unwrap_or_default()
+                .contains("1_jaq_a.png")
+        );
+        eframe::App::on_exit(&mut app, None);
+        let ecrit = std::fs::read_to_string(&app.bib.dossiers.config).unwrap_or_default();
+        assert!(ecrit.contains("1_jaq_a.png"));
     }
 }
