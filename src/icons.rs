@@ -525,9 +525,22 @@ fn vers_color_image(img: image::RgbaImage) -> egui::ColorImage {
     egui::ColorImage::from_rgba_unmultiplied(taille, img.as_raw())
 }
 
+/// Taille maximale d'une icône importée : au-delà, ce n'est pas une icône, et
+/// la décoder bloquerait l'interface.
+pub const ICONE_MAX_OCTETS: u64 = 30 * 1024 * 1024;
+
 /// Copie une image choisie par l'utilisateur dans le dossier `icones/`
 /// et renvoie le nom du fichier créé.
 pub fn importer_icone(source: &Path, id: u64, dossiers: &Dossiers) -> Result<String, String> {
+    importer_icone_avec_plafond(source, id, dossiers, ICONE_MAX_OCTETS)
+}
+
+fn importer_icone_avec_plafond(
+    source: &Path,
+    id: u64,
+    dossiers: &Dossiers,
+    plafond: u64,
+) -> Result<String, String> {
     let ext = source
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
@@ -542,6 +555,13 @@ pub fn importer_icone(source: &Path, id: u64, dossiers: &Dossiers) -> Result<Str
             "Format .{ext} non supporté (PNG, JPG, ICO, BMP ou WebP)."
         ));
     }
+    let taille = std::fs::metadata(source).map_err(|e| e.to_string())?.len();
+    if taille > plafond {
+        return Err(format!(
+            "Cette image est trop volumineuse ({} Mo au plus).",
+            plafond / (1024 * 1024)
+        ));
+    }
     // Vérifie que l'image est lisible avant de l'adopter.
     if charger_image_fichier(source).is_none() {
         return Err("Impossible de lire cette image.".into());
@@ -554,6 +574,21 @@ pub fn importer_icone(source: &Path, id: u64, dossiers: &Dossiers) -> Result<Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn une_icone_demesuree_est_refusee_avant_tout_decodage() {
+        let dir = std::env::temp_dir().join(format!("omni_test_icone_max_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let dossiers = Dossiers::depuis_racine(dir.clone());
+        let source = dir.join("grande.png");
+        image_de_test(40, 40).save(&source).unwrap();
+        let taille = std::fs::metadata(&source).unwrap().len();
+        assert!(importer_icone_avec_plafond(&source, 1, &dossiers, taille).is_ok());
+        let erreur = importer_icone_avec_plafond(&source, 1, &dossiers, taille - 1).unwrap_err();
+        assert!(erreur.contains("trop volumineuse"), "{erreur}");
+        assert_eq!(ICONE_MAX_OCTETS, 30 * 1024 * 1024);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn un_decodeur_qui_panique_ne_tue_pas_le_fil() {

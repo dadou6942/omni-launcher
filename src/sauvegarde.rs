@@ -110,8 +110,30 @@ pub fn lister(dossier: &Path) -> Vec<InfoSauvegarde> {
     liste
 }
 
+/// Taille maximale d'un fichier de configuration importé : une vraie
+/// bibliothèque en fait quelques centaines de Ko.
+pub const IMPORT_MAX_OCTETS: u64 = 64 * 1024 * 1024;
+
 pub fn lire(chemin: &Path) -> Result<Config, String> {
-    let texte = fs::read_to_string(chemin).map_err(|e| format!("Lecture impossible : {e}"))?;
+    lire_avec_plafond(chemin, IMPORT_MAX_OCTETS)
+}
+
+fn lire_avec_plafond(chemin: &Path, plafond: u64) -> Result<Config, String> {
+    use std::io::Read;
+    let erreur = |e: std::io::Error| format!("Lecture impossible : {e}");
+    let mut texte = String::new();
+    // Lecture bornée : un fichier qui grossit pendant la lecture est coupé aussi.
+    fs::File::open(chemin)
+        .map_err(erreur)?
+        .take(plafond.saturating_add(1))
+        .read_to_string(&mut texte)
+        .map_err(erreur)?;
+    if texte.len() as u64 > plafond {
+        return Err(format!(
+            "Ce fichier est trop volumineux ({} Mo au plus).",
+            plafond / (1024 * 1024)
+        ));
+    }
     Config::depuis_json(&texte)
         .map_err(|e| format!("Ce fichier n'est pas une configuration valide : {e}"))
 }
@@ -243,6 +265,24 @@ mod tests {
             liste.len(),
             chrono.elapsed()
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn un_import_demesure_est_refuse_sans_etre_lu_en_entier() {
+        let dir = std::env::temp_dir().join(format!("omni_test_plafond_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let fichier = dir.join("grand.json");
+        let json = serde_json::to_string(&Config::default()).unwrap();
+        fs::write(&fichier, &json).unwrap();
+        assert!(
+            lire_avec_plafond(&fichier, json.len() as u64).is_ok(),
+            "pile au plafond"
+        );
+        let erreur = lire_avec_plafond(&fichier, json.len() as u64 - 1).unwrap_err();
+        assert!(erreur.contains("trop volumineux"), "{erreur}");
+        assert_eq!(IMPORT_MAX_OCTETS, 64 * 1024 * 1024);
         let _ = fs::remove_dir_all(&dir);
     }
 
