@@ -13,6 +13,7 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 pub const TAILLE_ICONE: u32 = 256;
 /// Tailles maximales en mémoire : la moitié de 600x900 et de 1920x620.
@@ -28,6 +29,9 @@ const GRANDES_JAQUETTES_MAX: usize = 12;
 const TEXTURES_MAX_OCTETS: usize = 160 * 1024 * 1024;
 /// Une texture vue depuis moins d'images que cela n'est jamais retirée.
 const IMAGES_PROTEGEES: u64 = 3;
+/// Délai avant de retenter une image qui n'a pas pu être chargée : un exe sur
+/// un lecteur réseau absent au démarrage devient lisible quand il revient.
+const DELAI_NOUVEL_ESSAI: Duration = Duration::from_secs(5 * 60);
 
 /// Les différentes images d'un jeu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -99,7 +103,8 @@ struct Reponse {
 enum Etat {
     EnCours,
     Pret(egui::TextureHandle),
-    Echec,
+    /// Chargement raté à cet instant : on réessaie après un délai.
+    Echec(Instant),
 }
 
 pub struct ChargeurIcones {
@@ -115,6 +120,8 @@ pub struct ChargeurIcones {
     derniere_vue: HashMap<Cle, u64>,
     /// Budget de mémoire des textures normales.
     budget_octets: usize,
+    /// Délai avant de retenter une image en échec.
+    delai_nouvel_essai: Duration,
     dossier_icones: PathBuf,
     dossier_jaquettes: PathBuf,
 }
@@ -178,6 +185,7 @@ impl ChargeurIcones {
             image_courante: 0,
             derniere_vue: HashMap::new(),
             budget_octets: TEXTURES_MAX_OCTETS,
+            delai_nouvel_essai: DELAI_NOUVEL_ESSAI,
             dossier_icones: dossiers.icones.clone(),
             dossier_jaquettes: dossiers.jaquettes.clone(),
         }
@@ -197,7 +205,7 @@ impl ChargeurIcones {
                     img,
                     egui::TextureOptions::LINEAR,
                 )),
-                None => Etat::Echec,
+                None => Etat::Echec(Instant::now()),
             };
             nouvelle |= matches!(etat, Etat::Pret(_));
             self.etats.insert(r.cle, etat);
@@ -315,7 +323,10 @@ impl ChargeurIcones {
                 self.derniere_vue.insert(cle, self.image_courante);
                 return Some(t.clone());
             }
-            Some(Etat::EnCours) | Some(Etat::Echec) => return None,
+            Some(Etat::EnCours) => return None,
+            Some(Etat::Echec(quand)) if quand.elapsed() < self.delai_nouvel_essai => return None,
+            // Échec ancien : on retente en demandant de nouveau le chargement.
+            Some(Etat::Echec(_)) => {}
             None => {}
         }
         let generation = self.generations.get(&cle).copied().unwrap_or(0);
@@ -633,6 +644,42 @@ mod tests {
             );
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
+    }
+
+    #[test]
+    fn une_image_en_echec_est_retentee_apres_le_delai() {
+        let dir = std::env::temp_dir().join(format!("omni_test_retente_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let dossiers = Dossiers::depuis_racine(dir.clone());
+        let ctx = egui::Context::default();
+        let mut c = ChargeurIcones::nouveau(&ctx, &dossiers);
+        c.delai_nouvel_essai = std::time::Duration::from_millis(50);
+        let fichier = dossiers.jaquettes.join("retardee.png");
+        // Le fichier n'est pas encore là (lecteur absent) : le chargement échoue.
+        assert!(c.visuel(1, Genre::Jaquette, "retardee.png").is_none());
+        let debut = std::time::Instant::now();
+        while !matches!(
+            c.etats.get(&(1, Genre::Jaquette, Taille::Normale)),
+            Some(Etat::Echec(_))
+        ) {
+            c.recevoir(&ctx);
+            assert!(
+                debut.elapsed() < std::time::Duration::from_secs(5),
+                "pas d'échec constaté"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        // Le fichier arrive ; avant le délai, on ne redemande rien.
+        image_de_test(60, 90).save(&fichier).unwrap();
+        assert!(c.visuel(1, Genre::Jaquette, "retardee.png").is_none());
+        assert!(matches!(
+            c.etats.get(&(1, Genre::Jaquette, Taille::Normale)),
+            Some(Etat::Echec(_))
+        ));
+        // Après le délai, la demande repart et l'image apparaît.
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        attendre_visuel(&mut c, &ctx, 1, "retardee.png");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
