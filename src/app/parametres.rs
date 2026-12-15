@@ -183,6 +183,17 @@ impl App {
         });
         ui.add_space(8.0);
         ui.horizontal(|ui| {
+            ui.label("Taille de l'interface");
+            let avant = self.bib.config.echelle;
+            for e in crate::config::Echelle::TOUTES {
+                ui.selectable_value(&mut self.bib.config.echelle, e, e.libelle());
+            }
+            if avant != self.bib.config.echelle {
+                self.sauver();
+            }
+        });
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
             ui.label("Couleur d'accent");
             let a = p.accent;
             let mut couleur = [a.r(), a.g(), a.b()];

@@ -146,6 +146,10 @@ impl App {
             let libelle = format!("Thème : {}", theme::nom(theme_choisi));
             e.push(entree(libelle, "", Action::ChangerTheme(theme_choisi)));
         }
+        for echelle in crate::config::Echelle::TOUTES {
+            let libelle = format!("Taille de l'interface : {}", echelle.libelle());
+            e.push(entree(libelle, "", Action::ChangerEchelle(echelle)));
+        }
         for (tag, _) in self.bib.config.tags() {
             let libelle = format!("Collection : {tag}");
             e.push(entree(

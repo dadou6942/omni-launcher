@@ -34,6 +34,11 @@
   Thème : Catppuccin |  | ChangerTheme(Catppuccin)
   Thème : Synthwave |  | ChangerTheme(Synthwave)
   Thème : Clair |  | ChangerTheme(Clair)
+  Taille de l'interface : Automatique |  | ChangerEchelle(Auto)
+  Taille de l'interface : 100 % |  | ChangerEchelle(Pct100)
+  Taille de l'interface : 125 % |  | ChangerEchelle(Pct125)
+  Taille de l'interface : 150 % |  | ChangerEchelle(Pct150)
+  Taille de l'interface : 200 % |  | ChangerEchelle(Pct200)
   Collection : Coop |  | AllerSection(Collection("Coop"))
   Collection : Rétro |  | AllerSection(Collection("Rétro"))
 [jeu 1 sélectionné, « favoris »]

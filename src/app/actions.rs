@@ -19,6 +19,7 @@ impl App {
             Action::ChangerAffichage(affichage) => self.changer_affichage(affichage),
             Action::ChangerTri(tri) => self.changer_tri(tri),
             Action::ChangerTheme(theme) => self.changer_theme(theme, ctx),
+            Action::ChangerEchelle(echelle) => self.changer_echelle(echelle),
             Action::Exporter => self.exporter(),
             Action::Importer => self.choisir_import(),
             Action::VerifierIntrouvables => self.verifier_introuvables(),
@@ -88,6 +89,39 @@ impl App {
     fn changer_tri(&mut self, tri: Tri) {
         self.bib.config.tri = tri;
         self.sauver();
+    }
+
+    pub(super) fn changer_echelle(&mut self, echelle: crate::config::Echelle) {
+        self.bib.config.echelle = echelle;
+        self.sauver();
+    }
+
+    /// Facteur de zoom voulu : le choix de l'utilisateur, sinon 1 au bureau et,
+    /// en plein écran, celui que la hauteur de l'écran demande.
+    pub(super) fn facteur_echelle(&self, ctx: &egui::Context) -> f32 {
+        use crate::config::Echelle;
+        if let Some(facteur) = self.bib.config.echelle.facteur() {
+            return facteur;
+        }
+        if !self.mode_tv {
+            return 1.0;
+        }
+        let ppp = ctx.pixels_per_point();
+        let hauteur = ctx.input(|i| {
+            let v = i.viewport();
+            v.monitor_size
+                .zip(v.native_pixels_per_point)
+                .map(|(ecran, natif)| ecran.y * ppp / natif)
+        });
+        hauteur.map_or(1.0, Echelle::facteur_auto)
+    }
+
+    /// À chaque image : ne touche au zoom d'egui que s'il doit changer.
+    pub(super) fn appliquer_echelle(&self, ctx: &egui::Context) {
+        let voulu = self.facteur_echelle(ctx);
+        if (ctx.zoom_factor() - voulu).abs() > 0.01 {
+            ctx.set_zoom_factor(voulu);
+        }
     }
 
     fn changer_theme(&mut self, theme: crate::config::Theme, ctx: &egui::Context) {

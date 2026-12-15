@@ -66,6 +66,7 @@ pub(super) enum Page {
     PleinEcran,
     StyleEcran,
     ChoixGlyphes,
+    TaillesInterface,
     Images,
     Tags,
     OptionsTag(String),
@@ -436,7 +437,28 @@ impl App {
                     Page::Themes,
                 ),
                 page("●", "Couleur d'accent", "", Page::Accents),
+                page(
+                    "🔍",
+                    "Taille de l'interface",
+                    self.bib.config.echelle.libelle(),
+                    Page::TaillesInterface,
+                ),
             ],
+            Page::TaillesInterface => crate::config::Echelle::TOUTES
+                .into_iter()
+                .map(|e| {
+                    action(
+                        coche(self.bib.config.echelle == e),
+                        e.libelle(),
+                        if e == crate::config::Echelle::Auto {
+                            "Plus grande en plein écran sur un écran 4K"
+                        } else {
+                            ""
+                        },
+                        Action::ChangerEchelle(e),
+                    )
+                })
+                .collect(),
             Page::Themes => theme::TOUS
                 .into_iter()
                 .map(|t: Theme| {
@@ -562,6 +584,7 @@ impl App {
             Page::PleinEcran => "Plein écran et manette".to_string(),
             Page::StyleEcran => "Style du plein écran".to_string(),
             Page::ChoixGlyphes => "Boutons affichés".to_string(),
+            Page::TaillesInterface => "Taille de l'interface".to_string(),
             Page::Images => "Jaquettes et bannières".to_string(),
             Page::Tags => "Tags".to_string(),
             Page::OptionsTag(t) => t.clone(),
@@ -657,6 +680,7 @@ mod tests {
             Page::PleinEcran,
             Page::StyleEcran,
             Page::ChoixGlyphes,
+            Page::TaillesInterface,
             Page::Images,
             Page::Tags,
             Page::OptionsTag("Coop".into()),

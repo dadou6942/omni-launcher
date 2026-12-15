@@ -98,6 +98,7 @@
 [Apparence : Apparence]
   🖼 | Thème | Omni | Ouvrir(Themes)
   ● | Couleur d'accent |  | Ouvrir(Accents)
+  🔍 | Taille de l'interface | Automatique | Ouvrir(TaillesInterface)
 [Themes : Thème]
   ● | Omni |  | ChangerTheme(Omni)
   ○ | OLED noir |  | ChangerTheme(OledNoir)
@@ -135,6 +136,12 @@
   ● | Automatique | Selon la manette branchée | Glyphes(Auto)
   ○ | Xbox | A, B, X, Y | Glyphes(Xbox)
   ○ | PlayStation | Croix, rond, carré, triangle | Glyphes(PlayStation)
+[TaillesInterface : Taille de l'interface]
+  ● | Automatique | Plus grande en plein écran sur un écran 4K | ChangerEchelle(Auto)
+  ○ | 100 % |  | ChangerEchelle(Pct100)
+  ○ | 125 % |  | ChangerEchelle(Pct125)
+  ○ | 150 % |  | ChangerEchelle(Pct150)
+  ○ | 200 % |  | ChangerEchelle(Pct200)
 [Images : Jaquettes et bannières]
   ✏ | Clé d'API SteamGridDB | Aucune clé | Saisir("Clé d'API SteamGridDB", "", CleApi)
   🗁 | Obtenir une clé | Ouvre SteamGridDB dans le navigateur | OuvrirPageCle

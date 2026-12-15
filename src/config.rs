@@ -202,6 +202,62 @@ pub enum Glyphes {
     PlayStation,
 }
 
+/// Taille de l'interface. « Auto » ne change rien au bureau et, en plein écran,
+/// agrandit l'interface sur un écran plus haut que 1080 points (télé 4K).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub enum Echelle {
+    #[default]
+    Auto,
+    Pct100,
+    Pct125,
+    Pct150,
+    Pct200,
+}
+
+impl Echelle {
+    pub const TOUTES: [Echelle; 5] = [
+        Echelle::Auto,
+        Echelle::Pct100,
+        Echelle::Pct125,
+        Echelle::Pct150,
+        Echelle::Pct200,
+    ];
+
+    /// Pour `skip_serializing_if` : le réglage par défaut n'est pas écrit, le
+    /// fichier reste identique tant que personne n'y touche.
+    pub fn est_auto(&self) -> bool {
+        *self == Echelle::Auto
+    }
+
+    pub fn libelle(self) -> &'static str {
+        match self {
+            Echelle::Auto => "Automatique",
+            Echelle::Pct100 => "100 %",
+            Echelle::Pct125 => "125 %",
+            Echelle::Pct150 => "150 %",
+            Echelle::Pct200 => "200 %",
+        }
+    }
+
+    /// Facteur choisi, ou `None` pour « Automatique ».
+    pub fn facteur(self) -> Option<f32> {
+        match self {
+            Echelle::Auto => None,
+            Echelle::Pct100 => Some(1.0),
+            Echelle::Pct125 => Some(1.25),
+            Echelle::Pct150 => Some(1.5),
+            Echelle::Pct200 => Some(2.0),
+        }
+    }
+
+    /// Facteur automatique d'un écran de `hauteur` points (avant tout zoom) :
+    /// 1080 points ou moins ne changent rien, au-delà l'interface grandit par
+    /// quarts, jusqu'à 200 %.
+    pub fn facteur_auto(hauteur: f32) -> f32 {
+        ((hauteur / 1080.0 * 4.0).floor() / 4.0).clamp(1.0, 2.0)
+    }
+}
+
 pub const VERSION_CONFIG: u32 = 6;
 /// Avant cette version, un dossier regroupant plusieurs jeux pouvait être pris
 /// pour un seul jeu à l'import : leurs dossiers sont recalculés au chargement.
@@ -223,6 +279,9 @@ pub struct Config {
     pub barre_repliee: bool,
     pub style_plein_ecran: StylePleinEcran,
     pub glyphes: Glyphes,
+    /// Taille de l'interface (n'apparaît dans le fichier que si elle est choisie).
+    #[serde(skip_serializing_if = "Echelle::est_auto")]
+    pub echelle: Echelle,
     /// Fond animé du mode plein écran.
     pub fond_anime: bool,
     pub sons: bool,
@@ -298,6 +357,7 @@ impl Default for Config {
             barre_repliee: false,
             style_plein_ecran: StylePleinEcran::Xmb,
             glyphes: Glyphes::Auto,
+            echelle: Echelle::Auto,
             fond_anime: true,
             sons: true,
             demarrer_plein_ecran: false,
@@ -663,6 +723,32 @@ mod tests {
     fn format_du_fichier_fige() {
         let json = serde_json::to_string_pretty(&config_de_reference()).unwrap();
         assert_eq!(json, JSON_DE_REFERENCE);
+    }
+
+    #[test]
+    fn l_echelle_par_defaut_n_ecrit_rien_et_se_relit() {
+        let json = serde_json::to_string(&Config::default()).unwrap();
+        assert!(!json.contains("echelle"), "{json}");
+        let c = Config {
+            echelle: Echelle::Pct150,
+            ..Config::default()
+        };
+        let json = serde_json::to_string(&c).unwrap();
+        assert!(json.contains(r#""echelle":"Pct150""#), "{json}");
+        assert_eq!(Config::depuis_json(&json).unwrap().echelle, Echelle::Pct150);
+        // Un fichier d'avant ce réglage reste lisible.
+        assert_eq!(Config::depuis_json("{}").unwrap().echelle, Echelle::Auto);
+    }
+
+    #[test]
+    fn facteur_automatique_selon_la_hauteur_de_l_ecran() {
+        assert_eq!(Echelle::facteur_auto(720.0), 1.0);
+        assert_eq!(Echelle::facteur_auto(1080.0), 1.0);
+        assert_eq!(Echelle::facteur_auto(1440.0), 1.25);
+        assert_eq!(Echelle::facteur_auto(2160.0), 2.0);
+        assert_eq!(Echelle::facteur_auto(4320.0), 2.0);
+        assert_eq!(Echelle::Auto.facteur(), None);
+        assert_eq!(Echelle::Pct125.facteur(), Some(1.25));
     }
 
     #[test]

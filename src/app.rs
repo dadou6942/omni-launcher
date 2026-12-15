@@ -86,6 +86,7 @@ enum Action {
     ChangerAffichage(Affichage),
     ChangerTri(Tri),
     ChangerTheme(crate::config::Theme),
+    ChangerEchelle(crate::config::Echelle),
     Exporter,
     Importer,
     VerifierIntrouvables,
@@ -644,6 +645,7 @@ impl eframe::App for App {
         let p = theme::p();
 
         self.verifier_taille_fenetre(&ctx);
+        self.appliquer_echelle(&ctx);
         self.icones.recevoir(&ctx);
         self.suivre_scan();
         self.suivre_suppressions();
@@ -848,6 +850,31 @@ mod tests {
         app.bib.config.jeux[0].retirer_tag("Rétro");
         app.corriger_section();
         assert_eq!(app.section, Section::Tout);
+    }
+
+    #[test]
+    fn l_echelle_choisie_prime_et_l_automatique_ne_change_rien_au_bureau() {
+        use crate::config::Echelle;
+        let ctx = egui::Context::default();
+        let mut app = app_de_test("echelle", config_de_reference());
+        assert_eq!(app.facteur_echelle(&ctx), 1.0);
+        app.mode_tv = true;
+        // Sans taille d'écran connue, « Automatique » reste à 100 %.
+        assert_eq!(app.facteur_echelle(&ctx), 1.0);
+        app.changer_echelle(Echelle::Pct150);
+        assert_eq!(app.facteur_echelle(&ctx), 1.5);
+        app.mode_tv = false;
+        assert_eq!(app.facteur_echelle(&ctx), 1.5);
+        // egui applique le nouveau zoom au début de la passe suivante.
+        ctx.run_ui(Default::default(), |_| app.appliquer_echelle(&ctx))
+            .textures_delta
+            .clear();
+        ctx.run_ui(Default::default(), |_| {})
+            .textures_delta
+            .clear();
+        assert_eq!(ctx.zoom_factor(), 1.5);
+        let ecrit = std::fs::read_to_string(&app.bib.dossiers.config).unwrap_or_default();
+        assert!(ecrit.contains("Pct150"), "le choix n'est pas enregistré");
     }
 
     #[test]
