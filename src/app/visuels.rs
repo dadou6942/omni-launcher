@@ -292,7 +292,7 @@ impl App {
         let reponse = egui::Modal::new(egui::Id::unique("visuels")).show(ctx, |ui| {
             ui.set_width(520.0f32.min(ctx.content_rect().width() - 60.0));
             ui.heading("Jaquette et bannière");
-            ui.label(RichText::new(format!("Pour « {} »", jeu.nom)).color(p.fg_muted));
+            ui.label(RichText::new(format!("Pour «\u{a0}{}\u{a0}»", jeu.nom)).color(p.fg_muted));
             ui.add_space(8.0);
 
             ligne_visuel(ui, "Jaquette", jeu.jaquette.is_some(), jaquette, Genre::Jaquette, &mut choix);
@@ -340,7 +340,7 @@ impl App {
     pub(super) fn enregistrer_cle(&mut self) {
         match steamgriddb::ecrire_cle(&self.bib.dossiers, &self.cle_sgdb) {
             Ok(()) => self.cle_sgdb = self.cle_sgdb.trim().to_string(),
-            Err(e) => self.notifier_erreur(format!("Impossible d'enregistrer la clé : {e}")),
+            Err(e) => self.notifier_erreur(format!("Impossible d'enregistrer la clé\u{a0}: {e}")),
         }
     }
 
@@ -447,9 +447,13 @@ impl App {
                     self.sauver();
                     match erreur {
                         Some(e) => self.notifier_erreur(format!(
-                            "Récupération interrompue après {trouves} jeu(x) : {e}"
+                            "Récupération interrompue après {}\u{a0}: {e}",
+                            crate::texte::nb_jeux(trouves)
                         )),
-                        None => self.notifier(format!("Images trouvées pour {trouves} jeu(x).")),
+                        None => self.notifier(format!(
+                            "Images trouvées pour {}.",
+                            crate::texte::nb_jeux(trouves)
+                        )),
                     }
                     return;
                 }
@@ -510,7 +514,7 @@ impl App {
         let bouton = egui::Button::new(format!("Récupérer les images manquantes ({incomplets})"));
         if ui
             .add_enabled(!self.cle_sgdb.trim().is_empty() && incomplets > 0, bouton)
-            .on_hover_text("Prend le premier résultat de chaque jeu. Corrigez au cas par cas : clic droit ➔ Jaquette et bannière…")
+            .on_hover_text("Prend le premier résultat de chaque jeu. Corrigez au cas par cas\u{a0}: clic droit ➔ Jaquette et bannière…")
             .clicked()
         {
             self.enregistrer_cle();
@@ -572,7 +576,7 @@ fn recherche_steamgriddb(ui: &mut egui::Ui, e: &mut EditionVisuels, choix: &mut 
         }
     });
     if !e.resultats.is_empty() {
-        ui.label(RichText::new("Choisissez le bon jeu :").color(p.fg_muted));
+        ui.label(RichText::new("Choisissez le bon jeu\u{a0}:").color(p.fg_muted));
     }
     for r in &e.resultats {
         if ui.add_enabled(!occupe, egui::Button::new(&r.nom)).clicked() {

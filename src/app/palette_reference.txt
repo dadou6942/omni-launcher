@@ -1,7 +1,7 @@
 [sans saisie]
   Ajouter un jeu | Ctrl+N | Ajouter
   Scanner un dossier | Ctrl+O | Scanner
-  Re-scanner le dernier dossier |  | Rescanner
+  Rescanner le dernier dossier |  | Rescanner
   Aller à : Bibliothèque |  | AllerSection(Tout)
   Aller à : Récents |  | AllerSection(Recents)
   Aller à : Favoris |  | AllerSection(Favoris)

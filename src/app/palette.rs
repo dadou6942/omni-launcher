@@ -70,7 +70,7 @@ impl App {
         let mut e = vec![
             entree("Ajouter un jeu", "Ctrl+N", Action::Ajouter),
             entree("Scanner un dossier", "Ctrl+O", Action::Scanner),
-            entree("Re-scanner le dernier dossier", "", Action::Rescanner),
+            entree("Rescanner le dernier dossier", "", Action::Rescanner),
             entree(
                 "Aller à : Bibliothèque",
                 "",

@@ -85,7 +85,7 @@ fn dialogue_retirer(ui: &mut egui::Ui, bibliotheque: &Config, id: &mut u64, issu
     let id = *id;
     ui.heading("Retirer du launcher");
     ui.label(format!(
-        "Retirer « {} » de la bibliothèque ?",
+        "Retirer «\u{a0}{}\u{a0}» de la bibliothèque\u{a0}?",
         nom(&id, jeux)
     ));
     ui.label(RichText::new("Le jeu reste installé sur votre ordinateur.").color(p.fg_muted));
@@ -121,7 +121,7 @@ fn dialogue_supprimer(
         "Le dossier"
     };
     ui.label(format!(
-        "{genre} suivant de « {} » va être envoyé à la corbeille :",
+        "{genre} suivant de «\u{a0}{}\u{a0}» va être envoyé à la corbeille\u{a0}:",
         nom(&id, jeux)
     ));
     ui.add_space(4.0);
@@ -166,7 +166,7 @@ fn dialogue_suppression_refusee(
     let id = *id;
     ui.heading("Suppression impossible");
     ui.label(format!(
-        "Par sécurité, le dossier de « {} » ne sera pas supprimé :",
+        "Par sécurité, le dossier de «\u{a0}{}\u{a0}» ne sera pas supprimé\u{a0}:",
         nom(&id, jeux)
     ));
     ui.label(RichText::new(raison).color(p.danger));
@@ -195,7 +195,7 @@ fn dialogue_introuvable(ui: &mut egui::Ui, bibliotheque: &Config, id: &mut u64, 
     let id = *id;
     ui.heading("Jeu introuvable");
     ui.label(format!(
-        "L'exécutable de « {} » n'existe plus :",
+        "L'exécutable de «\u{a0}{}\u{a0}» n'existe plus\u{a0}:",
         nom(&id, jeux)
     ));
     if let Some(j) = jeux.iter().find(|j| j.id == id) {
@@ -228,8 +228,8 @@ fn dialogue_retirer_introuvables(ui: &mut egui::Ui, noms: &[String], issue: &mut
     let p = theme::p();
     ui.heading("Retirer les jeux introuvables");
     ui.label(format!(
-        "{} jeu(x) seront retirés de la bibliothèque :",
-        noms.len()
+        "{} de la bibliothèque\u{a0}:",
+        crate::texte::compte(noms.len(), "jeu sera retiré", "jeux seront retirés")
     ));
     egui::ScrollArea::vertical()
         .max_height(200.0)
@@ -262,7 +262,7 @@ fn dialogue_arguments(
     ui.heading("Arguments de lancement");
     ui.label(
         RichText::new(format!(
-            "Pour « {} » (ex. -windowed -nointro)",
+            "Pour «\u{a0}{}\u{a0}» (ex. -windowed -nointro)",
             nom(&id, jeux)
         ))
         .color(p.fg_muted),
@@ -299,7 +299,7 @@ fn dialogue_tags(
         return;
     };
     ui.heading("Tags");
-    ui.label(RichText::new(format!("Pour « {} »", jeu.nom)).color(p.fg_muted));
+    ui.label(RichText::new(format!("Pour «\u{a0}{}\u{a0}»", jeu.nom)).color(p.fg_muted));
     ui.add_space(6.0);
 
     ui.label(RichText::new("Tags du jeu").strong());
@@ -385,7 +385,7 @@ fn dialogue_notes(
     let jeux = &bibliotheque.jeux;
     let id = *id;
     ui.heading("Statut et notes");
-    ui.label(RichText::new(format!("Pour « {} »", nom(&id, jeux))).color(p.fg_muted));
+    ui.label(RichText::new(format!("Pour «\u{a0}{}\u{a0}»", nom(&id, jeux))).color(p.fg_muted));
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
@@ -398,7 +398,7 @@ fn dialogue_notes(
     ui.add_space(8.0);
     ui.add(
         egui::TextEdit::multiline(texte)
-            .hint_text("Vos notes : codes, mods, où vous en êtes…")
+            .hint_text("Vos notes\u{a0}: codes, mods, où vous en êtes…")
             .desired_width(theme::LARGEUR_CHAMP_LONG)
             .desired_rows(6),
     );
@@ -427,7 +427,10 @@ fn dialogue_renommer_tag(
     let p = theme::p();
     ui.heading("Renommer le tag");
     ui.label(
-        RichText::new(format!("« {ancien} » sera renommé sur tous les jeux.")).color(p.fg_muted),
+        RichText::new(format!(
+            "«\u{a0}{ancien}\u{a0}» sera renommé sur tous les jeux."
+        ))
+        .color(p.fg_muted),
     );
     let r = ui.add(egui::TextEdit::singleline(texte).desired_width(theme::LARGEUR_CHAMP_COURT));
     let entree = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
@@ -453,7 +456,10 @@ fn dialogue_supprimer_tag(
     let jeux = &bibliotheque.jeux;
     let n = jeux.iter().filter(|j| j.a_tag(tag)).count();
     ui.heading("Supprimer le tag");
-    ui.label(format!("Retirer le tag « {tag} » de {n} jeu(x) ?"));
+    ui.label(format!(
+        "Retirer le tag «\u{a0}{tag}\u{a0}» de {}\u{a0}?",
+        crate::texte::nb_jeux(n)
+    ));
     ui.label(RichText::new("Les jeux eux-mêmes ne sont pas touchés.").color(p.fg_muted));
     ui.add_space(10.0);
     ui.horizontal(|ui| {
@@ -471,11 +477,13 @@ fn dialogue_restaurer(ui: &mut egui::Ui, info: &mut InfoSauvegarde, issue: &mut 
     let p = theme::p();
     ui.heading("Restaurer une sauvegarde");
     ui.label(format!(
-        "Remplacer la bibliothèque et les réglages actuels par la sauvegarde du {} ?",
+        "Remplacer la bibliothèque et les réglages actuels par la sauvegarde du {}\u{a0}?",
         sauvegarde::libelle_date(info.date)
     ));
     if let Some(n) = info.nb_jeux {
-        ui.label(RichText::new(format!("Elle contient {n} jeu(x).")).color(p.fg_muted));
+        ui.label(
+            RichText::new(format!("Elle contient {}.", crate::texte::nb_jeux(n))).color(p.fg_muted),
+        );
     }
     ui.label(
         RichText::new(
@@ -512,7 +520,9 @@ fn dialogue_importer(
     let nouveaux = *nouveaux;
     ui.heading("Importer une bibliothèque");
     ui.label(format!(
-        "« {fichier} » contient {n} jeu(x), dont {nouveaux} absent(s) de votre bibliothèque."
+        "«\u{a0}{fichier}\u{a0}» contient {}, dont {nouveaux} {} de votre bibliothèque.",
+        crate::texte::nb_jeux(n),
+        crate::texte::mot(nouveaux, "absent", "absents")
     ));
     ui.label(
         RichText::new("Les icônes personnalisées ne font pas partie de l'export.")
@@ -523,13 +533,20 @@ fn dialogue_importer(
         ui.add_space(6.0);
         ui.label(
             RichText::new(format!(
-                "Attention : {} jeu(x) lancent un interpréteur de commandes ou passent des                  arguments. Vérifiez-les dans leur fiche avant de les lancer.",
-                risques.len()
+                "Attention\u{a0}: {} {} un interpréteur de commandes ou {} des arguments. {}",
+                crate::texte::nb_jeux(risques.len()),
+                crate::texte::mot(risques.len(), "lance", "lancent"),
+                crate::texte::mot(risques.len(), "passe", "passent"),
+                if risques.len() == 1 {
+                    "Vérifiez-le dans sa fiche avant de le lancer."
+                } else {
+                    "Vérifiez-les dans leur fiche avant de les lancer."
+                }
             ))
             .color(p.danger),
         );
         for r in risques.iter().take(RISQUES_AFFICHES) {
-            ui.label(RichText::new(format!("• {} : {}", r.nom, r.motif)).color(p.fg_muted));
+            ui.label(RichText::new(format!("• {}\u{a0}: {}", r.nom, r.motif)).color(p.fg_muted));
         }
         if risques.len() > RISQUES_AFFICHES {
             ui.label(
@@ -547,8 +564,12 @@ fn dialogue_importer(
             .add_enabled(
                 nouveaux > 0,
                 egui::Button::new(
-                    RichText::new(format!("Ajouter les {nouveaux} jeu(x) manquant(s)"))
-                        .color(p.sur_accent()),
+                    RichText::new(if nouveaux == 1 {
+                        "Ajouter le jeu manquant".to_string()
+                    } else {
+                        format!("Ajouter les {nouveaux} jeux manquants")
+                    })
+                    .color(p.sur_accent()),
                 )
                 .fill(p.accent),
             )

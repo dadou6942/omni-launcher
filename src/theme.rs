@@ -416,6 +416,35 @@ mod tests {
     const _: () = assert!(super::HAUTEUR_PUCE >= super::CIBLE_MIN);
 
     #[test]
+    fn l_espace_insecable_a_la_largeur_d_une_espace() {
+        // Les textes de l'interface s'en servent avant « : ? ! » et dans « ».
+        let ctx = egui::Context::default();
+        initialiser(&ctx);
+        let mut largeurs = (0.0, 0.0);
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let mesure = |t: &str| {
+                ui.painter()
+                    .layout_no_wrap(
+                        t.to_string(),
+                        egui::FontId::proportional(16.0),
+                        Color32::WHITE,
+                    )
+                    .size()
+                    .x
+            };
+            largeurs = (mesure("a b"), mesure("a\u{a0}b"));
+        })
+        .textures_delta
+        .clear();
+        assert!(
+            (largeurs.0 - largeurs.1).abs() < 0.5,
+            "espace {} contre insécable {}",
+            largeurs.0,
+            largeurs.1
+        );
+    }
+
+    #[test]
     fn la_cible_minimale_est_de_44_pixels() {
         assert_eq!(super::CIBLE_MIN, 44.0);
     }

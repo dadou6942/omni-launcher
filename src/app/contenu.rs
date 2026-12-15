@@ -207,7 +207,7 @@ impl App {
                     }
                     ui.horizontal(|ui| {
                         ui.heading(self.titre_page());
-                        ui.label(RichText::new(format!("{} jeux", ids.len())).color(p.fg_muted));
+                        ui.label(RichText::new(crate::texte::nb_jeux(ids.len())).color(p.fg_muted));
                     });
                     ui.add_space(theme::ESPACE_M);
                     self.filtres(ui);
@@ -216,7 +216,10 @@ impl App {
                         ui.add_space(theme::ESPACE_XXL);
                         ui.vertical_centered(|ui| {
                             let texte = if recherche {
-                                format!("Aucun jeu ne correspond à « {} ».", self.recherche.trim())
+                                format!(
+                                    "Aucun jeu ne correspond à «\u{a0}{}\u{a0}».",
+                                    self.recherche.trim()
+                                )
                             } else {
                                 "Aucun jeu ici pour le moment.".to_string()
                             };

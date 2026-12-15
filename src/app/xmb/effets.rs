@@ -266,7 +266,9 @@ impl App {
                     self.appliquer_theme(ctx);
                 }
                 None => {
-                    self.notifier_erreur("Couleur invalide : six chiffres hexadécimaux attendus.");
+                    self.notifier_erreur(
+                        "Couleur invalide\u{a0}: six chiffres hexadécimaux attendus.",
+                    );
                     return;
                 }
             },

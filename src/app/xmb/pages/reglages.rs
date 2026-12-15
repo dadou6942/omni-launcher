@@ -13,8 +13,11 @@ impl App {
         let favoris = c.jeux.iter().filter(|j| j.favori).count();
         vec![
             info(
-                format!("{} jeux", c.jeux.len()),
-                format!("Dont {favoris} favoris"),
+                crate::texte::nb_jeux(c.jeux.len()),
+                format!(
+                    "Dont {}",
+                    crate::texte::compte(favoris, "favori", "favoris")
+                ),
             ),
             page(
                 "+",
@@ -43,7 +46,7 @@ impl App {
             ),
             interne(
                 coche(c.afficher_recents),
-                "Bannière « Reprendre »",
+                "Bannière «\u{a0}Reprendre\u{a0}»",
                 etat(c.afficher_recents),
                 Interne::Reglage(Reglage::Recents),
             ),
@@ -170,7 +173,7 @@ impl App {
                 el(
                     "🏷",
                     t.clone(),
-                    format!("{n} jeu(x)"),
+                    crate::texte::nb_jeux(n),
                     Effet::Ouvrir(Page::OptionsTag(t)),
                 )
             })
@@ -200,12 +203,12 @@ impl App {
         ];
         e.extend(self.sauvegardes.iter().enumerate().map(|(i, s)| {
             let detail = match s.nb_jeux {
-                Some(n) => format!("{n} jeu(x)"),
+                Some(n) => crate::texte::nb_jeux(n),
                 None => "Fichier illisible".to_string(),
             };
             interne(
                 "↺",
-                format!("Restaurer : {}", sauvegarde::libelle_date(s.date)),
+                format!("Restaurer\u{a0}: {}", sauvegarde::libelle_date(s.date)),
                 detail,
                 Interne::Restaurer(i),
             )
@@ -217,7 +220,7 @@ impl App {
         use super::super::mises_a_jour::EtatMaj;
         let actif = self.bib.config.verifier_maj;
         let mut e = vec![info(
-            format!("Version installée : {}", maj::VERSION_ACTUELLE),
+            format!("Version installée\u{a0}: {}", maj::VERSION_ACTUELLE),
             "",
         )];
         match &self.maj {
@@ -264,13 +267,13 @@ impl App {
                 .into_iter()
                 .filter_map(|(id, s)| {
                     let j = self.bib.jeu(id)?;
-                    Some(info(format!("Plus joué : {}", j.nom), stats::duree(s)))
+                    Some(info(format!("Plus joué\u{a0}: {}", j.nom), stats::duree(s)))
                 }),
         );
         e.extend(
             stats::temps_par_tag(jeux)
                 .into_iter()
-                .map(|(t, s)| info(format!("Tag : {t}"), stats::duree(s))),
+                .map(|(t, s)| info(format!("Tag\u{a0}: {t}"), stats::duree(s))),
         );
         let jamais = jeux
             .iter()

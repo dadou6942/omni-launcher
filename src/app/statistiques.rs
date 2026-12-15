@@ -209,7 +209,7 @@ fn histogramme_jours(ui: &mut egui::Ui, jours: &[(chrono::NaiveDate, u64)]) {
         if r.hovered() {
             peintre.rect_filled(zone, CornerRadius::same(4), p.fg.linear_multiply(0.04));
             r.on_hover_text(format!(
-                "{} : {}",
+                "{}\u{a0}: {}",
                 stats::libelle_jour(*date),
                 stats::duree(*secs)
             ));
@@ -287,7 +287,7 @@ fn barre(ui: &mut egui::Ui, libelle: &str, valeur: u64, max: u64, total: u64) {
     if r.hovered() {
         let part = valeur as f64 / total.max(1) as f64 * 100.0;
         r.on_hover_text(format!(
-            "{libelle} : {} ({part:.0} % du temps total)",
+            "{libelle}\u{a0}: {} ({part:.0} % du temps total)",
             stats::duree(valeur)
         ));
     }

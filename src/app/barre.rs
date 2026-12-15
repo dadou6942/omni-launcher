@@ -272,7 +272,7 @@ impl App {
                 }
                 let dernier = self.bib.config.dernier_dossier_scan.as_deref();
                 let infobulle = match dernier {
-                    Some(d) => format!("Rescanner {} : ajoute les nouveaux jeux", d.display()),
+                    Some(d) => format!("Rescanner {}\u{a0}: ajoute les nouveaux jeux", d.display()),
                     None => "Aucun dossier scanné pour l'instant".to_string(),
                 };
                 if ui
@@ -307,7 +307,7 @@ impl App {
                 self.selecteur_tri(ui);
                 if ui
                     .button(RichText::new("Ctrl+K").color(p.fg_muted))
-                    .on_hover_text("Palette de commandes : toutes les actions")
+                    .on_hover_text("Palette de commandes\u{a0}: toutes les actions")
                     .clicked()
                 {
                     actions.push(Action::Palette);
@@ -360,7 +360,7 @@ impl App {
     fn selecteur_tri(&mut self, ui: &mut egui::Ui) {
         let avant = self.bib.config.tri;
         egui::ComboBox::from_id_salt("tri")
-            .selected_text(format!("Tri : {}", libelle_tri(avant).to_lowercase()))
+            .selected_text(format!("Tri\u{a0}: {}", libelle_tri(avant).to_lowercase()))
             .show_ui(ui, |ui| {
                 for t in [
                     Tri::Nom,

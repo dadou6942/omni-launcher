@@ -10,15 +10,15 @@
   jeu 1 | Cité Néon |  | Lancer(1)
   jeu 4 | Dernier Train |  | Lancer(4)
 [Collections]
-  🏷 | Coop | 2 jeu(x) | Ouvrir(Collection("Coop"))
-  🏷 | Rétro | 1 jeu(x) | Ouvrir(Collection("Rétro"))
-  • | À jouer | 1 jeu(x) | Ouvrir(ParStatut(AJouer))
-  • | En cours | 1 jeu(x) | Ouvrir(ParStatut(EnCours))
-  • | Terminé | 1 jeu(x) | Ouvrir(ParStatut(Termine))
-  ✨ | Jamais lancés | 2 jeu(x) | Ouvrir(Intelligente(JamaisLances))
-  ✨ | À finir | 1 jeu(x) | Ouvrir(Intelligente(AFinir))
-  ✨ | Joués cette semaine | 0 jeu(x) | Ouvrir(Intelligente(JoueesCetteSemaine))
-  ✨ | Terminés | 1 jeu(x) | Ouvrir(Intelligente(Terminees))
+  🏷 | Coop | 2 jeux | Ouvrir(Collection("Coop"))
+  🏷 | Rétro | 1 jeu | Ouvrir(Collection("Rétro"))
+  • | À jouer | 1 jeu | Ouvrir(ParStatut(AJouer))
+  • | En cours | 1 jeu | Ouvrir(ParStatut(EnCours))
+  • | Terminé | 1 jeu | Ouvrir(ParStatut(Termine))
+  ✨ | Jamais lancés | 2 jeux | Ouvrir(Intelligente(JamaisLances))
+  ✨ | À finir | 1 jeu | Ouvrir(Intelligente(AFinir))
+  ✨ | Joués cette semaine | 0 jeu | Ouvrir(Intelligente(JoueesCetteSemaine))
+  ✨ | Terminés | 1 jeu | Ouvrir(Intelligente(Terminees))
 [Parametres]
   🏠 | Bibliothèque | Ajouter, scanner, trier, vérifier | Ouvrir(Bibliotheque)
   🖼 | Apparence | Thème et couleur d'accent | Ouvrir(Apparence)
@@ -40,7 +40,7 @@
   jeu 1 | Cité Néon |  | Lancer(1)
 [ParStatut(EnCours) : En cours]
   jeu 1 | Cité Néon |  | Lancer(1)
-[Recherche : Recherche : coop]
+[Recherche : Recherche : coop]
   jeu 2 | aventure polaire |  | Lancer(2)
   jeu 1 | Cité Néon |  | Lancer(1)
 [OptionsJeu(1) : Cité Néon]
@@ -71,20 +71,20 @@
   ☰ | Trier la bibliothèque | Nom | Ouvrir(Tri)
   ➖ | Retirer du launcher | Le jeu reste installé | DemanderRetrait(3)
   🗑 | Supprimer le jeu du disque | Envoi à la corbeille | DemanderSuppression(3)
-[StatutJeu(1) : Cité Néon : statut]
+[StatutJeu(1) : Cité Néon : statut]
   ○ | Aucun statut |  | Statut(1, Aucun)
   ○ | À jouer |  | Statut(1, AJouer)
   ● | En cours |  | Statut(1, EnCours)
   ○ | Terminé |  | Statut(1, Termine)
   ○ | Abandonné |  | Statut(1, Abandonne)
-[TagsJeu(1) : Cité Néon : tags]
+[TagsJeu(1) : Cité Néon : tags]
   + | Nouveau tag |  | Saisir("Nouveau tag", "", NouveauTag(1))
-  ● | Coop | 2 jeu(x) | BasculerTag(1, "Coop")
-  ● | Rétro | 1 jeu(x) | BasculerTag(1, "Rétro")
-[ImagesJeu(1) : Cité Néon : images]
+  ● | Coop | 2 jeux | BasculerTag(1, "Coop")
+  ● | Rétro | 1 jeu | BasculerTag(1, "Rétro")
+[ImagesJeu(1) : Cité Néon : images]
   • | SteamGridDB | Ajoutez votre clé dans Paramètres, Jaquettes et bannières | -
-  🖼 | Jaquette : choisir une image | Aucune | Ouvrir(Fichiers(Image(1, Jaquette), None))
-  🖼 | Bannière : choisir une image | Aucune | Ouvrir(Fichiers(Image(1, Banniere), None))
+  🖼 | Jaquette : choisir une image | Aucune | Ouvrir(Fichiers(Image(1, Jaquette), None))
+  🖼 | Bannière : choisir une image | Aucune | Ouvrir(Fichiers(Image(1, Banniere), None))
 [Tri : Trier par]
   ● | Nom |  | ChangerTri(Nom)
   ○ | Récents |  | ChangerTri(DernierLancement)
@@ -97,7 +97,7 @@
   🔄 | Re-scanner le dernier dossier | Aucun dossier scanné | Rescanner
   ☰ | Trier par | Nom | Ouvrir(Tri)
   ☰ | Taille des tuiles | 140 px | Ouvrir(TaillesTuile)
-  ● | Bannière « Reprendre » | Activé | Reglage(Recents)
+  ● | Bannière « Reprendre » | Activé | Reglage(Recents)
   ● | Fermer le launcher à la fin de la partie | En mode bureau uniquement | Reglage(FermerFin)
   ✔ | Vérifier les jeux introuvables |  | VerifierIntrouvables
   🗑 | Retirer les jeux introuvables |  | RetirerIntrouvables
@@ -153,8 +153,8 @@
   🗁 | Obtenir une clé | Ouvre SteamGridDB dans le navigateur | OuvrirPageCle
   ⬇ | Récupérer les images manquantes | Prend le premier résultat de chaque jeu | RecupererImages
 [Tags : Tags]
-  🏷 | Coop | 2 jeu(x) | Ouvrir(OptionsTag("Coop"))
-  🏷 | Rétro | 1 jeu(x) | Ouvrir(OptionsTag("Rétro"))
+  🏷 | Coop | 2 jeux | Ouvrir(OptionsTag("Coop"))
+  🏷 | Rétro | 1 jeu | Ouvrir(OptionsTag("Rétro"))
 [OptionsTag("Coop") : Coop]
   ✏ | Renommer le tag |  | Saisir("Renommer le tag", "Coop", RenommerTag("Coop"))
   🗑 | Supprimer le tag | Les jeux ne sont pas touchés | SupprimerTag("Coop")
@@ -170,7 +170,7 @@
   🔁 | Rejouer le dernier message |  | RejouerMessage
   🗑 | Vider le cache d'icônes |  | ViderCache
 [MisesAJour : Mises à jour]
-  • | Version installée : <version> |  | -
+  • | Version installée : <version> |  | -
   🔄 | Vérifier maintenant |  | VerifierMaj
   ○ | Vérifier au démarrage | Désactivé | Reglage(VerifierMaj)
 [Statistiques : Statistiques]
@@ -179,16 +179,16 @@
   • | Parties mesurées | 3 | -
   • | Jeux joués | 2 / 4 | -
   • | 14 derniers jours | 0 min | -
-  • | Plus joué : Cité Néon | 2 h | -
-  • | Plus joué : aventure polaire | 10 min | -
-  • | Tag : Coop | 2 h 10 | -
-  • | Tag : Rétro | 2 h | -
+  • | Plus joué : Cité Néon | 2 h | -
+  • | Plus joué : aventure polaire | 10 min | -
+  • | Tag : Coop | 2 h 10 | -
+  • | Tag : Rétro | 2 h | -
   • | Jeux jamais lancés | 2 | -
 [Astuces : Astuces]
   • | Options d'un jeu | Bouton d'options sur un jeu | -
   • | Recherche | Bouton de recherche, avec le clavier virtuel | -
   • | Catégories | Gâchettes hautes, ou gauche et droite | -
-  • | Suppression | Le dossier du jeu part à la corbeille : c'est récupérable | -
+  • | Suppression | Le dossier du jeu part à la corbeille : c'est récupérable | -
 [Revue : Jeux trouvés]
 
 [Dialogue : Confirmation]

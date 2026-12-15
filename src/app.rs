@@ -308,7 +308,7 @@ impl App {
         let repli = dossiers.repli;
         if let Some(repli) = repli {
             journal::info(format_args!(
-                "Repli des données : {}",
+                "Repli des données\u{a0}: {}",
                 repli.message(&dossiers.racine)
             ));
         }
@@ -474,7 +474,9 @@ impl App {
     fn sauver(&mut self) {
         self.sauvegarde_differee = false;
         if let Err(e) = self.bib.sauver() {
-            self.notifier_erreur(format!("Impossible d'enregistrer la configuration : {e}"));
+            self.notifier_erreur(format!(
+                "Impossible d'enregistrer la configuration\u{a0}: {e}"
+            ));
         }
     }
 
@@ -910,7 +912,7 @@ mod tests {
         assert!(
             n.erreur
                 && n.texte
-                    .starts_with("Échec de la suppression de « Cité Néon »")
+                    .starts_with("Échec de la suppression de «\u{a0}Cité Néon\u{a0}»")
         );
     }
 
@@ -1246,7 +1248,7 @@ mod tests {
         assert!(relue.barre_repliee);
 
         app.executer(Action::VerifierIntrouvables, &ctx);
-        assert_eq!(texte_notification(&app), "4 jeu(x) introuvable(s).");
+        assert_eq!(texte_notification(&app), "4 jeux introuvables.");
         app.executer(Action::Rescanner, &ctx);
         assert_eq!(
             texte_notification(&app),
@@ -1373,7 +1375,7 @@ mod tests {
         }
         app.importer_par_fusion(autre);
         assert_eq!(app.bib.config.jeux.len(), 5);
-        assert_eq!(texte_notification(&app), "1 jeu(x) importé(s).");
+        assert_eq!(texte_notification(&app), "1 jeu importé.");
         assert!(app.bib.manquants.contains(&5));
         assert_eq!(Config::charger(&app.bib.dossiers.config).jeux.len(), 5);
     }

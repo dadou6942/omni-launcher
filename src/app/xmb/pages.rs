@@ -347,7 +347,7 @@ impl App {
                 el(
                     "🏷",
                     tag.clone(),
-                    format!("{n} jeu(x)"),
+                    crate::texte::nb_jeux(n),
                     Effet::Ouvrir(Page::Collection(tag)),
                 )
             })
@@ -356,7 +356,7 @@ impl App {
             el(
                 "•",
                 s.libelle(),
-                format!("{n} jeu(x)"),
+                crate::texte::nb_jeux(n),
                 Effet::Ouvrir(Page::ParStatut(s)),
             )
         }));
@@ -372,7 +372,7 @@ impl App {
                 el(
                     "✨",
                     i.libelle(),
-                    format!("{} jeu(x)", self.nombre_intelligente(i)),
+                    crate::texte::nb_jeux(self.nombre_intelligente(i)),
                     Effet::Ouvrir(Page::Intelligente(i)),
                 )
             }));
@@ -399,7 +399,7 @@ impl App {
                 let e = self.elements_jeux(&Section::Tout, &self.recherche, None);
                 if e.is_empty() {
                     vec![info(
-                        format!("Aucun résultat pour « {} »", self.recherche),
+                        format!("Aucun résultat pour «\u{a0}{}\u{a0}»", self.recherche),
                         "",
                     )]
                 } else {
@@ -562,7 +562,7 @@ impl App {
                 info("Catégories", "Gâchettes hautes, ou gauche et droite"),
                 info(
                     "Suppression",
-                    "Le dossier du jeu part à la corbeille : c'est récupérable",
+                    "Le dossier du jeu part à la corbeille\u{a0}: c'est récupérable",
                 ),
             ],
             Page::Fichiers(but, dossier) => self.elements_fichiers(but, dossier.as_deref()),
@@ -578,11 +578,11 @@ impl App {
             Page::Collection(t) => t.clone(),
             Page::Intelligente(i) => i.libelle().to_string(),
             Page::ParStatut(s) => s.libelle().to_string(),
-            Page::Recherche => format!("Recherche : {}", self.recherche),
+            Page::Recherche => format!("Recherche\u{a0}: {}", self.recherche),
             Page::OptionsJeu(id) => nom(id),
-            Page::StatutJeu(id) => format!("{} : statut", nom(id)),
-            Page::TagsJeu(id) => format!("{} : tags", nom(id)),
-            Page::ImagesJeu(id) => format!("{} : images", nom(id)),
+            Page::StatutJeu(id) => format!("{}\u{a0}: statut", nom(id)),
+            Page::TagsJeu(id) => format!("{}\u{a0}: tags", nom(id)),
+            Page::ImagesJeu(id) => format!("{}\u{a0}: images", nom(id)),
             Page::Tri => "Trier par".to_string(),
             Page::Bibliotheque => "Bibliothèque".to_string(),
             Page::Apparence => "Apparence".to_string(),
@@ -726,7 +726,7 @@ mod tests {
         app.recherche = "zzz".into();
         assert_eq!(
             titres(app.elements_page(&Page::Recherche)),
-            ["Aucun résultat pour « zzz »"]
+            ["Aucun résultat pour «\u{a0}zzz\u{a0}»"]
         );
     }
 }

@@ -84,7 +84,10 @@ impl App {
 
     pub(super) fn carte_maj(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let p = theme::p();
-        ui.label(format!("Version installée : {}", maj::VERSION_ACTUELLE));
+        ui.label(format!(
+            "Version installée\u{a0}: {}",
+            maj::VERSION_ACTUELLE
+        ));
         match &self.maj {
             EtatMaj::Inconnu => {}
             EtatMaj::Recherche { .. } => {

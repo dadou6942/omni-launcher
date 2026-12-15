@@ -112,7 +112,7 @@ impl App {
             interne(
                 g,
                 t.clone(),
-                format!("{n} jeu(x)"),
+                crate::texte::nb_jeux(n),
                 Interne::BasculerTag(id, t),
             )
         }));
@@ -161,7 +161,7 @@ impl App {
         ] {
             e.push(page(
                 "🖼",
-                &format!("{libelle} : choisir une image"),
+                &format!("{libelle}\u{a0}: choisir une image"),
                 if actuel.is_some() {
                     "Définie"
                 } else {
@@ -172,7 +172,7 @@ impl App {
             if actuel.is_some() {
                 e.push(interne(
                     "🗑",
-                    format!("{libelle} : retirer"),
+                    format!("{libelle}\u{a0}: retirer"),
                     "",
                     Interne::RetirerImage(id, genre),
                 ));

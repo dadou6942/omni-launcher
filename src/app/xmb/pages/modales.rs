@@ -44,7 +44,7 @@ impl App {
         let mut e = vec![
             interne(
                 "✔",
-                format!("Importer {n} jeu(x)"),
+                format!("Importer {}", crate::texte::nb_jeux(n)),
                 "",
                 Interne::ImporterRevue,
             ),
@@ -75,7 +75,7 @@ impl App {
         match &self.dialogue {
             Some(Dialogue::Retirer(id)) => vec![
                 info(
-                    format!("Retirer « {} » ?", nom(*id)),
+                    format!("Retirer «\u{a0}{}\u{a0}»\u{a0}?", nom(*id)),
                     "Le jeu reste installé sur votre ordinateur",
                 ),
                 interne("➖", "Retirer", "", Interne::ConfirmerRetrait(*id)),
@@ -83,7 +83,7 @@ impl App {
             ],
             Some(Dialogue::Supprimer { id, cible }) => vec![
                 info(
-                    format!("Supprimer « {} » ?", nom(*id)),
+                    format!("Supprimer «\u{a0}{}\u{a0}»\u{a0}?", nom(*id)),
                     format!("{} part à la corbeille", cible.display()),
                 ),
                 interne(
@@ -96,7 +96,7 @@ impl App {
             ],
             Some(Dialogue::SuppressionRefusee { id, raison }) => vec![
                 info(
-                    format!("Suppression de « {} » impossible", nom(*id)),
+                    format!("Suppression de «\u{a0}{}\u{a0}» impossible", nom(*id)),
                     raison.clone(),
                 ),
                 interne(
@@ -115,8 +115,8 @@ impl App {
             ],
             Some(Dialogue::Introuvable(id)) => vec![
                 info(
-                    format!("« {} » est introuvable", nom(*id)),
-                    "Déplacé ? Indiquez son nouvel emplacement. Sinon, retirez-le",
+                    format!("«\u{a0}{}\u{a0}» est introuvable", nom(*id)),
+                    "Déplacé\u{a0}? Indiquez son nouvel emplacement. Sinon, retirez-le",
                 ),
                 page(
                     "🗁",
@@ -141,7 +141,10 @@ impl App {
                 let n = self.bib.config.jeux.iter().filter(|j| j.a_tag(t)).count();
                 vec![
                     info(
-                        format!("Retirer le tag « {t} » de {n} jeu(x) ?"),
+                        format!(
+                            "Retirer le tag «\u{a0}{t}\u{a0}» de {}\u{a0}?",
+                            crate::texte::nb_jeux(n)
+                        ),
                         "Les jeux eux-mêmes ne sont pas touchés",
                     ),
                     interne(
@@ -155,7 +158,11 @@ impl App {
             }
             Some(Dialogue::RetirerIntrouvables { noms }) => vec![
                 info(
-                    format!("Retirer {} jeu(x) introuvable(s) ?", noms.len()),
+                    format!(
+                        "Retirer {} {}\u{a0}?",
+                        crate::texte::nb_jeux(noms.len()),
+                        crate::texte::mot(noms.len(), "introuvable", "introuvables")
+                    ),
                     "",
                 ),
                 interne("➖", "Retirer", "", Interne::ConfirmerIntrouvables),
@@ -164,7 +171,7 @@ impl App {
             Some(Dialogue::Restaurer(s)) => vec![
                 info(
                     format!(
-                        "Restaurer la sauvegarde du {} ?",
+                        "Restaurer la sauvegarde du {}\u{a0}?",
                         sauvegarde::libelle_date(s.date)
                     ),
                     "Une copie de l'état actuel est faite avant",
@@ -181,15 +188,19 @@ impl App {
                 config, fichier, ..
             }) => {
                 let mut elements = vec![info(
-                    format!("« {fichier} » : {} jeu(x)", config.jeux.len()),
+                    format!(
+                        "«\u{a0}{fichier}\u{a0}»\u{a0}: {}",
+                        crate::texte::nb_jeux(config.jeux.len())
+                    ),
                     "",
                 )];
                 let risques = verif_import::jeux_a_risque(config);
                 if !risques.is_empty() {
                     elements.push(info(
                         format!(
-                            "Attention : {} jeu(x) lancent un interpréteur ou des arguments",
-                            risques.len()
+                            "Attention\u{a0}: {} {} un interpréteur ou des arguments",
+                            crate::texte::nb_jeux(risques.len()),
+                            crate::texte::mot(risques.len(), "lance", "lancent")
                         ),
                         "Vérifiez-les avant de les lancer",
                     ));

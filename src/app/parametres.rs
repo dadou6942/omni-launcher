@@ -68,7 +68,7 @@ impl App {
         if ui
             .checkbox(
                 &mut self.bib.config.afficher_recents,
-                "Afficher la bannière « Reprendre »",
+                "Afficher la bannière «\u{a0}Reprendre\u{a0}»",
             )
             .changed()
         {
@@ -97,13 +97,13 @@ impl App {
         let p = theme::p();
         let favoris = self.bib.config.jeux.iter().filter(|j| j.favori).count();
         ui.label(format!(
-            "{} jeux, dont {} favoris.",
-            self.bib.config.jeux.len(),
-            favoris
+            "{}, dont {}.",
+            crate::texte::nb_jeux(self.bib.config.jeux.len()),
+            crate::texte::compte(favoris, "favori", "favoris")
         ));
         if let Some(d) = &self.bib.config.dernier_dossier_scan {
             ui.label(
-                RichText::new(format!("Dernier dossier scanné : {}", d.display()))
+                RichText::new(format!("Dernier dossier scanné\u{a0}: {}", d.display()))
                     .color(p.fg_muted),
             );
         }
@@ -119,7 +119,7 @@ impl App {
             }
             if let Some(d) = self.bib.config.dernier_dossier_scan.clone()
                 && ui
-                    .add_enabled(self.scan.is_none(), egui::Button::new("🔄  Re-scanner"))
+                    .add_enabled(self.scan.is_none(), egui::Button::new("🔄  Rescanner"))
                     .on_hover_text("Ajoute les jeux installés depuis le dernier scan")
                     .clicked()
             {
@@ -146,7 +146,7 @@ impl App {
     fn carte_donnees(&mut self, ui: &mut egui::Ui) {
         let p = theme::p();
         ui.label(
-            RichText::new("Configuration, icônes personnalisées, sauvegardes et cache :")
+            RichText::new("Configuration, icônes personnalisées, sauvegardes et cache\u{a0}:")
                 .color(p.fg_muted),
         );
         ui.label(
@@ -273,7 +273,7 @@ impl App {
         for (tag, n) in tags {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(&tag).strong());
-                ui.label(RichText::new(format!("{n} jeu(x)")).color(p.fg_muted));
+                ui.label(RichText::new(crate::texte::nb_jeux(n)).color(p.fg_muted));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
                         .button(RichText::new("Supprimer").color(p.danger))
@@ -296,7 +296,7 @@ impl App {
         let p = theme::p();
         ui.label(
             RichText::new(format!(
-                "Une copie automatique est faite chaque jour au démarrage ; les {} plus récentes sont conservées.",
+                "Une copie automatique est faite chaque jour au démarrage\u{a0}; les {} plus récentes sont conservées.",
                 sauvegarde::SAUVEGARDES_MAX
             ))
             .color(p.fg_muted),
@@ -327,7 +327,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.label(sauvegarde::libelle_date(info.date));
                 let detail = match info.nb_jeux {
-                    Some(n) => format!("{n} jeu(x)"),
+                    Some(n) => crate::texte::nb_jeux(n),
                     None => "fichier illisible".into(),
                 };
                 ui.label(RichText::new(detail).color(p.fg_muted));
@@ -392,7 +392,7 @@ fn carte_astuces(ui: &mut egui::Ui) {
         "Ctrl+F pour rechercher (nom ou tag), Entrée lance le premier résultat, Échap efface.",
         "F11 ou le bouton Start de la manette ouvre le mode plein écran.",
         "Glissez-déposez des .exe ou un dossier de jeux directement dans la fenêtre.",
-        "« Supprimer le jeu du disque » envoie son dossier à la corbeille : c'est récupérable.",
+        "«\u{a0}Supprimer le jeu du disque\u{a0}» envoie son dossier à la corbeille\u{a0}: c'est récupérable.",
     ] {
         ui.label(RichText::new(format!("•  {astuce}")).color(p.fg_muted));
     }

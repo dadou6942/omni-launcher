@@ -46,7 +46,7 @@ impl App {
     pub(super) fn remplacer_config(&mut self, mut nouvelle: Config, ctx: &egui::Context) {
         if let Err(e) = sauvegarde::sauvegarde_immediate(&self.bib.dossiers, "avant-remplacement") {
             self.notifier_erreur(format!(
-                "Copie de sécurité impossible, opération annulée : {e}"
+                "Copie de sécurité impossible, opération annulée\u{a0}: {e}"
             ));
             return;
         }
@@ -82,10 +82,10 @@ impl App {
     pub(super) fn exporter_vers(&mut self, chemin: &std::path::Path) {
         match sauvegarde::exporter(&self.bib.config, chemin) {
             Ok(()) => self.notifier(format!(
-                "Bibliothèque exportée ({} jeux).",
-                self.bib.config.jeux.len()
+                "Bibliothèque exportée ({}).",
+                crate::texte::nb_jeux(self.bib.config.jeux.len())
             )),
-            Err(e) => self.notifier_erreur(format!("Export impossible : {e}")),
+            Err(e) => self.notifier_erreur(format!("Export impossible\u{a0}: {e}")),
         }
     }
 
@@ -106,8 +106,9 @@ impl App {
                 let ecartes = verif_import::ecarter_non_exe(&mut config);
                 if !ecartes.is_empty() {
                     journal::info(format!(
-                        "Import : {} jeu(x) écarté(s), programme autre qu'un .exe : {}",
-                        ecartes.len(),
+                        "Import\u{a0}: {} {}, programme autre qu'un .exe\u{a0}: {}",
+                        crate::texte::nb_jeux(ecartes.len()),
+                        crate::texte::mot(ecartes.len(), "écarté", "écartés"),
                         ecartes.join(", ")
                     ));
                 }
@@ -121,8 +122,10 @@ impl App {
                 });
                 if !ecartes.is_empty() {
                     self.notifier(format!(
-                        "{} jeu(x) ignoré(s) : leur programme n'est pas un .exe.",
-                        ecartes.len()
+                        "{} {}\u{a0}: {} programme n'est pas un .exe.",
+                        crate::texte::nb_jeux(ecartes.len()),
+                        crate::texte::mot(ecartes.len(), "ignoré", "ignorés"),
+                        crate::texte::mot(ecartes.len(), "son", "leur")
                     ));
                 }
             }
@@ -148,7 +151,11 @@ impl App {
         let n = self.bib.config.fusionner(config);
         self.sauver();
         self.bib.verifier_manquants();
-        self.notifier(format!("{n} jeu(x) importé(s)."));
+        self.notifier(format!(
+            "{} {}.",
+            crate::texte::nb_jeux(n),
+            crate::texte::mot(n, "importé", "importés")
+        ));
     }
 
     /// Remplace bibliothèque et réglages par ceux d'un fichier importé.
@@ -216,7 +223,11 @@ mod tests {
         let noms: Vec<&str> = config.jeux.iter().map(|j| j.nom.as_str()).collect();
         assert_eq!(noms, ["Bon"]);
         let n = app.notification.as_ref().unwrap();
-        assert!(n.texte.starts_with("1 jeu(x) ignoré(s)"), "{}", n.texte);
+        assert!(
+            n.texte.starts_with("1 jeu ignoré\u{a0}: son programme"),
+            "{}",
+            n.texte
+        );
         let _ = std::fs::remove_file(fichier);
     }
 

@@ -19,6 +19,7 @@ mod scan;
 mod sons;
 mod stats;
 mod steamgriddb;
+mod texte;
 mod theme;
 mod verif_import;
 

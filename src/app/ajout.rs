@@ -10,13 +10,17 @@ impl App {
             1 => {
                 self.sauver();
                 self.notifier(format!(
-                    "« {} » ajouté. Clic droit pour le renommer.",
+                    "«\u{a0}{}\u{a0}» ajouté. Clic droit pour le renommer.",
                     bilan.dernier_nom
                 ));
             }
             n => {
                 self.sauver();
-                self.notifier(format!("{n} jeux ajoutés."));
+                self.notifier(format!(
+                    "{} {}.",
+                    crate::texte::compte(n, "jeu", "jeux"),
+                    crate::texte::mot(n, "ajouté", "ajoutés")
+                ));
             }
         }
     }
@@ -234,7 +238,8 @@ impl App {
                     .add_enabled(
                         n > 0,
                         egui::Button::new(
-                            RichText::new(format!("Importer {n} jeu(x)")).color(p.sur_accent()),
+                            RichText::new(format!("Importer {}", crate::texte::nb_jeux(n)))
+                                .color(p.sur_accent()),
                         )
                         .fill(p.accent),
                     )

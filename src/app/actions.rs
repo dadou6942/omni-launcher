@@ -151,7 +151,11 @@ impl App {
         let n = self.bib.manquants.len();
         self.notifier(match n {
             0 => "Tous les jeux sont présents.".to_string(),
-            n => format!("{n} jeu(x) introuvable(s)."),
+            n => format!(
+                "{} {}.",
+                crate::texte::compte(n, "jeu", "jeux"),
+                crate::texte::mot(n, "introuvable", "introuvables")
+            ),
         });
         self.proposer_introuvables();
     }
@@ -229,7 +233,7 @@ impl App {
             &self.bib.dossiers.racine,
             maj::VERSION_ACTUELLE,
         ));
-        self.notifier("Rapport copié : collez-le dans votre message.");
+        self.notifier("Rapport copié\u{a0}: collez-le dans votre message.");
     }
 
     /// Remontre le dernier message, sans le compter comme un nouveau.
@@ -280,7 +284,7 @@ impl App {
         if let Some(exe) = self.bib.jeu(id).map(|j| j.exe.clone())
             && let Err(e) = platform::ouvrir_dans_explorateur(&exe)
         {
-            self.notifier_erreur(format!("Impossible d'ouvrir l'emplacement : {e}"));
+            self.notifier_erreur(format!("Impossible d'ouvrir l'emplacement\u{a0}: {e}"));
         }
     }
 
@@ -327,7 +331,7 @@ impl App {
         match self.bib.lancer(id, suivi_existant) {
             Ok(lancement) => {
                 self.sauver();
-                self.notifier(format!("Lancement de « {} »…", lancement.nom));
+                self.notifier(format!("Lancement de «\u{a0}{}\u{a0}»…", lancement.nom));
                 if !suivi_existant {
                     self.parties.push(PartieEnCours {
                         id,
@@ -344,7 +348,9 @@ impl App {
             Err(ErreurLancement::JeuInconnu) => {}
             Err(ErreurLancement::Introuvable) => self.dialogue = Some(Dialogue::Introuvable(id)),
             Err(ErreurLancement::Refus { nom, raison }) => {
-                self.notifier_erreur(format!("Impossible de lancer « {nom} » : {raison}"));
+                self.notifier_erreur(format!(
+                    "Impossible de lancer «\u{a0}{nom}\u{a0}»\u{a0}: {raison}"
+                ));
             }
         }
     }
@@ -368,7 +374,10 @@ impl App {
                         if !terminees.contains(&i) {
                             journal::erreur(
                                 "Surveillance d'une partie",
-                                format!("le fil de « {} » s'est arrêté sans conclure", p.nom),
+                                format!(
+                                    "le fil de «\u{a0}{}\u{a0}» s'est arrêté sans conclure",
+                                    p.nom
+                                ),
                             );
                             terminees.push(i);
                             messages.push((p.id, p.nom.clone(), None));
@@ -413,12 +422,12 @@ impl App {
                     }
                     self.sauver();
                     self.notifier(format!(
-                        "Partie de « {nom} » terminée : {}.",
+                        "Partie de «\u{a0}{nom}\u{a0}» terminée\u{a0}: {}.",
                         stats::duree(duree)
                     ));
                 }
                 None => self.notifier(format!(
-                    "Le temps de jeu de « {nom} » n'a pas pu être mesuré (jeu non détecté)."
+                    "Le temps de jeu de «\u{a0}{nom}\u{a0}» n'a pas pu être mesuré (jeu non détecté)."
                 )),
             }
         }
@@ -587,13 +596,13 @@ impl App {
 
     pub(super) fn supprimer(&mut self, id: u64, cible: PathBuf, ctx: &egui::Context) {
         let nom = self.bib.jeu(id).map(|j| j.nom.clone()).unwrap_or_default();
-        let message = format!("Suppression de « {nom} » en cours…");
+        let message = format!("Suppression de «\u{a0}{nom}\u{a0}» en cours…");
         let (tx, rx) = channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let r = platform::mettre_a_la_corbeille(&cible)
-                .map(|_| format!("« {nom} » a été mis à la corbeille."))
-                .map_err(|e| format!("Échec de la suppression de « {nom} » : {e}"));
+                .map(|_| format!("«\u{a0}{nom}\u{a0}» a été mis à la corbeille."))
+                .map_err(|e| format!("Échec de la suppression de «\u{a0}{nom}\u{a0}»\u{a0}: {e}"));
             let _ = tx.send((id, r));
             ctx.request_repaint();
         });
