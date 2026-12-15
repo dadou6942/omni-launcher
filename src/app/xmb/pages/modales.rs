@@ -1,6 +1,7 @@
 //! Pages qui remplacent les fenêtres du bureau : navigateur de fichiers, revue du scan, confirmations.
 
 use super::*;
+use crate::app::dialogues::RISQUES_AFFICHES;
 
 impl App {
     pub(super) fn elements_fichiers(&mut self, but: &But, dossier: Option<&Path>) -> Vec<Element> {
@@ -186,17 +187,36 @@ impl App {
             ],
             Some(Dialogue::Importer {
                 config, fichier, ..
-            }) => vec![
-                info(format!("« {fichier} » : {} jeu(x)", config.jeux.len()), ""),
-                interne("+", "Ajouter les jeux manquants", "", Interne::ImportFusion),
-                interne(
-                    "↺",
-                    "Tout remplacer",
-                    "Bibliothèque et réglages",
-                    Interne::ImportRemplacer,
-                ),
-                annuler,
-            ],
+            }) => {
+                let mut elements = vec![info(
+                    format!("« {fichier} » : {} jeu(x)", config.jeux.len()),
+                    "",
+                )];
+                let risques = verif_import::jeux_a_risque(config);
+                if !risques.is_empty() {
+                    elements.push(info(
+                        format!(
+                            "Attention : {} jeu(x) lancent un interpréteur ou des arguments",
+                            risques.len()
+                        ),
+                        "Vérifiez-les avant de les lancer",
+                    ));
+                    for r in risques.iter().take(RISQUES_AFFICHES) {
+                        elements.push(info(r.nom.clone(), r.motif.clone()));
+                    }
+                }
+                elements.extend([
+                    interne("+", "Ajouter les jeux manquants", "", Interne::ImportFusion),
+                    interne(
+                        "↺",
+                        "Tout remplacer",
+                        "Bibliothèque et réglages",
+                        Interne::ImportRemplacer,
+                    ),
+                    annuler,
+                ]);
+                elements
+            }
             _ => vec![annuler],
         }
     }

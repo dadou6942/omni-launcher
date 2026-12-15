@@ -67,7 +67,15 @@ impl App {
 
     pub(super) fn lire_import(&mut self, chemin: &std::path::Path) {
         match sauvegarde::lire(chemin) {
-            Ok(config) => {
+            Ok(mut config) => {
+                let ecartes = verif_import::ecarter_non_exe(&mut config);
+                if !ecartes.is_empty() {
+                    journal::info(format!(
+                        "Import : {} jeu(x) écarté(s), programme autre qu'un .exe : {}",
+                        ecartes.len(),
+                        ecartes.join(", ")
+                    ));
+                }
                 self.dialogue = Some(Dialogue::Importer {
                     nouveaux: self.bib.compter_nouveaux(&config),
                     config: Box::new(config),
@@ -76,6 +84,12 @@ impl App {
                         .map(|f| f.to_string_lossy().into_owned())
                         .unwrap_or_default(),
                 });
+                if !ecartes.is_empty() {
+                    self.notifier(format!(
+                        "{} jeu(x) ignoré(s) : leur programme n'est pas un .exe.",
+                        ecartes.len()
+                    ));
+                }
             }
             Err(e) => self.notifier_erreur(e),
         }
@@ -104,5 +118,47 @@ impl App {
     pub(super) fn importer_par_remplacement(&mut self, config: Config, ctx: &egui::Context) {
         self.remplacer_config(config, ctx);
         self.notifier("Bibliothèque importée.");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::essais::{app_de_test, config_de_reference};
+    use super::*;
+
+    fn fichier_import(nom: &str, jeux: &str) -> std::path::PathBuf {
+        let chemin =
+            std::env::temp_dir().join(format!("omni_import_{nom}_{}.json", std::process::id()));
+        std::fs::write(&chemin, format!(r#"{{"version":6,"jeux":[{jeux}]}}"#)).unwrap();
+        chemin
+    }
+
+    #[test]
+    fn l_import_ecarte_les_programmes_qui_ne_sont_pas_des_exe() {
+        let mut app = app_de_test("import_non_exe", config_de_reference());
+        let fichier = fichier_import(
+            "non_exe",
+            r#"{"id":1,"nom":"Bon","exe":"C:/Jeux/bon.exe"},
+               {"id":2,"nom":"Script","exe":"C:/Jeux/lance.bat"}"#,
+        );
+        app.lire_import(&fichier);
+        let Some(Dialogue::Importer { config, .. }) = &app.dialogue else {
+            panic!("la boîte d'import devrait être ouverte");
+        };
+        let noms: Vec<&str> = config.jeux.iter().map(|j| j.nom.as_str()).collect();
+        assert_eq!(noms, ["Bon"]);
+        let n = app.notification.as_ref().unwrap();
+        assert!(n.texte.starts_with("1 jeu(x) ignoré(s)"), "{}", n.texte);
+        let _ = std::fs::remove_file(fichier);
+    }
+
+    #[test]
+    fn un_import_sain_n_est_pas_modifie() {
+        let mut app = app_de_test("import_sain", config_de_reference());
+        let fichier = fichier_import("sain", r#"{"id":1,"nom":"Bon","exe":"C:/Jeux/bon.exe"}"#);
+        app.lire_import(&fichier);
+        assert!(matches!(app.dialogue, Some(Dialogue::Importer { .. })));
+        assert!(app.notification.is_none());
+        let _ = std::fs::remove_file(fichier);
     }
 }

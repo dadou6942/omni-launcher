@@ -18,6 +18,7 @@ mod sons;
 mod stats;
 mod steamgriddb;
 mod theme;
+mod verif_import;
 
 use eframe::egui;
 

@@ -36,6 +36,7 @@ use crate::scan::{self, Candidat};
 use crate::stats;
 use crate::steamgriddb;
 use crate::theme;
+use crate::verif_import;
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Key, RichText, Sense, Stroke, Vec2,
 };

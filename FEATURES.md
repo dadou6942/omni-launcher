@@ -129,6 +129,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Une seule instance par dossier de données | Automatique | [~] | [~] |
 | Plantage noté dans le journal | Automatique | [~] | [~] |
 | Noms d'images importés validés | Automatique | [~] | [~] |
+| Import : programmes autres qu'un `.exe` écartés, jeux à arguments ou à interpréteur signalés avant import | Import | [~] | [~] |
 | Mode portable, repli sur `%APPDATA%` | Automatique | [~] | [~] |
 | Copie quotidienne, 10 conservées | Automatique | [~] | [~] |
 | Copie de sécurité avant remplacement | Automatique | [~] | [~] |

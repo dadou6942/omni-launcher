@@ -508,6 +508,9 @@ fn dialogue_restaurer(ui: &mut egui::Ui, info: &mut InfoSauvegarde, issue: &mut 
     });
 }
 
+/// Nombre de jeux à risque détaillés dans la boîte d'import.
+pub(super) const RISQUES_AFFICHES: usize = 5;
+
 fn dialogue_importer(
     ui: &mut egui::Ui,
     config: &mut Box<Config>,
@@ -526,6 +529,29 @@ fn dialogue_importer(
         RichText::new("Les icônes personnalisées ne font pas partie de l'export.")
             .color(p.fg_muted),
     );
+    let risques = verif_import::jeux_a_risque(config);
+    if !risques.is_empty() {
+        ui.add_space(6.0);
+        ui.label(
+            RichText::new(format!(
+                "Attention : {} jeu(x) lancent un interpréteur de commandes ou passent des                  arguments. Vérifiez-les dans leur fiche avant de les lancer.",
+                risques.len()
+            ))
+            .color(p.danger),
+        );
+        for r in risques.iter().take(RISQUES_AFFICHES) {
+            ui.label(RichText::new(format!("• {} : {}", r.nom, r.motif)).color(p.fg_muted));
+        }
+        if risques.len() > RISQUES_AFFICHES {
+            ui.label(
+                RichText::new(format!(
+                    "… et {} autre(s).",
+                    risques.len() - RISQUES_AFFICHES
+                ))
+                .color(p.fg_muted),
+            );
+        }
+    }
     ui.add_space(10.0);
     ui.horizontal_wrapped(|ui| {
         if ui
