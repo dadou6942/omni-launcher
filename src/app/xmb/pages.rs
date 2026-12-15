@@ -182,6 +182,15 @@ fn info(titre: impl Into<String>, detail: impl Into<String>) -> Element {
     el("•", titre, detail, Effet::Aucun)
 }
 
+/// Une page de jeux vide affiche une ligne d'information, pas seulement son titre.
+fn ou_aucun_jeu(elements: Vec<Element>, message: &str) -> Vec<Element> {
+    if elements.is_empty() {
+        vec![info(message, "")]
+    } else {
+        elements
+    }
+}
+
 fn page(glyphe: &'static str, titre: &str, detail: &str, p: Page) -> Element {
     el(glyphe, titre, detail, Effet::Ouvrir(p))
 }
@@ -383,8 +392,14 @@ impl App {
     /// Éléments d'une sous-page.
     pub(super) fn elements_page(&mut self, page_courante: &Page) -> Vec<Element> {
         match page_courante {
-            Page::Collection(t) => self.elements_jeux(&Section::Collection(t.clone()), "", None),
-            Page::ParStatut(s) => self.elements_jeux(&Section::Tout, "", Some(*s)),
+            Page::Collection(t) => {
+                let e = self.elements_jeux(&Section::Collection(t.clone()), "", None);
+                ou_aucun_jeu(e, "Aucun jeu dans cette collection")
+            }
+            Page::ParStatut(s) => {
+                let e = self.elements_jeux(&Section::Tout, "", Some(*s));
+                ou_aucun_jeu(e, "Aucun jeu avec ce statut")
+            }
             Page::Recherche => {
                 let e = self.elements_jeux(&Section::Tout, &self.recherche, None);
                 if e.is_empty() {
@@ -581,6 +596,21 @@ mod tests {
             Effet::Interne(i) => format!("{i:?}"),
         };
         format!("  {visuel} | {} | {} | {effet}", e.titre, e.detail)
+    }
+
+    #[test]
+    fn une_collection_ou_un_statut_vide_affiche_une_ligne_d_information() {
+        let mut app = app_de_test("pages_vides", config_de_reference());
+        let e = app.elements_page(&Page::Collection("Inexistant".into()));
+        assert_eq!(e.len(), 1);
+        assert_eq!(e[0].titre, "Aucun jeu dans cette collection");
+        assert!(matches!(e[0].effet, Effet::Aucun));
+        for j in &mut app.bib.config.jeux {
+            j.statut = crate::config::Statut::Aucun;
+        }
+        let e = app.elements_page(&Page::ParStatut(crate::config::Statut::Termine));
+        assert_eq!(e.len(), 1);
+        assert_eq!(e[0].titre, "Aucun jeu avec ce statut");
     }
 
     fn bloc(titre: &str, elements: &[Element]) -> String {
