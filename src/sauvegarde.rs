@@ -4,12 +4,35 @@
 
 use crate::config::{Config, Dossiers};
 use crate::journal;
-use chrono::{Local, TimeZone};
+use chrono::{Local, NaiveDate, NaiveDateTime, TimeZone};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
+/// Copies automatiques du jour conservées.
 pub const SAUVEGARDES_MAX: usize = 10;
+/// Copies de sécurité (avant un import ou une restauration) conservées : un
+/// plafond à part, pour que dix imports n'effacent pas les copies du jour.
+pub const MANUELLES_MAX: usize = 10;
+
+/// Origine d'une copie, lue dans son nom : seules celles que l'application a
+/// produites sont élaguées, un fichier déposé à la main n'est jamais supprimé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Genre {
+    /// `config_AAAA-MM-JJ.json`
+    Quotidienne,
+    /// `config_AAAA-MM-JJ_HHMMSS_etiquette.json`
+    Manuelle,
+}
+
+/// Fichier `config_*.json` du dossier des sauvegardes.
+struct Fichier {
+    chemin: PathBuf,
+    /// Date de la copie (voir `date_de_copie`), horodatage Unix.
+    date: u64,
+    /// `None` pour un nom que l'application n'a pas produit.
+    genre: Option<Genre>,
+}
 
 #[derive(Debug, Clone)]
 pub struct InfoSauvegarde {
@@ -32,8 +55,8 @@ pub fn sauvegarde_du_jour(d: &Dossiers) -> std::io::Result<bool> {
     if cible.exists() {
         return Ok(false);
     }
-    fs::copy(&d.config, &cible)?;
-    elaguer(&d.sauvegardes, SAUVEGARDES_MAX);
+    copier_a_la_date_du_jour(&d.config, &cible)?;
+    elaguer(&d.sauvegardes, Genre::Quotidienne, SAUVEGARDES_MAX);
     Ok(true)
 }
 
@@ -46,23 +69,34 @@ pub fn sauvegarde_immediate(d: &Dossiers, etiquette: &str) -> std::io::Result<()
         "config_{}_{etiquette}.json",
         Local::now().format("%Y-%m-%d_%H%M%S")
     );
-    fs::copy(&d.config, d.sauvegardes.join(nom))?;
-    elaguer(&d.sauvegardes, SAUVEGARDES_MAX);
+    copier_a_la_date_du_jour(&d.config, &d.sauvegardes.join(nom))?;
+    elaguer(&d.sauvegardes, Genre::Manuelle, MANUELLES_MAX);
     Ok(())
+}
+
+/// Copie un fichier et date la copie de maintenant : sous Windows, `fs::copy`
+/// garde la date de modification de la source, et la copie semblerait alors
+/// aussi ancienne que le dernier enregistrement de `config.json`.
+fn copier_a_la_date_du_jour(source: &Path, cible: &Path) -> std::io::Result<()> {
+    fs::copy(source, cible)?;
+    fs::File::options()
+        .write(true)
+        .open(cible)?
+        .set_modified(std::time::SystemTime::now())
 }
 
 /// Sauvegardes existantes, les plus récentes d'abord.
 pub fn lister(dossier: &Path) -> Vec<InfoSauvegarde> {
     let mut liste: Vec<InfoSauvegarde> = fichiers(dossier)
         .into_iter()
-        .map(|(chemin, date)| {
-            let nb_jeux = fs::read_to_string(&chemin)
+        .map(|f| {
+            let nb_jeux = fs::read_to_string(&f.chemin)
                 .ok()
                 .and_then(|t| Config::depuis_json(&t).ok())
                 .map(|c| c.jeux.len());
             InfoSauvegarde {
-                chemin,
-                date,
+                chemin: f.chemin,
+                date: f.date,
                 nb_jeux,
             }
         })
@@ -90,7 +124,7 @@ pub fn libelle_date(ts: u64) -> String {
     }
 }
 
-fn fichiers(dossier: &Path) -> Vec<(PathBuf, u64)> {
+fn fichiers(dossier: &Path) -> Vec<Fichier> {
     let Ok(entrees) = fs::read_dir(dossier) else {
         return Vec::new();
     };
@@ -101,26 +135,69 @@ fn fichiers(dossier: &Path) -> Vec<(PathBuf, u64)> {
             nom.starts_with("config_") && nom.ends_with(".json")
         })
         .map(|e| {
-            let date = e
+            let modifie = e
                 .metadata()
                 .and_then(|m| m.modified())
                 .ok()
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
-            (e.path(), date)
+            let nom = e.file_name().to_string_lossy().into_owned();
+            let analyse = analyser_nom(&nom);
+            Fichier {
+                chemin: e.path(),
+                date: analyse.map_or(modifie, |(_, nominale)| date_de_copie(nominale, modifie)),
+                genre: analyse.map(|(genre, _)| genre),
+            }
         })
         .collect()
 }
 
-/// Ne garde que les `max` sauvegardes les plus récentes.
-fn elaguer(dossier: &Path, max: usize) {
-    let mut liste = fichiers(dossier);
-    liste.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| b.0.cmp(&a.0)));
-    for (chemin, _) in liste.into_iter().skip(max) {
+/// Genre d'une copie et date que son nom lui donne (minuit pour une copie du
+/// jour), ou `None` si l'application n'a pas produit ce nom.
+fn analyser_nom(nom: &str) -> Option<(Genre, u64)> {
+    let corps = nom.strip_prefix("config_")?.strip_suffix(".json")?;
+    let local = |d: NaiveDateTime| {
+        Local
+            .from_local_datetime(&d)
+            .earliest()
+            .map(|t| t.timestamp().max(0) as u64)
+    };
+    if let Ok(jour) = NaiveDate::parse_from_str(corps, "%Y-%m-%d") {
+        return Some((Genre::Quotidienne, local(jour.and_hms_opt(0, 0, 0)?)?));
+    }
+    let (horodatage, etiquette) = corps.split_at_checked(17)?;
+    if !etiquette.starts_with('_') || etiquette.len() < 2 {
+        return None;
+    }
+    let date = NaiveDateTime::parse_from_str(horodatage, "%Y-%m-%d_%H%M%S").ok()?;
+    Some((Genre::Manuelle, local(date)?))
+}
+
+/// Date retenue pour classer et afficher une copie. Le nom fait foi ; pour une
+/// copie du jour, qui n'a pas d'heure, on garde l'heure du fichier si elle tombe
+/// le même jour (copies faites par l'application), sinon minuit.
+fn date_de_copie(nominale: u64, modifie: u64) -> u64 {
+    const JOUR: u64 = 86_400;
+    if modifie >= nominale && modifie < nominale + JOUR {
+        modifie
+    } else {
+        nominale
+    }
+}
+
+/// Ne garde que les `max` copies les plus récentes d'un genre : les autres
+/// fichiers du dossier ne sont jamais supprimés.
+fn elaguer(dossier: &Path, genre: Genre, max: usize) {
+    let mut liste: Vec<Fichier> = fichiers(dossier)
+        .into_iter()
+        .filter(|f| f.genre == Some(genre))
+        .collect();
+    liste.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.chemin.cmp(&a.chemin)));
+    for f in liste.into_iter().skip(max) {
         let _ = journal::noter(
             "Suppression d'une ancienne sauvegarde",
-            fs::remove_file(chemin),
+            fs::remove_file(f.chemin),
         );
     }
 }
@@ -153,14 +230,132 @@ mod tests {
 
         for i in 0..(SAUVEGARDES_MAX + 3) {
             fs::write(
-                d.sauvegardes.join(format!("config_vieux_{i:02}.json")),
+                d.sauvegardes
+                    .join(format!("config_2020-01-{:02}.json", i + 1)),
                 "{}",
             )
             .unwrap();
         }
-        elaguer(&d.sauvegardes, SAUVEGARDES_MAX);
+        elaguer(&d.sauvegardes, Genre::Quotidienne, SAUVEGARDES_MAX);
         assert_eq!(fichiers(&d.sauvegardes).len(), SAUVEGARDES_MAX);
         let _ = fs::remove_dir_all(dir);
+    }
+
+    fn dossier_neuf(nom: &str) -> Dossiers {
+        let dir = std::env::temp_dir().join(format!("omni_test_{nom}_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        Dossiers::depuis_racine(dir)
+    }
+
+    fn date_ancienne(chemin: &Path, jours: u64) {
+        let t = std::time::SystemTime::now() - std::time::Duration::from_secs(jours * 86_400);
+        fs::File::options()
+            .write(true)
+            .open(chemin)
+            .unwrap()
+            .set_modified(t)
+            .unwrap();
+    }
+
+    #[test]
+    fn la_copie_du_jour_porte_la_date_de_la_copie_pas_celle_du_fichier_source() {
+        let d = dossier_neuf("date_copie");
+        Config::default().sauvegarder(&d.config).unwrap();
+        date_ancienne(&d.config, 30);
+        assert!(sauvegarde_du_jour(&d).unwrap());
+        let copie = &lister(&d.sauvegardes)[0];
+        let age = crate::config::maintenant().saturating_sub(copie.date);
+        assert!(age < 120, "la copie date de {age} s");
+        let _ = fs::remove_dir_all(&d.racine);
+    }
+
+    #[test]
+    fn les_copies_se_classent_sur_la_date_de_leur_nom() {
+        let d = dossier_neuf("ordre_noms");
+        fs::create_dir_all(&d.sauvegardes).unwrap();
+        // Dates de fichier inversées par rapport aux noms.
+        for (nom, jours) in [
+            ("config_2026-03-01.json", 90),
+            ("config_2026-01-05.json", 1),
+            ("config_2026-02-10_101500_avant-import.json", 60),
+        ] {
+            let f = d.sauvegardes.join(nom);
+            fs::write(&f, "{}").unwrap();
+            date_ancienne(&f, jours);
+        }
+        let noms: Vec<String> = lister(&d.sauvegardes)
+            .iter()
+            .map(|s| s.chemin.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            noms,
+            [
+                "config_2026-03-01.json",
+                "config_2026-02-10_101500_avant-import.json",
+                "config_2026-01-05.json"
+            ]
+        );
+        let _ = fs::remove_dir_all(&d.racine);
+    }
+
+    #[test]
+    fn des_copies_manuelles_ne_chassent_pas_les_copies_quotidiennes() {
+        let d = dossier_neuf("plafonds");
+        fs::create_dir_all(&d.sauvegardes).unwrap();
+        Config::default().sauvegarder(&d.config).unwrap();
+        for i in 1..=SAUVEGARDES_MAX {
+            fs::write(
+                d.sauvegardes.join(format!("config_2026-01-{i:02}.json")),
+                "{}",
+            )
+            .unwrap();
+        }
+        for i in 0..(MANUELLES_MAX + 4) {
+            fs::write(
+                d.sauvegardes
+                    .join(format!("config_2026-02-01_1200{i:02}_avant-import.json")),
+                "{}",
+            )
+            .unwrap();
+        }
+        sauvegarde_immediate(&d, "avant-import").unwrap();
+        let noms: Vec<String> = lister(&d.sauvegardes)
+            .iter()
+            .map(|s| s.chemin.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        let quotidiennes = noms
+            .iter()
+            .filter(|n| n.len() == "config_2026-01-01.json".len());
+        assert_eq!(quotidiennes.count(), SAUVEGARDES_MAX);
+        let manuelles = noms.iter().filter(|n| n.contains("_avant-import")).count();
+        assert_eq!(manuelles, MANUELLES_MAX);
+        let _ = fs::remove_dir_all(&d.racine);
+    }
+
+    #[test]
+    fn l_elagage_ne_touche_pas_aux_fichiers_deposes_a_la_main() {
+        let d = dossier_neuf("elagage_main");
+        fs::create_dir_all(&d.sauvegardes).unwrap();
+        for i in 1..=(SAUVEGARDES_MAX + 3) {
+            fs::write(
+                d.sauvegardes.join(format!("config_2026-01-{i:02}.json")),
+                "{}",
+            )
+            .unwrap();
+        }
+        let a_la_main = d.sauvegardes.join("config_ma_bibliotheque_perso.json");
+        fs::write(&a_la_main, "{}").unwrap();
+        elaguer(&d.sauvegardes, Genre::Quotidienne, SAUVEGARDES_MAX);
+        assert!(
+            a_la_main.exists(),
+            "un fichier déposé à la main est conservé"
+        );
+        let datees = fichiers(&d.sauvegardes)
+            .iter()
+            .filter(|f| f.genre.is_some())
+            .count();
+        assert_eq!(datees, SAUVEGARDES_MAX);
+        let _ = fs::remove_dir_all(&d.racine);
     }
 
     #[test]
