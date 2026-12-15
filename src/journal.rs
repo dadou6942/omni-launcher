@@ -61,6 +61,37 @@ fn ecrire(niveau: &str, message: &dyn Display) {
     let _ = fichier.write_all(ligne.as_bytes());
 }
 
+/// Note toute panique dans le journal avant l'arrêt : compilé avec
+/// `panic = "abort"`, le launcher se fermerait sinon sans laisser de trace.
+pub fn installer_crochet_panique() {
+    let precedent = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let lieu = info
+            .location()
+            .map(|l| format!("{}:{}", l.file(), l.line()));
+        let texte = decrire_panique(info.payload(), lieu.as_deref());
+        // `try_lock` : la panique a pu survenir pendant une écriture du journal.
+        if let Some(Ok(mut fichier)) = FICHIER.get().map(|v| v.try_lock()) {
+            let date = Local::now().format("%Y-%m-%d %H:%M:%S");
+            let _ = fichier.write_all(formater(&date, "PANIQUE", &texte).as_bytes());
+            let _ = fichier.sync_all();
+        }
+        precedent(info);
+    }));
+}
+
+fn decrire_panique(message: &(dyn std::any::Any + Send), lieu: Option<&str>) -> String {
+    let texte = message
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| message.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("cause inconnue");
+    match lieu {
+        Some(lieu) => format!("{texte} ({lieu})"),
+        None => texte.to_string(),
+    }
+}
+
 fn formater(date: &dyn Display, niveau: &str, message: &dyn Display) -> String {
     // Une entrée par ligne, même si le message en contient plusieurs.
     let message = message.to_string().replace(['\r', '\n'], " ");
@@ -77,6 +108,19 @@ fn archiver_si_trop_gros(chemin: &Path, ancien: &Path, taille_max: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn une_panique_dit_quoi_et_ou() {
+        let message: Box<dyn std::any::Any + Send> = Box::new("index hors limites");
+        assert_eq!(
+            decrire_panique(message.as_ref(), Some("src/icons.rs:124")),
+            "index hors limites (src/icons.rs:124)"
+        );
+        let formate: Box<dyn std::any::Any + Send> = Box::new(String::from("valeur 3"));
+        assert_eq!(decrire_panique(formate.as_ref(), None), "valeur 3");
+        let autre: Box<dyn std::any::Any + Send> = Box::new(42_u8);
+        assert_eq!(decrire_panique(autre.as_ref(), None), "cause inconnue");
+    }
 
     #[test]
     fn une_entree_par_ligne() {

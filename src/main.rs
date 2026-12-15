@@ -5,6 +5,7 @@ mod app;
 mod bibliotheque;
 mod config;
 mod icons;
+mod instance;
 mod journal;
 mod maj;
 mod manette;
@@ -20,9 +21,31 @@ mod theme;
 
 use eframe::egui;
 
+const TITRE: &str = "Omni Launcher";
+
 fn main() -> eframe::Result<()> {
+    // Journal et crochet de panique avant tout : une erreur du verrou ou une
+    // panique au démarrage y sont notées.
+    let racine = config::Dossiers::detecter().racine;
+    journal::initialiser(&racine);
+    journal::installer_crochet_panique();
+
+    // Gardé jusqu'à la fin de `main`, donc de la session.
+    let _verrou = match instance::verrouiller(&instance::nom_verrou(&racine)) {
+        Ok(Some(verrou)) => Some(verrou),
+        Ok(None) => {
+            instance::montrer_fenetre_existante(TITRE);
+            return Ok(());
+        }
+        // Sans verrou, mieux vaut ouvrir le launcher que refuser de démarrer.
+        Err(e) => {
+            journal::erreur("Verrou d'instance unique", &e);
+            None
+        }
+    };
+
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Omni Launcher")
+        .with_title(TITRE)
         .with_inner_size(theme::TAILLE_FENETRE)
         .with_min_inner_size(theme::TAILLE_MIN_FENETRE)
         .with_drag_and_drop(true);
@@ -39,7 +62,7 @@ fn main() -> eframe::Result<()> {
     };
 
     eframe::run_native(
-        "Omni Launcher",
+        TITRE,
         options,
         Box::new(|cc| {
             theme::initialiser(&cc.egui_ctx);
