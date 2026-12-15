@@ -146,6 +146,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Vérification des mises à jour, au démarrage et à la demande | Paramètres | [~] | [~] |
 | Bouton « version disponible » | En-tête | [~] | [~] |
 | Taille et position de la fenêtre mémorisées (dans `donneesenetre.ron`) | Automatique | [~] | n/a |
+| Le menu XMB s'ouvre sur le dernier jeu lancé | Automatique | n/a | [~] |
 | Exe unique, sans console, icône intégrée | Compilation | [x] | [x] |
 | Notifications | Bas de fenêtre | [x] | [x] |
 | Astuces | Paramètres | [~] | [~] |

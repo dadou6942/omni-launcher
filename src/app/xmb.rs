@@ -937,6 +937,26 @@ mod tests {
     }
 
     #[test]
+    fn le_menu_s_ouvre_sur_le_dernier_jeu_lance() {
+        use crate::app::essais::{app_de_test, config_de_reference};
+        let mut app = app_de_test("xmb_ouverture_dernier", config_de_reference());
+        let ctx = egui::Context::default();
+        let dernier = app.bib.config.recents(1).first().copied();
+        assert!(
+            dernier.is_some(),
+            "la configuration de référence a des parties"
+        );
+        app.basculer_mode_tv(&ctx);
+        assert!(app.mode_tv);
+        assert_eq!(app.xmb.focus_voulu, dernier);
+
+        // Sans jeu lancé, rien n'est demandé.
+        let mut vierge = app_de_test("xmb_ouverture_vierge", crate::config::Config::default());
+        vierge.basculer_mode_tv(&ctx);
+        assert_eq!(vierge.xmb.focus_voulu, None);
+    }
+
+    #[test]
     fn une_confirmation_demarre_sur_sa_premiere_ligne_actionnable() {
         use crate::app::essais::{app_de_test, config_de_reference};
         let mut app = app_de_test("xmb_focus_confirmation", config_de_reference());

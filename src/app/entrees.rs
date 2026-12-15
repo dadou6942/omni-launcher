@@ -37,6 +37,10 @@ impl App {
         if self.mode_tv {
             self.tv.entrer();
             self.xmb.reveiller();
+            // Le menu s'ouvre sur le dernier jeu lancé, comme à la fin d'une partie.
+            if let Some(&id) = self.bib.config.recents(1).first() {
+                self.xmb.retrouver_jeu(id);
+            }
         }
     }
 
