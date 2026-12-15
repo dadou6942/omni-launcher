@@ -106,6 +106,10 @@ pub fn chemin_temporaire(chemin: &Path) -> PathBuf {
 /// Écrit `octets` dans `chemin` sans jamais le laisser à moitié écrit : on
 /// écrit un fichier temporaire voisin, puis on le renomme. Une coupure en
 /// cours d'écriture laisse l'ancien fichier intact.
+///
+/// Un antivirus ou un service de synchronisation peut tenir le fichier cible
+/// l'espace d'un instant : le renommage est retenté, puis le fichier temporaire
+/// est supprimé si rien n'y fait.
 pub fn ecrire_atomiquement(chemin: &Path, octets: &[u8]) -> std::io::Result<()> {
     let tmp = chemin_temporaire(chemin);
     {
@@ -113,7 +117,32 @@ pub fn ecrire_atomiquement(chemin: &Path, octets: &[u8]) -> std::io::Result<()> 
         f.write_all(octets)?;
         f.sync_all()?;
     }
-    fs::rename(&tmp, chemin)
+    renommer_avec_reessais(&tmp, chemin, ESSAIS_RENOMMAGE, PAUSE_RENOMMAGE)
+}
+
+/// Nombre d'essais du renommage final et pause entre deux essais.
+const ESSAIS_RENOMMAGE: u32 = 3;
+const PAUSE_RENOMMAGE: std::time::Duration = std::time::Duration::from_millis(50);
+
+fn renommer_avec_reessais(
+    tmp: &Path,
+    chemin: &Path,
+    essais: u32,
+    pause: std::time::Duration,
+) -> std::io::Result<()> {
+    let mut derniere = None;
+    for essai in 0..essais {
+        match fs::rename(tmp, chemin) {
+            Ok(()) => return Ok(()),
+            Err(e) => derniere = Some(e),
+        }
+        if essai + 1 < essais {
+            std::thread::sleep(pause);
+        }
+    }
+    // Sans cela, un `.tmp` resterait à chaque échec.
+    let _ = fs::remove_file(tmp);
+    Err(derniere.unwrap_or_else(|| std::io::Error::other("aucun essai de renommage")))
 }
 
 /// Deux tags sont le même, quelle que soit la casse : « Rétro » et « RÉTRO »
@@ -838,6 +867,56 @@ mod tests {
         // Le fichier temporaire ne peut pas être créé : la cible n'est pas touchée.
         fs::create_dir(chemin_temporaire(&cible)).unwrap();
         assert!(ecrire_atomiquement(&cible, b"nouveau").is_err());
+        assert_eq!(fs::read(&cible).unwrap(), b"ancien");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Ouvre `chemin` en interdisant son renommage, comme le ferait un antivirus.
+    #[cfg(windows)]
+    fn verrouiller(chemin: &Path) -> fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        const PARTAGE_LECTURE_SEULE: u32 = 1; // FILE_SHARE_READ
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(PARTAGE_LECTURE_SEULE)
+            .open(chemin)
+            .unwrap()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn un_verrou_bref_sur_le_fichier_ne_fait_pas_echouer_l_ecriture() {
+        let dir = std::env::temp_dir().join(format!("omni_test_verrou_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let cible = dir.join("config.json");
+        fs::write(&cible, "ancien").unwrap();
+
+        let verrou = verrouiller(&cible);
+        let liberation = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(70));
+            drop(verrou);
+        });
+        ecrire_atomiquement(&cible, b"nouveau").expect("le renommage est retenté");
+        liberation.join().unwrap();
+        assert_eq!(fs::read(&cible).unwrap(), b"nouveau");
+        assert!(!chemin_temporaire(&cible).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn un_verrou_durable_laisse_l_ancien_fichier_et_aucun_reste() {
+        let dir =
+            std::env::temp_dir().join(format!("omni_test_verrou_long_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let cible = dir.join("config.json");
+        fs::write(&cible, "ancien").unwrap();
+        let _verrou = verrouiller(&cible);
+        assert!(ecrire_atomiquement(&cible, b"nouveau").is_err());
+        assert!(!chemin_temporaire(&cible).exists(), "le .tmp est nettoyé");
+        drop(_verrou);
         assert_eq!(fs::read(&cible).unwrap(), b"ancien");
         let _ = fs::remove_dir_all(&dir);
     }
