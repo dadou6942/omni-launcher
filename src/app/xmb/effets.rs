@@ -226,7 +226,7 @@ impl App {
                 }
             }
             Saisie::RenommerTag(ancien) => {
-                self.bib.config.renommer_tag(&ancien, &texte);
+                self.renommer_tag_partout(&ancien, &texte);
                 self.xmb.pile.pop();
             }
             Saisie::CleApi => {

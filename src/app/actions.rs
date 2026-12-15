@@ -421,7 +421,39 @@ impl App {
     /// Retire un tag de tous les jeux.
     pub(super) fn supprimer_tag_partout(&mut self, tag: &str) {
         self.bib.config.supprimer_tag(tag);
+        self.corriger_section();
         self.sauver();
+    }
+
+    /// Renomme un tag sur tous les jeux. La collection affichée suit le tag.
+    pub(super) fn renommer_tag_partout(&mut self, ancien: &str, nouveau: &str) {
+        let nouveau = nouveau.trim();
+        if let Section::Collection(t) = &self.section
+            && !nouveau.is_empty()
+            && t.eq_ignore_ascii_case(ancien)
+        {
+            self.section = Section::Collection(nouveau.to_string());
+        }
+        self.bib.config.renommer_tag(ancien, nouveau);
+        self.sauver();
+    }
+
+    /// Repasse à « Tout » quand la collection affichée n'existe plus : son tag a
+    /// été supprimé, ou son dernier jeu l'a perdu. Sinon la page garde le titre
+    /// d'un tag disparu et affiche « Aucun jeu ici ».
+    pub(super) fn corriger_section(&mut self) {
+        let Section::Collection(tag) = &self.section else {
+            return;
+        };
+        let existe = self
+            .bib
+            .config
+            .tags()
+            .iter()
+            .any(|(t, _)| t.eq_ignore_ascii_case(tag));
+        if !existe {
+            self.section = Section::Tout;
+        }
     }
 
     pub(super) fn retirer(&mut self, id: u64) {

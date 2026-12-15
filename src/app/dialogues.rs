@@ -435,13 +435,7 @@ fn dialogue_renommer_tag(
     ui.horizontal(|ui| {
         if (ui.button("Renommer").clicked() || entree) && !texte.trim().is_empty() {
             let (a, n) = (ancien.clone(), texte.trim().to_string());
-            issue.action = Some(Box::new(move |app, _| {
-                if app.section == Section::Collection(a.clone()) {
-                    app.section = Section::Collection(n.clone());
-                }
-                app.bib.config.renommer_tag(&a, &n);
-                app.sauver();
-            }));
+            issue.action = Some(Box::new(move |app, _| app.renommer_tag_partout(&a, &n)));
         }
         if ui.button("Annuler").clicked() {
             issue.fermer = true;

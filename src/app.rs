@@ -625,6 +625,7 @@ impl eframe::App for App {
         self.suivre_lot();
         self.suivre_maj();
         self.proposer_introuvable_suivant();
+        self.corriger_section();
         let mut actions = Vec::new();
         self.raccourcis_clavier(&ctx, &mut actions);
         if self.mode_tv && (self.dialogue.is_none() || self.style_xmb()) {
@@ -782,6 +783,36 @@ mod tests {
                 && n.texte
                     .starts_with("Échec de la suppression de « Cité Néon »")
         );
+    }
+
+    #[test]
+    fn supprimer_le_tag_affiche_repasse_a_tout() {
+        let mut app = app_de_test("section_tag_supprime", config_de_reference());
+        app.section = Section::Collection("Rétro".into());
+        app.supprimer_tag_partout("Rétro");
+        assert_eq!(app.section, Section::Tout);
+        // Une autre collection n'est pas touchée.
+        app.section = Section::Collection("Coop".into());
+        app.supprimer_tag_partout("Rétro");
+        assert_eq!(app.section, Section::Collection("Coop".into()));
+    }
+
+    #[test]
+    fn renommer_le_tag_affiche_suit_la_collection() {
+        let mut app = app_de_test("section_tag_renomme", config_de_reference());
+        app.section = Section::Collection("coop".into());
+        app.renommer_tag_partout("Coop", " Duo ");
+        assert_eq!(app.section, Section::Collection("Duo".into()));
+        assert!(app.bib.config.jeux.iter().any(|j| j.a_tag("Duo")));
+    }
+
+    #[test]
+    fn une_collection_vide_est_quittee() {
+        let mut app = app_de_test("section_vide", config_de_reference());
+        app.section = Section::Collection("Rétro".into());
+        app.bib.config.jeux[0].retirer_tag("Rétro");
+        app.corriger_section();
+        assert_eq!(app.section, Section::Tout);
     }
 
     #[test]
