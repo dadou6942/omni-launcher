@@ -647,12 +647,18 @@ mod tests {
                     false,
                     Some(maintenant - 30 * jour),
                 ),
-                ("Limite", Statut::Aucun, false, Some(maintenant - 7 * jour)),
+                // Marges d'une minute : l'horloge avance pendant le test.
+                (
+                    "Limite",
+                    Statut::Aucun,
+                    false,
+                    Some(maintenant - 7 * jour + 60),
+                ),
                 (
                     "Trop vieux",
                     Statut::Abandonne,
                     false,
-                    Some(maintenant - 7 * jour - 1),
+                    Some(maintenant - 7 * jour - 60),
                 ),
             ],
         );
@@ -669,6 +675,11 @@ mod tests {
         assert_eq!(ids(&b, Intelligente::AFinir), [2]);
         assert_eq!(ids(&b, Intelligente::JoueesCetteSemaine), [2, 4]);
         assert_eq!(ids(&b, Intelligente::Terminees), [3]);
+        // La frontière exacte se vérifie avec une date de référence fixe.
+        let j = &b.config.jeux[3];
+        let derniere = j.dernier_lancement.unwrap();
+        assert!(Intelligente::JoueesCetteSemaine.contient(j, derniere + 7 * jour));
+        assert!(!Intelligente::JoueesCetteSemaine.contient(j, derniere + 7 * jour + 1));
         // Un jeu lancé dont la date a disparu n'est pas « jamais lancé ».
         b.config.jeux[0].nb_lancements = 3;
         assert!(ids(&b, Intelligente::JamaisLances).is_empty());

@@ -200,9 +200,10 @@ pub fn enregistrer_image(
     genre: Genre,
     dossier: &Path,
 ) -> Result<String, String> {
-    let lecteur = image::ImageReader::new(Cursor::new(octets))
+    let mut lecteur = image::ImageReader::new(Cursor::new(octets))
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
+    lecteur.limits(crate::icons::limites_image());
     let ext = match lecteur.format() {
         Some(image::ImageFormat::Png) => "png",
         Some(image::ImageFormat::Jpeg) => "jpg",

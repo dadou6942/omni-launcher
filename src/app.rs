@@ -932,6 +932,38 @@ mod tests {
     }
 
     #[test]
+    fn un_fil_de_surveillance_mort_libere_la_partie() {
+        let (mut app, tx) = app_avec_partie("fil_mort", 600, Duration::from_secs(10));
+        drop(tx);
+        app.suivre_parties(&egui::Context::default());
+        assert!(app.parties.is_empty(), "la partie ne reste pas en cours");
+        let n = app.notification.as_ref().unwrap();
+        assert!(n.texte.contains("n'a pas pu être mesuré"), "{}", n.texte);
+    }
+
+    #[test]
+    fn une_fin_suivie_de_la_fermeture_du_canal_n_est_comptee_qu_une_fois() {
+        let (mut app, tx) = app_avec_partie("fin_puis_ferme", 600, Duration::from_secs(10));
+        let debut = app.parties[0].debut.unwrap();
+        let avant = app.bib.jeu(1).unwrap().sessions.len();
+        tx.send(MsgPartie::Fin {
+            debut,
+            fin: debut + 900,
+        })
+        .unwrap();
+        drop(tx);
+        app.suivre_parties(&egui::Context::default());
+        assert_eq!(app.bib.jeu(1).unwrap().sessions.len(), avant + 1);
+        assert!(
+            app.notification
+                .as_ref()
+                .unwrap()
+                .texte
+                .contains("terminée")
+        );
+    }
+
+    #[test]
     fn un_point_de_controle_recent_n_ecrit_rien() {
         let (mut app, _tx) = app_avec_partie("point_recent", 600, Duration::from_secs(10));
         let avant = app.bib.jeu(1).unwrap().sessions.len();

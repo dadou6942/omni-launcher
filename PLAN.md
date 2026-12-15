@@ -54,6 +54,7 @@ Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans cha
 | Mesure | Avant | Après |
 |---|---|---|
 | Taille de l'exe | 10 253 312 octets | 10 272 768 octets (+19 Ko) |
+| Taille de l'exe, `panic = "abort"` puis `"unwind"` (P01, décision 2) | 10 354 176 octets | 12 616 192 octets (+2,26 Mo, +22 %) |
 | Tests | 99 réussis, 2 ignorés (123 après le filet de sécurité) | 140 réussis, 4 ignorés |
 | Démarrage jusqu'à la fenêtre (1 000 jeux) | 122 à 141 ms (bureau), 111 à 119 ms (plein écran) | 113 à 119 ms : inchangé |
 | Processeur au repos, bureau | 0 à 1 % d'un cœur, 144 Mo | 0 % : inchangé |

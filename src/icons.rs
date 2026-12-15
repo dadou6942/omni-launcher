@@ -32,6 +32,36 @@ pub enum Genre {
 }
 
 const GENRES: [Genre; 3] = [Genre::Icone, Genre::Jaquette, Genre::Banniere];
+/// Plus grand côté accepté pour une image à décoder : une image qui annonce
+/// 60 000 pixels de large ne doit pas réserver des gigaoctets.
+const COTE_IMAGE_MAX: u32 = 16_384;
+/// Mémoire maximale qu'un décodage peut réserver.
+const MEMOIRE_IMAGE_MAX: u64 = 512 * 1024 * 1024;
+
+/// Bornes imposées à tout décodage d'image, qu'elle vienne du disque ou du réseau.
+pub fn limites_image() -> image::Limits {
+    let mut limites = image::Limits::default();
+    limites.max_image_width = Some(COTE_IMAGE_MAX);
+    limites.max_image_height = Some(COTE_IMAGE_MAX);
+    limites.max_alloc = Some(MEMOIRE_IMAGE_MAX);
+    limites
+}
+
+/// Exécute un décodage en retenant une panique : une image corrompue qui fait
+/// paniquer le décodeur n'arrête ni le fil de chargement ni le launcher. L'image
+/// fautive est notée dans le journal et devient simplement « illisible ».
+fn sans_panique<T>(chemin: &Path, travail: impl FnOnce() -> Option<T>) -> Option<T> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(travail)) {
+        Ok(resultat) => resultat,
+        Err(_) => {
+            journal::erreur(
+                "Décodage d'une image",
+                format!("le décodeur a paniqué sur {}", chemin.display()),
+            );
+            None
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Taille {
@@ -93,7 +123,7 @@ impl ChargeurIcones {
             let tx = tx_reponses.clone();
             let ctx = ctx.clone();
             let cache = dossiers.cache.clone();
-            std::thread::Builder::new()
+            let lancement = std::thread::Builder::new()
                 .name(format!("icones-{i}"))
                 .spawn(move || {
                     loop {
@@ -104,9 +134,11 @@ impl ChargeurIcones {
                         };
                         let Ok(d) = demande else { return };
                         let image = match &d.source {
-                            Source::Perso(p) => charger_image_fichier(p),
-                            Source::Exe(p) => charger_icone_exe(p, &cache),
-                            Source::Visuel(p, max) => charger_visuel(p, *max, &cache),
+                            Source::Perso(p) => sans_panique(p, || charger_image_fichier(p)),
+                            Source::Exe(p) => sans_panique(p, || charger_icone_exe(p, &cache)),
+                            Source::Visuel(p, max) => {
+                                sans_panique(p, || charger_visuel(p, *max, &cache))
+                            }
                         };
                         if tx
                             .send(Reponse {
@@ -120,8 +152,9 @@ impl ChargeurIcones {
                         }
                         ctx.request_repaint();
                     }
-                })
-                .expect("thread icônes");
+                });
+            // Sans fil, les images restent « en cours » : le journal dit pourquoi.
+            let _ = journal::noter("Démarrage d'un fil de chargement d'images", lancement);
         }
 
         Self {
@@ -344,12 +377,18 @@ fn decoder_image(chemin: &Path, max: (u32, u32)) -> Option<egui::ColorImage> {
 }
 
 fn lire_image(chemin: &Path) -> Option<image::DynamicImage> {
-    image::ImageReader::open(chemin)
+    let mut lecteur = image::ImageReader::open(chemin)
         .ok()?
         .with_guessed_format()
-        .ok()?
-        .decode()
-        .ok()
+        .ok()?;
+    lecteur.limits(limites_image());
+    journal::noter(
+        "Lecture d'une image",
+        lecteur
+            .decode()
+            .map_err(|e| format!("{} : {e}", chemin.display())),
+    )
+    .ok()
 }
 
 fn depasse(image: &image::DynamicImage, (largeur, hauteur): (u32, u32)) -> bool {
@@ -423,6 +462,69 @@ pub fn importer_icone(source: &Path, id: u64, dossiers: &Dossiers) -> Result<Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_decodeur_qui_panique_ne_tue_pas_le_fil() {
+        let chemin = Path::new("image_piegee.png");
+        let r: Option<u32> = sans_panique(chemin, || panic!("décodeur en échec"));
+        assert_eq!(r, None);
+        assert_eq!(sans_panique(chemin, || Some(7)), Some(7));
+    }
+
+    /// Octets d'un PNG 1x1 dont l'en-tête annonce `largeur` x `hauteur`.
+    fn png_qui_annonce(largeur: u32, hauteur: u32) -> Vec<u8> {
+        let mut octets = Vec::new();
+        image::DynamicImage::ImageRgba8(image::RgbaImage::new(1, 1))
+            .write_to(
+                &mut std::io::Cursor::new(&mut octets),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+        // Signature (8) + longueur (4) + « IHDR » (4) : les données débutent à 16.
+        octets[16..20].copy_from_slice(&largeur.to_be_bytes());
+        octets[20..24].copy_from_slice(&hauteur.to_be_bytes());
+        let crc = crc32(&octets[12..29]);
+        octets[29..33].copy_from_slice(&crc.to_be_bytes());
+        octets
+    }
+
+    fn crc32(donnees: &[u8]) -> u32 {
+        let mut crc = 0xFFFF_FFFFu32;
+        for &o in donnees {
+            crc ^= o as u32;
+            for _ in 0..8 {
+                crc = if crc & 1 != 0 {
+                    (crc >> 1) ^ 0xEDB8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        !crc
+    }
+
+    #[test]
+    fn une_image_demesuree_est_refusee_avant_toute_reservation() {
+        let dir = std::env::temp_dir().join(format!("omni_test_limites_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let enorme = dir.join("enorme.png");
+        std::fs::write(&enorme, png_qui_annonce(60_000, 60_000)).unwrap();
+        assert!(lire_image(&enorme).is_none());
+        // Le même fichier, à une taille raisonnable, est reconnu comme un PNG valide
+        // (l'en-tête seul ne suffit pas : les données manquent, mais la limite ne joue pas).
+        let (l, h) = image::ImageReader::open(&enorme)
+            .unwrap()
+            .with_guessed_format()
+            .unwrap()
+            .into_dimensions()
+            .unwrap();
+        assert_eq!(
+            (l, h),
+            (60_000, 60_000),
+            "la fabrication de l'en-tête est juste"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn image_de_test(largeur: u32, hauteur: u32) -> image::RgbaImage {
         image::RgbaImage::from_fn(largeur, hauteur, |x, y| {

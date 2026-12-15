@@ -346,7 +346,24 @@ impl App {
         let mut terminees = Vec::new();
         let mut messages = Vec::new();
         for (i, p) in self.parties.iter_mut().enumerate() {
-            while let Ok(m) = p.reception.try_recv() {
+            loop {
+                let m = match p.reception.try_recv() {
+                    Ok(m) => m,
+                    Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                    // Le fil de surveillance s'est arrêté sans conclure (panique) :
+                    // sans cela, la partie resterait « en cours » pour toujours.
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        if !terminees.contains(&i) {
+                            journal::erreur(
+                                "Surveillance d'une partie",
+                                format!("le fil de « {} » s'est arrêté sans conclure", p.nom),
+                            );
+                            terminees.push(i);
+                            messages.push((p.id, p.nom.clone(), None));
+                        }
+                        break;
+                    }
+                };
                 match m {
                     MsgPartie::Debut(t) => {
                         p.debut = Some(t);

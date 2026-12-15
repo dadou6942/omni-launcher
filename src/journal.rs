@@ -88,8 +88,8 @@ fn ecrire(niveau: &str, message: &dyn Display) {
     let _ = fichier.write_all(ligne.as_bytes());
 }
 
-/// Note toute panique dans le journal avant l'arrêt : compilé avec
-/// `panic = "abort"`, le launcher se fermerait sinon sans laisser de trace.
+/// Note toute panique dans le journal, y compris celles que le décodage d'images
+/// retient (voir `icons::sans_panique`) : sans ce crochet, rien ne resterait.
 pub fn installer_crochet_panique() {
     let precedent = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
