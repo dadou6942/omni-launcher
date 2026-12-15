@@ -10,8 +10,9 @@ const MARGES_DETAILS: Vec2 = Vec2::new(40.0, 18.0);
 #[derive(Default)]
 pub(super) struct EtatTv {
     selection: Option<u64>,
-    /// Index dans la liste des filtres (0 = Tous, 1 = Favoris, puis les tags).
-    filtre: usize,
+    /// Filtre actif, retenu par sa valeur : ajouter ou retirer un tag ne le
+    /// décale pas vers un autre.
+    filtre: FiltreTv,
     /// Nombre de colonnes de la dernière image, pour la navigation verticale.
     colonnes: usize,
     /// Faire défiler la grille jusqu'à la sélection à la prochaine image.
@@ -30,8 +31,9 @@ impl EtatTv {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 enum FiltreTv {
+    #[default]
     Tous,
     Favoris,
     Statut(Statut),
@@ -87,12 +89,13 @@ impl App {
         f
     }
 
+    /// Filtre actif ; « Tous » si son tag ou son statut n'existe plus.
     fn filtre_tv(&self) -> FiltreTv {
-        let filtres = self.filtres_tv();
-        filtres
-            .get(self.tv.filtre)
-            .cloned()
-            .unwrap_or(FiltreTv::Tous)
+        if self.filtres_tv().contains(&self.tv.filtre) {
+            self.tv.filtre.clone()
+        } else {
+            FiltreTv::Tous
+        }
     }
 
     fn ids_tv(&self) -> Vec<u64> {
@@ -189,12 +192,18 @@ impl App {
                 }
             }
             Commande::FiltrePrecedent | Commande::FiltreSuivant => {
-                let n = self.filtres_tv().len();
-                self.tv.filtre = if c == Commande::FiltreSuivant {
-                    (self.tv.filtre + 1) % n
+                let filtres = self.filtres_tv();
+                let n = filtres.len();
+                let actuel = filtres
+                    .iter()
+                    .position(|f| *f == self.tv.filtre)
+                    .unwrap_or(0);
+                let suivant = if c == Commande::FiltreSuivant {
+                    (actuel + 1) % n
                 } else {
-                    (self.tv.filtre + n - 1) % n
+                    (actuel + n - 1) % n
                 };
+                self.tv.filtre = filtres[suivant].clone();
                 self.tv.selection = self.ids_tv().first().copied();
                 self.tv.defiler = true;
             }
@@ -223,9 +232,7 @@ impl App {
         // L'horloge de l'en-tête.
         ctx.request_repaint_after(Duration::from_secs(20));
 
-        if self.tv.filtre >= self.filtres_tv().len() {
-            self.tv.filtre = 0;
-        }
+        self.tv.filtre = self.filtre_tv();
         let ids = self.ids_tv();
         if self.tv.selection.is_none_or(|s| !ids.contains(&s)) {
             self.tv.selection = ids.first().copied();
@@ -291,25 +298,20 @@ impl App {
                     "Q"
                 },
             );
-            for (i, f) in filtres.iter().enumerate() {
+            for f in &filtres {
+                let actif = *f == self.tv.filtre;
                 let r = ui.add(
-                    egui::Button::new(RichText::new(f.libelle()).size(17.0).color(
-                        if i == self.tv.filtre {
-                            p.sur_accent()
-                        } else {
-                            p.fg
-                        },
-                    ))
-                    .fill(if i == self.tv.filtre {
-                        p.accent
+                    egui::Button::new(RichText::new(f.libelle()).size(17.0).color(if actif {
+                        p.sur_accent()
                     } else {
-                        p.bg_btn
-                    })
+                        p.fg
+                    }))
+                    .fill(if actif { p.accent } else { p.bg_btn })
                     .corner_radius(CornerRadius::same(theme::RAYON_PILULE))
                     .min_size(Vec2::new(0.0, 36.0)),
                 );
                 if r.clicked() {
-                    self.tv.filtre = i;
+                    self.tv.filtre = f.clone();
                     self.tv.selection = None;
                     self.tv.defiler = true;
                 }
@@ -607,10 +609,44 @@ mod tests {
             &[1],
             &[1, 4, 2, 3],
         ];
+        let filtres = app.filtres_tv();
         for (i, attendu) in attendus.iter().enumerate() {
-            app.tv.filtre = i;
+            app.tv.filtre = filtres
+                .get(i)
+                .cloned()
+                .unwrap_or(FiltreTv::Tag("Disparu".into()));
             assert_eq!(app.ids_tv(), *attendu, "filtre {i}");
         }
+    }
+
+    #[test]
+    fn le_filtre_suit_son_tag_quand_la_liste_des_tags_change() {
+        let mut app = app_de_test("tv_filtre_stable", config_de_reference());
+        app.tv.filtre = FiltreTv::Tag("Rétro".into());
+        assert_eq!(app.ids_tv(), [1]);
+        // « Action » se classe avant « Coop » : tous les index suivants glissent.
+        app.bib.config.jeux[1].ajouter_tag("Action");
+        assert_eq!(app.filtre_tv(), FiltreTv::Tag("Rétro".into()));
+        assert_eq!(app.ids_tv(), [1]);
+    }
+
+    #[test]
+    fn un_filtre_disparu_retombe_sur_tous_et_le_cycle_reste_coherent() {
+        let mut app = app_de_test("tv_filtre_disparu", config_de_reference());
+        app.bib.config.style_plein_ecran = StylePleinEcran::Grille;
+        app.mode_tv = true;
+        app.tv.filtre = FiltreTv::Tag("Rétro".into());
+        app.bib.config.supprimer_tag("Rétro");
+        assert_eq!(app.filtre_tv(), FiltreTv::Tous);
+        // Cycle : Tous -> Favoris, puis retour arrière.
+        let ctx = egui::Context::default();
+        app.tv.filtre = FiltreTv::Tous;
+        app.commande_tv(Commande::FiltreSuivant, &ctx, &mut Vec::new());
+        assert_eq!(app.tv.filtre, FiltreTv::Favoris);
+        app.commande_tv(Commande::FiltrePrecedent, &ctx, &mut Vec::new());
+        assert_eq!(app.tv.filtre, FiltreTv::Tous);
+        app.commande_tv(Commande::FiltrePrecedent, &ctx, &mut Vec::new());
+        assert_eq!(app.tv.filtre, FiltreTv::Tag("Coop".into()));
     }
 
     /// Une app en plein écran, style Grille, avec une boîte de dialogue ouverte.
