@@ -29,7 +29,8 @@ const TITRE: &str = "Omni Launcher";
 fn main() -> eframe::Result<()> {
     // Journal et crochet de panique avant tout : une erreur du verrou ou une
     // panique au démarrage y sont notées.
-    let racine = config::Dossiers::detecter().racine;
+    let dossiers = config::Dossiers::detecter();
+    let racine = dossiers.racine.clone();
     journal::initialiser(&racine);
     journal::installer_crochet_panique();
 
@@ -69,7 +70,7 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(|cc| {
             theme::initialiser(&cc.egui_ctx);
-            Ok(Box::new(app::App::nouveau(&cc.egui_ctx)))
+            Ok(Box::new(app::App::nouveau(&cc.egui_ctx, dossiers)))
         }),
     );
     // Sans console, un OpenGL indisponible fermerait le launcher sans un mot.

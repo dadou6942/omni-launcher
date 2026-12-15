@@ -297,8 +297,9 @@ pub struct App {
 }
 
 impl App {
-    pub fn nouveau(ctx: &egui::Context) -> Self {
-        let dossiers = Dossiers::detecter();
+    /// `dossiers` vient de `main`, qui l'a déjà détecté : le test d'écriture
+    /// dans `donnees\` n'est pas refait.
+    pub fn nouveau(ctx: &egui::Context, dossiers: Dossiers) -> Self {
         journal::info(format_args!(
             "Démarrage {}, données dans {}",
             maj::VERSION_ACTUELLE,
