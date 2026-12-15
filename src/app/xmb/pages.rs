@@ -260,18 +260,20 @@ impl App {
 
     /// Éléments d'une catégorie de la barre horizontale.
     pub(super) fn elements_categorie(&self, categorie: Categorie) -> Vec<Element> {
-        let liste = |section: &Section, vide: &str| {
+        // Les boutons d'ajout n'ont de sens que dans « Jeux » : Favoris et
+        // Récents vides disent simplement pourquoi.
+        let liste = |section: &Section, vide: &str, avec_ajout: bool| {
             let e = self.elements_jeux(section, "", None);
-            if e.is_empty() {
-                Self::sans_jeu(vide)
-            } else {
-                e
+            match (e.is_empty(), avec_ajout) {
+                (false, _) => e,
+                (true, true) => Self::sans_jeu(vide),
+                (true, false) => vec![info(vide, "")],
             }
         };
         match categorie {
-            Categorie::Jeux => liste(&Section::Tout, "Aucun jeu dans la bibliothèque"),
-            Categorie::Recents => liste(&Section::Recents, "Aucun jeu lancé pour l'instant"),
-            Categorie::Favoris => liste(&Section::Favoris, "Aucun favori pour l'instant"),
+            Categorie::Jeux => liste(&Section::Tout, "Aucun jeu dans la bibliothèque", true),
+            Categorie::Recents => liste(&Section::Recents, "Aucun jeu lancé pour l'instant", false),
+            Categorie::Favoris => liste(&Section::Favoris, "Aucun favori pour l'instant", false),
             Categorie::Collections => self.elements_collections(),
             Categorie::Parametres => vec![
                 page(
@@ -704,6 +706,32 @@ mod tests {
             .replace(&racine, "<donnees>")
             .replace(maj::VERSION_ACTUELLE, "<version>");
         verifier_reference("src/app/xmb/pages_reference.txt", &texte);
+    }
+
+    #[test]
+    fn favoris_et_recents_vides_ne_proposent_pas_d_ajouter_un_jeu() {
+        let app = app_de_test("pages_vide_sans_ajout", Config::default());
+        let titres = |e: Vec<Element>| e.into_iter().map(|e| e.titre).collect::<Vec<_>>();
+        assert_eq!(
+            titres(app.elements_categorie(Categorie::Favoris)),
+            ["Aucun favori pour l'instant"]
+        );
+        assert_eq!(
+            titres(app.elements_categorie(Categorie::Recents)),
+            ["Aucun jeu lancé pour l'instant"]
+        );
+        // La catégorie « Jeux » garde ses boutons d'ajout.
+        let jeux = titres(app.elements_categorie(Categorie::Jeux));
+        assert!(jeux.contains(&"Ajouter un jeu".to_string()), "{jeux:?}");
+
+        // Une bibliothèque garnie mais sans favori : pas de boutons non plus.
+        let garnie = app_de_test("pages_garnie_sans_favori", {
+            let mut c = config_de_reference();
+            c.jeux.iter_mut().for_each(|j| j.favori = false);
+            c
+        });
+        let favoris = titres(garnie.elements_categorie(Categorie::Favoris));
+        assert_eq!(favoris, ["Aucun favori pour l'instant"]);
     }
 
     #[test]
