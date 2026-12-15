@@ -8,7 +8,7 @@ const HAUTEUR_BANNIERE: f32 = 170.0;
 /// un jeu sélectionné : sinon il écraserait la bibliothèque.
 const LARGEUR_GRILLE_MIN: f32 = 420.0;
 const TAILLE_ICONE_VIDE: f32 = 40.0;
-const HAUTEUR_ACTION: f32 = 40.0;
+const HAUTEUR_ACTION: f32 = theme::CIBLE_MIN;
 const HAUTEUR_CHIFFRE: f32 = 58.0;
 
 /// Trois petites tuiles : temps de jeu, lancements, dernière partie.
@@ -230,8 +230,9 @@ impl App {
                             });
                     });
                 let fermer = egui::Rect::from_min_size(
-                    ui.max_rect().right_top() + Vec2::new(-40.0, 8.0),
-                    Vec2::splat(32.0),
+                    ui.max_rect().right_top()
+                        + Vec2::new(-(theme::CIBLE_MIN + theme::ESPACE_S), theme::ESPACE_S),
+                    Vec2::splat(theme::CIBLE_MIN),
                 );
                 if ui
                     .put(fermer, egui::Button::new("×"))

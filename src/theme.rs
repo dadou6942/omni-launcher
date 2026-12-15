@@ -41,7 +41,9 @@ pub const HAUTEUR_COMMANDE: f32 = 44.0;
 /// Hauteur des boutons « Jouer ».
 pub const HAUTEUR_JOUER: f32 = 52.0;
 /// Hauteur des puces de filtre.
-pub const HAUTEUR_PUCE: f32 = 34.0;
+pub const HAUTEUR_PUCE: f32 = CIBLE_MIN;
+/// Côté minimal d'une cible qu'on touche du doigt ou vise à la manette.
+pub const CIBLE_MIN: f32 = 44.0;
 /// Police des libellés du rail et des petites légendes.
 pub const POLICE_MINUSCULE: f32 = 11.0;
 
@@ -410,6 +412,14 @@ fn charger_polices(ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
+    /// Les puces de filtre ne repassent pas sous la cible minimale.
+    const _: () = assert!(super::HAUTEUR_PUCE >= super::CIBLE_MIN);
+
+    #[test]
+    fn la_cible_minimale_est_de_44_pixels() {
+        assert_eq!(super::CIBLE_MIN, 44.0);
+    }
+
     use super::*;
 
     /// Luminance relative d'une couleur sRGB (WCAG 2.1).

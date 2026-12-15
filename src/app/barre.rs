@@ -5,7 +5,7 @@ use super::*;
 const LARGEUR_BARRE: f32 = 224.0;
 /// Barre repliée : un rail d'icônes avec un libellé court sous chacune.
 const LARGEUR_REPLIEE: f32 = 76.0;
-const HAUTEUR_ENTREE: f32 = 38.0;
+const HAUTEUR_ENTREE: f32 = theme::CIBLE_MIN;
 const HAUTEUR_ENTREE_RAIL: f32 = 52.0;
 /// Décalage vertical de l'icône et du libellé d'une entrée du rail.
 const DECALAGE_RAIL: f32 = 9.0;
