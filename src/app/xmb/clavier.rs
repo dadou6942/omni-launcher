@@ -27,6 +27,19 @@ const SPECIALES: [Speciale; 5] = [
 ];
 const LONGUEUR_MAX: usize = 2000;
 const COTE_TOUCHE: f32 = 58.0;
+/// Nombre de caractères que le champ de saisie peut montrer.
+const CARACTERES_VISIBLES: usize = 58;
+
+/// Fin du texte tapé qui tient dans le champ. Un texte plus long est coupé au
+/// début et préfixé de « … » : sans indice, on croirait avoir tout écrit.
+fn fin_du_champ(texte: &str, max: usize) -> String {
+    let n = texte.chars().count();
+    if n <= max {
+        return texte.to_string();
+    }
+    let fin: String = texte.chars().skip(n - max).collect();
+    format!("…{fin}")
+}
 const ECART_TOUCHE: f32 = 8.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -203,10 +216,7 @@ impl Clavier {
         } else {
             self.texte.replace('\n', " ")
         };
-        let fin: String = {
-            let n = visible.chars().count();
-            visible.chars().skip(n.saturating_sub(58)).collect()
-        };
+        let fin = fin_du_champ(&visible, CARACTERES_VISIBLES);
         peintre.text(
             champ.left_center() + Vec2::new(theme::ESPACE_L, 0.0),
             Align2::LEFT_CENTER,
@@ -259,6 +269,23 @@ fn touche_clavier(peintre: &egui::Painter, r: egui::Rect, texte: &str, actif: bo
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn un_texte_trop_long_est_prefixe_de_points_de_suspension() {
+        use super::fin_du_champ;
+        assert_eq!(fin_du_champ("court", 10), "court");
+        assert_eq!(
+            fin_du_champ("0123456789", 10),
+            "0123456789",
+            "pile au maximum"
+        );
+        assert_eq!(fin_du_champ("0123456789A", 10), "…123456789A");
+        assert_eq!(
+            fin_du_champ("éàü€€€", 3),
+            "…€€€",
+            "coupé aux caractères, pas aux octets"
+        );
+    }
+
     use super::*;
 
     fn clavier() -> Clavier {
