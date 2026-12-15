@@ -117,6 +117,9 @@ impl App {
             entree("Exporter la bibliothèque", "", Action::Exporter),
             entree("Importer une bibliothèque", "", Action::Importer),
             entree("Ouvrir le dossier des données", "", Action::OuvrirDonnees),
+            entree("Ouvrir le journal", "", Action::OuvrirJournal),
+            entree("Copier le rapport de diagnostic", "", Action::CopierRapport),
+            entree("Rejouer le dernier message", "", Action::RejouerMessage),
             entree(
                 "Ouvrir le dossier des sauvegardes",
                 "",

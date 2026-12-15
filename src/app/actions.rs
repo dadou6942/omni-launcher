@@ -28,6 +28,9 @@ impl App {
             Action::VerifierMaj => self.verifier_maj_a_la_demande(ctx),
             Action::OuvrirDonnees => self.ouvrir_dossier(self.bib.dossiers.racine.clone()),
             Action::OuvrirSauvegardes => self.ouvrir_dossier(self.bib.dossiers.sauvegardes.clone()),
+            Action::OuvrirJournal => self.ouvrir_journal(),
+            Action::CopierRapport => self.copier_rapport(ctx),
+            Action::RejouerMessage => self.rejouer_dernier_message(),
             Action::OuvrirPageCle => {
                 self.signaler_echec(platform::ouvrir_url(steamgriddb::PAGE_CLE_API));
             }
@@ -202,6 +205,32 @@ impl App {
     fn verifier_maj_a_la_demande(&mut self, ctx: &egui::Context) {
         self.chercher_maj(ctx, true);
         self.notifier("Recherche d'une mise à jour…");
+    }
+
+    pub(super) fn ouvrir_journal(&mut self) {
+        let journal = journal::chemin_du_journal(&self.bib.dossiers.racine);
+        self.signaler_echec(platform::ouvrir_dossier(&journal));
+    }
+
+    pub(super) fn copier_rapport(&mut self, ctx: &egui::Context) {
+        ctx.copy_text(journal::rapport(
+            &self.bib.dossiers.racine,
+            maj::VERSION_ACTUELLE,
+        ));
+        self.notifier("Rapport copié : collez-le dans votre message.");
+    }
+
+    /// Remontre le dernier message, sans le compter comme un nouveau.
+    pub(super) fn rejouer_dernier_message(&mut self) {
+        let Some((texte, erreur)) = self.dernier_message.clone() else {
+            return;
+        };
+        self.notification = Some(Notification {
+            texte,
+            erreur,
+            persistante: false,
+            depuis: Instant::now(),
+        });
     }
 
     pub(super) fn ouvrir_dossier(&mut self, dossier: PathBuf) {

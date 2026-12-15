@@ -165,6 +165,9 @@
 [Donnees : Données]
   • | Emplacement | <donnees> | -
   🗁 | Ouvrir le dossier des données |  | OuvrirDonnees
+  📄 | Ouvrir le journal |  | OuvrirJournal
+  📋 | Copier le rapport de diagnostic | Version et fin du journal, à joindre à un signalement | CopierRapport
+  🔁 | Rejouer le dernier message |  | RejouerMessage
   🗑 | Vider le cache d'icônes |  | ViderCache
 [MisesAJour : Mises à jour]
   • | Version installée : <version> |  | -

@@ -162,6 +162,17 @@ impl App {
                 self.vider_cache();
             }
         });
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("📄  Ouvrir le journal").clicked() {
+                self.ouvrir_journal();
+            }
+            if ui.button("📋  Copier le rapport").clicked() {
+                self.copier_rapport(ui.ctx());
+            }
+            if ui.button("🔁  Rejouer le dernier message").clicked() {
+                self.rejouer_dernier_message();
+            }
+        });
     }
 
     fn carte_apparence(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {

@@ -117,6 +117,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | 7 thèmes avec aperçu | Paramètres | [~] | [~] |
 | Couleur d'accent libre et retour à celle du thème | Paramètres | [~] | [~] |
 | Taille de l'interface (automatique selon l'écran en plein écran, ou 100 à 200 %) | Paramètres, Ctrl+K | [~] | [~] |
+| Ouvrir le journal, copier le rapport de diagnostic, rejouer le dernier message | Paramètres, Données | [~] | [~] |
 
 ### Données, système et mises à jour
 

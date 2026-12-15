@@ -34,6 +34,33 @@ fn chemin(dossier: &Path) -> PathBuf {
     dossier.join(NOM_FICHIER)
 }
 
+/// Emplacement du journal, pour l'ouvrir depuis l'application.
+pub fn chemin_du_journal(dossier: &Path) -> PathBuf {
+    chemin(dossier)
+}
+
+/// Lignes du journal que contient un rapport.
+const LIGNES_DU_RAPPORT: usize = 200;
+
+/// Les `n` dernières lignes d'un texte.
+fn dernieres_lignes(texte: &str, n: usize) -> String {
+    let lignes: Vec<&str> = texte.lines().collect();
+    lignes[lignes.len().saturating_sub(n)..].join("\n")
+}
+
+/// Texte à joindre à un signalement : la version et la fin du journal.
+pub fn rapport(dossier: &Path, version: &str) -> String {
+    let contenu = fs::read(chemin(dossier)).unwrap_or_default();
+    let journal = String::from_utf8_lossy(&contenu);
+    let fin = dernieres_lignes(&journal, LIGNES_DU_RAPPORT);
+    let fin = if fin.is_empty() {
+        "(journal vide)"
+    } else {
+        &fin
+    };
+    format!("Omni Launcher {version}\n\n{fin}\n")
+}
+
 pub fn info(message: impl Display) {
     ecrire("INFO", &message);
 }
@@ -108,6 +135,30 @@ fn archiver_si_trop_gros(chemin: &Path, ancien: &Path, taille_max: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_rapport_garde_la_version_et_la_fin_du_journal() {
+        let dir = std::env::temp_dir().join(format!("omni_test_rapport_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        assert!(rapport(&dir, "1.2.3").contains("(journal vide)"));
+        let lignes: Vec<String> = (0..LIGNES_DU_RAPPORT + 50)
+            .map(|i| format!("ligne {i}"))
+            .collect();
+        fs::write(chemin_du_journal(&dir), lignes.join("\n")).unwrap();
+        let r = rapport(&dir, "1.2.3");
+        assert!(r.starts_with("Omni Launcher 1.2.3"));
+        assert!(r.contains(&format!("ligne {}", LIGNES_DU_RAPPORT + 49)));
+        assert!(
+            !r.contains("ligne 49\n"),
+            "les premières lignes sont coupées"
+        );
+        assert_eq!(
+            r.lines().filter(|l| l.starts_with("ligne ")).count(),
+            LIGNES_DU_RAPPORT
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn une_panique_dit_quoi_et_ou() {

@@ -16,6 +16,9 @@
   Exporter la bibliothèque |  | Exporter
   Importer une bibliothèque |  | Importer
   Ouvrir le dossier des données |  | OuvrirDonnees
+  Ouvrir le journal |  | OuvrirJournal
+  Copier le rapport de diagnostic |  | CopierRapport
+  Rejouer le dernier message |  | RejouerMessage
   Ouvrir le dossier des sauvegardes |  | OuvrirSauvegardes
   Vider le cache d'icônes |  | ViderCache
   Vérifier les mises à jour |  | VerifierMaj

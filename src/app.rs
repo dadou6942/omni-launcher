@@ -94,6 +94,9 @@ enum Action {
     RecupererImages,
     VerifierMaj,
     OuvrirDonnees,
+    OuvrirJournal,
+    CopierRapport,
+    RejouerMessage,
     OuvrirSauvegardes,
     OuvrirPageCle,
     ViderCache,
@@ -221,6 +224,9 @@ pub struct App {
     colonnes_bureau: usize,
     /// Faire défiler la bibliothèque jusqu'à la sélection à la prochaine image.
     defiler_bureau: bool,
+    /// Dernier message affiché (texte, erreur) : « Rejouer le dernier message »
+    /// le remontre quand il a disparu avant d'être lu.
+    dernier_message: Option<(String, bool)>,
     /// Dernier jeu montré, le temps que le panneau se referme.
     detail_affiche: Option<u64>,
     /// Jeux introuvables encore à proposer (relocaliser ou retirer), le
@@ -333,6 +339,7 @@ impl App {
             section: Section::Tout,
             filtre_statut: None,
             selection: None,
+            dernier_message: None,
             colonnes_bureau: 1,
             defiler_bureau: false,
             detail_affiche: None,
@@ -420,8 +427,10 @@ impl App {
         if self.erreur_du_tour || self.notification_persistante() {
             return;
         }
+        let texte = texte.into();
+        self.dernier_message = Some((texte.clone(), false));
         self.notification = Some(Notification {
-            texte: texte.into(),
+            texte,
             erreur: false,
             persistante: false,
             depuis: Instant::now(),
@@ -437,8 +446,10 @@ impl App {
         if self.notification_persistante() {
             return;
         }
+        let texte = texte.into();
+        self.dernier_message = Some((texte.clone(), true));
         self.notification = Some(Notification {
-            texte: texte.into(),
+            texte,
             erreur: true,
             persistante: false,
             depuis: Instant::now(),
@@ -448,8 +459,10 @@ impl App {
     /// Erreur qui doit rester à l'écran jusqu'à ce que l'utilisateur la ferme.
     fn notifier_erreur_persistante(&mut self, texte: impl Into<String>) {
         self.erreur_du_tour = true;
+        let texte = texte.into();
+        self.dernier_message = Some((texte.clone(), true));
         self.notification = Some(Notification {
-            texte: texte.into(),
+            texte,
             erreur: true,
             persistante: true,
             depuis: Instant::now(),
@@ -871,6 +884,23 @@ mod tests {
         app.bib.config.jeux[0].retirer_tag("Rétro");
         app.corriger_section();
         assert_eq!(app.section, Section::Tout);
+    }
+
+    #[test]
+    fn rejouer_le_dernier_message_le_remontre_sans_le_remplacer() {
+        let mut app = app_de_test("rejouer", config_de_reference());
+        app.rejouer_dernier_message();
+        assert!(app.notification.is_none(), "rien à rejouer au départ");
+        app.notifier_erreur("Impossible d'enregistrer.");
+        app.notification = None;
+        app.erreur_du_tour = false;
+        app.notifier("Jeu ajouté.");
+        app.notification = None;
+        app.rejouer_dernier_message();
+        let n = app.notification.as_ref().unwrap();
+        assert_eq!(n.texte, "Jeu ajouté.");
+        assert!(!n.erreur);
+        assert_eq!(app.dernier_message.as_ref().unwrap().0, "Jeu ajouté.");
     }
 
     #[test]
