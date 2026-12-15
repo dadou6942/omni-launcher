@@ -183,7 +183,16 @@ struct Renommage {
 struct Notification {
     texte: String,
     erreur: bool,
+    /// Reste affichée, avec un bouton pour la fermer : réservée aux erreurs
+    /// après lesquelles l'utilisateur doit agir (bibliothèque non enregistrée).
+    persistante: bool,
     depuis: Instant,
+}
+
+impl Notification {
+    fn expiree(&self) -> bool {
+        !self.persistante && self.depuis.elapsed() > DUREE_NOTIF
+    }
 }
 
 /// Jeu lancé dont on mesure le temps de jeu.
@@ -345,7 +354,7 @@ impl App {
     /// `config.json` existe mais n'a pas pu être lu : la session continue sur
     /// une bibliothèque vide, sans jamais remplacer le fichier.
     fn bloquer_ecriture(&mut self, raison: String) {
-        self.notifier_erreur(format!(
+        self.notifier_erreur_persistante(format!(
             "config.json est illisible ({raison}). Rien ne sera enregistré : \
              fermez puis relancez Omni Launcher."
         ));
@@ -357,7 +366,7 @@ impl App {
     /// recommencerait sa bibliothèque pendant que les bonnes copies
     /// quotidiennes disparaissent une à une.
     fn signaler_config_invalide(&mut self) {
-        self.notifier_erreur(
+        self.notifier_erreur_persistante(
             "config.json était invalide : il a été mis de côté en config.json.bak. \
              Restaurez une copie depuis Paramètres, Sauvegardes.",
         );
@@ -373,21 +382,41 @@ impl App {
     fn notifier(&mut self, texte: impl Into<String>) {
         // Une erreur signalée pendant cette image reste visible : sans cela,
         // « Jeu ajouté » recouvrirait aussitôt « Impossible d'enregistrer ».
-        if self.erreur_du_tour {
+        if self.erreur_du_tour || self.notification_persistante() {
             return;
         }
         self.notification = Some(Notification {
             texte: texte.into(),
             erreur: false,
+            persistante: false,
             depuis: Instant::now(),
         });
     }
 
+    fn notification_persistante(&self) -> bool {
+        self.notification.as_ref().is_some_and(|n| n.persistante)
+    }
+
     fn notifier_erreur(&mut self, texte: impl Into<String>) {
+        self.erreur_du_tour = true;
+        if self.notification_persistante() {
+            return;
+        }
+        self.notification = Some(Notification {
+            texte: texte.into(),
+            erreur: true,
+            persistante: false,
+            depuis: Instant::now(),
+        });
+    }
+
+    /// Erreur qui doit rester à l'écran jusqu'à ce que l'utilisateur la ferme.
+    fn notifier_erreur_persistante(&mut self, texte: impl Into<String>) {
         self.erreur_du_tour = true;
         self.notification = Some(Notification {
             texte: texte.into(),
             erreur: true,
+            persistante: true,
             depuis: Instant::now(),
         });
     }
@@ -444,17 +473,19 @@ impl App {
     fn afficher_notification(&mut self, ctx: &egui::Context) {
         let Some(n) = &self.notification else { return };
         let p = theme::p();
-        let ecoule = n.depuis.elapsed();
-        if ecoule > DUREE_NOTIF {
+        if n.expiree() {
             self.notification = None;
             return;
         }
-        ctx.request_repaint_after(DUREE_NOTIF - ecoule);
+        if !n.persistante {
+            ctx.request_repaint_after(DUREE_NOTIF.saturating_sub(n.depuis.elapsed()));
+        }
+        let mut fermer = false;
 
         egui::Area::new(egui::Id::unique("notification"))
             .anchor(Align2::CENTER_BOTTOM, [0.0, -20.0])
             .order(egui::Order::Foreground)
-            .interactable(false)
+            .interactable(n.persistante)
             .show(ctx, |ui| {
                 egui::Frame::new()
                     .fill(p.bg_menu)
@@ -474,8 +505,14 @@ impl App {
                         } else {
                             p.fg
                         }));
+                        if n.persistante {
+                            fermer = ui.button("Fermer").clicked();
+                        }
                     });
             });
+        if fermer {
+            self.notification = None;
+        }
     }
 }
 
@@ -763,6 +800,43 @@ mod tests {
             std::fs::read_to_string(&app.bib.dossiers.config).unwrap(),
             "contenu d'origine"
         );
+    }
+
+    #[test]
+    fn une_erreur_qui_bloque_l_enregistrement_reste_affichee() {
+        let mut app = app_de_test("erreur_persistante", Config::default());
+        app.bloquer_ecriture("accès refusé".into());
+        let n = app.notification.as_mut().unwrap();
+        assert!(n.persistante);
+        n.depuis = Instant::now()
+            .checked_sub(DUREE_NOTIF * 20)
+            .expect("horloge assez avancée");
+        assert!(!n.expiree(), "une erreur bloquante ne s'efface pas seule");
+
+        // Une notification ordinaire ou une autre erreur ne la recouvre pas.
+        app.erreur_du_tour = false;
+        app.notifier("Jeu ajouté.");
+        app.notifier_erreur("Autre erreur.");
+        assert!(texte_notification(&app).contains("accès refusé"));
+    }
+
+    #[test]
+    fn une_notification_ordinaire_s_efface_apres_quelques_secondes() {
+        let mut app = app_de_test("notif_ordinaire", Config::default());
+        app.notifier("Jeu ajouté.");
+        let n = app.notification.as_mut().unwrap();
+        assert!(!n.persistante && !n.expiree());
+        n.depuis = Instant::now()
+            .checked_sub(DUREE_NOTIF * 2)
+            .expect("horloge assez avancée");
+        assert!(n.expiree());
+    }
+
+    #[test]
+    fn la_config_invalide_est_aussi_persistante() {
+        let mut app = app_de_test("invalide_persistante", Config::default());
+        app.signaler_config_invalide();
+        assert!(app.notification.as_ref().unwrap().persistante);
     }
 
     fn texte_notification(app: &App) -> &str {
