@@ -442,7 +442,7 @@ impl Bibliotheque {
             self.manquants.insert(id);
             return Err(ErreurLancement::Introuvable);
         }
-        let mut cible = Cible::nouvelle(&jeu.exe, jeu.dossier_jeu().as_deref());
+        let mut cible = Cible::nouvelle(&jeu.exe, self.dossier_de_suivi(&jeu).as_deref());
         if !suivi_existant {
             cible.ignorer_existants(&platform::processus_actifs());
         }
@@ -463,6 +463,25 @@ impl Bibliotheque {
     // ------------------------------------------------------------------
     // Suppression du disque
     // ------------------------------------------------------------------
+
+    /// Dossier où chercher les processus d'une partie. Pour un exécutable
+    /// isolé, le « dossier du jeu » est l'exécutable lui-même : un lanceur dont
+    /// le vrai jeu est un autre exe du dossier ne serait jamais détecté. On
+    /// regarde alors le dossier parent, sauf si un autre jeu de la
+    /// bibliothèque s'y trouve : leurs parties se confondraient.
+    fn dossier_de_suivi(&self, jeu: &Jeu) -> Option<PathBuf> {
+        let dossier = jeu.dossier_jeu()?;
+        if dossier != jeu.exe && !dossier.is_file() {
+            return Some(dossier);
+        }
+        let parent = jeu.exe.parent()?.to_path_buf();
+        let partage = self
+            .config
+            .jeux
+            .iter()
+            .any(|j| j.id != jeu.id && est_dans(&j.exe, &parent));
+        Some(if partage { dossier } else { parent })
+    }
 
     /// Garde-fous avant d'envoyer un dossier à la corbeille.
     pub fn verifier_suppression(&self, jeu: &Jeu) -> Result<PathBuf, String> {
@@ -996,6 +1015,40 @@ mod tests {
         assert_eq!(bilan.nombre, 1);
         assert_eq!(b.config.jeux.len(), 2);
         assert_eq!(b.manquants.len(), 2);
+    }
+
+    #[test]
+    fn un_exe_isole_est_suivi_dans_son_dossier_sauf_s_il_le_partage() {
+        let mut b = bib_test("suivi_isole", &[("Lanceur", Statut::Aucun, false, None)]);
+        let dossier = PathBuf::from("C:/Jeux/Lanceur");
+        let exe = dossier.join("lanceur.exe");
+        let vrai_jeu = dossier.join("bin/vrai_jeu.exe");
+        {
+            let j = &mut b.config.jeux[0];
+            j.exe = exe.clone();
+            j.cible_suppression = Some(exe.clone()); // exe isolé : « dossier » = fichier
+        }
+        let jeu = b.config.jeux[0].clone();
+        // Le vrai jeu est un autre exe du dossier : il est détecté.
+        let suivi = b.dossier_de_suivi(&jeu);
+        assert_eq!(suivi, Some(dossier.clone()));
+        let cible = Cible::nouvelle(&jeu.exe, suivi.as_deref());
+        assert!(cible.correspond(1, &vrai_jeu));
+
+        // Un autre jeu de la bibliothèque dans le même dossier : retour au seul exe.
+        let id = b.config.nouvel_id();
+        b.config.jeux.push(Jeu::nouveau(
+            id,
+            "Voisin".into(),
+            dossier.join("voisin.exe"),
+            None,
+        ));
+        assert_eq!(b.dossier_de_suivi(&jeu), Some(exe));
+
+        // Un jeu avec son dossier propre garde ce dossier.
+        let mut avec_dossier = jeu.clone();
+        avec_dossier.cible_suppression = Some(dossier.clone());
+        assert_eq!(b.dossier_de_suivi(&avec_dossier), Some(dossier));
     }
 
     #[test]
