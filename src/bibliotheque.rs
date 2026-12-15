@@ -444,7 +444,7 @@ impl Bibliotheque {
                 cible.display()
             ));
         }
-        if !jeu.exe.starts_with(&cible) && jeu.exe != cible {
+        if !est_dans(&jeu.exe, &cible) {
             return Err("L'exécutable n'est pas dans le dossier ciblé.".into());
         }
 
@@ -457,7 +457,7 @@ impl Bibliotheque {
             .config
             .jeux
             .iter()
-            .any(|j| j.id != jeu.id && j.exe.starts_with(&cible) && cible.is_dir());
+            .any(|j| j.id != jeu.id && est_dans(&j.exe, &cible) && cible.is_dir());
         if partage {
             return Err("D'autres jeux de la bibliothèque se trouvent dans ce dossier.".into());
         }
@@ -530,6 +530,14 @@ const DOSSIERS_DU_PROFIL: [&str; 9] = [
     "AppData",
     "OneDrive",
 ];
+
+/// `true` si `chemin` est `dossier` ou s'y trouve, sans tenir compte de la casse
+/// ni du sens des barres : sous Windows « D:\Jeux\A » et « d:/jeux/a » sont le
+/// même dossier.
+fn est_dans(chemin: &Path, dossier: &Path) -> bool {
+    let (chemin, dossier) = (cle_normalisee(chemin), cle_normalisee(dossier));
+    chemin == dossier || chemin.starts_with(&format!("{dossier}\\"))
+}
 
 /// Clé de comparaison d'un chemin sans `.` ni séparateur final : « C:\Jeux\ »
 /// et « C:\Jeux\. » désignent le même dossier que « C:\Jeux ».
@@ -947,6 +955,38 @@ mod tests {
         let jeu = b.jeu(1).unwrap().clone();
         let erreur = b.verifier_suppression(&jeu).unwrap_err();
         assert!(erreur.contains("«"), "{erreur}");
+    }
+
+    #[test]
+    fn suppression_refusee_si_un_autre_jeu_partage_le_dossier_malgre_la_casse() {
+        let mut b = bib_test(
+            "partage_casse",
+            &[
+                ("A", Statut::Aucun, false, None),
+                ("B", Statut::Aucun, false, None),
+            ],
+        );
+        let dossier = b.dossiers.racine.join("Jeux").join("A");
+        fs::create_dir_all(&dossier).unwrap();
+        b.config.jeux[0].exe = dossier.join("a.exe");
+        // Le second jeu est enregistré avec une autre casse du même dossier.
+        let autre = b.dossiers.racine.join("JEUX").join("a").join("b.exe");
+        b.config.jeux[1].exe = autre;
+        b.config.jeux[0].cible_suppression = Some(dossier);
+        let jeu = b.jeu(1).unwrap().clone();
+        let erreur = b.verifier_suppression(&jeu).unwrap_err();
+        assert!(erreur.contains("D'autres jeux"), "{erreur}");
+    }
+
+    #[test]
+    fn la_cible_ecrite_avec_une_autre_casse_reste_acceptee() {
+        let mut b = bib_test("cible_casse", &[("A", Statut::Aucun, false, None)]);
+        let dossier = b.dossiers.racine.join("Jeux").join("A");
+        fs::create_dir_all(&dossier).unwrap();
+        b.config.jeux[0].exe = dossier.join("a.exe");
+        b.config.jeux[0].cible_suppression = Some(b.dossiers.racine.join("jeux").join("a"));
+        let jeu = b.jeu(1).unwrap().clone();
+        assert!(b.verifier_suppression(&jeu).is_ok());
     }
 
     #[test]
