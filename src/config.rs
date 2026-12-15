@@ -96,6 +96,12 @@ pub struct Session {
 /// Au-delà, les plus anciennes sessions sont oubliées (le cumul reste juste).
 const SESSIONS_MAX: usize = 1000;
 
+/// Deux tags sont le même, quelle que soit la casse : « Rétro » et « RÉTRO »
+/// forment une seule collection (la comparaison ASCII les séparait).
+pub fn memes_tags(a: &str, b: &str) -> bool {
+    a == b || a.to_lowercase() == b.to_lowercase()
+}
+
 /// Plus grand identifiant de jeu accepté : très au-delà de ce qu'une
 /// bibliothèque atteint, et assez loin de `u64::MAX` pour que le compteur
 /// ne déborde jamais.
@@ -148,7 +154,7 @@ impl Jeu {
     }
 
     pub fn a_tag(&self, tag: &str) -> bool {
-        self.tags.iter().any(|t| t.eq_ignore_ascii_case(tag))
+        self.tags.iter().any(|t| memes_tags(t, tag))
     }
 
     /// Ajoute un tag (sans doublon, casse ignorée). Renvoie `false` si rien n'a changé.
@@ -163,7 +169,7 @@ impl Jeu {
     }
 
     pub fn retirer_tag(&mut self, tag: &str) {
-        self.tags.retain(|t| !t.eq_ignore_ascii_case(tag));
+        self.tags.retain(|t| !memes_tags(t, tag));
     }
 
     /// Dossier dans lequel on cherche les processus du jeu pour mesurer
@@ -487,7 +493,7 @@ impl Config {
     pub fn tags(&self) -> Vec<(String, usize)> {
         let mut tags: Vec<(String, usize)> = Vec::new();
         for t in self.jeux.iter().flat_map(|j| &j.tags) {
-            match tags.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(t)) {
+            match tags.iter_mut().find(|(n, _)| memes_tags(n, t)) {
                 Some((_, c)) => *c += 1,
                 None => tags.push((t.clone(), 1)),
             }
@@ -797,6 +803,24 @@ mod tests {
             r#"{{"version":6,"prochain_id":{prochain},"jeux":[{}]}}"#,
             jeux.join(",")
         )
+    }
+
+    #[test]
+    fn les_tags_accentues_ne_different_pas_par_la_casse() {
+        let mut j = Jeu::nouveau(1, "A".into(), PathBuf::from("C:/a.exe"), None);
+        assert!(j.ajouter_tag("Rétro"));
+        assert!(!j.ajouter_tag("RÉTRO"), "même tag, casse différente");
+        assert!(j.a_tag("rétro"));
+        let mut k = Jeu::nouveau(2, "B".into(), PathBuf::from("C:/b.exe"), None);
+        k.ajouter_tag("RÉTRO");
+        let c = Config {
+            jeux: vec![j.clone(), k],
+            ..Config::default()
+        };
+        assert_eq!(c.tags().len(), 1, "une seule collection : {:?}", c.tags());
+        assert_eq!(c.tags()[0].1, 2);
+        j.retirer_tag("rÉtRo");
+        assert!(j.tags.is_empty());
     }
 
     #[test]

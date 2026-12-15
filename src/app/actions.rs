@@ -552,7 +552,7 @@ impl App {
         let nouveau = nouveau.trim();
         if let Section::Collection(t) = &self.section
             && !nouveau.is_empty()
-            && t.eq_ignore_ascii_case(ancien)
+            && crate::config::memes_tags(t, ancien)
         {
             self.section = Section::Collection(nouveau.to_string());
         }
@@ -572,7 +572,7 @@ impl App {
             .config
             .tags()
             .iter()
-            .any(|(t, _)| t.eq_ignore_ascii_case(tag));
+            .any(|(t, _)| crate::config::memes_tags(t, tag));
         if !existe {
             self.section = Section::Tout;
         }

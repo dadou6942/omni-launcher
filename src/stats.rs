@@ -1,6 +1,6 @@
 //! Calculs de statistiques de jeu, indépendants de l'interface.
 
-use crate::config::Jeu;
+use crate::config::{Jeu, memes_tags};
 use chrono::{Datelike, Duration as JourDuree, Local, NaiveDate, TimeZone};
 
 /// Durée lisible : « 2 h 05 », « 45 min », « < 1 min ».
@@ -102,7 +102,7 @@ pub fn temps_par_tag(jeux: &[Jeu]) -> Vec<(String, u64)> {
     let mut v: Vec<(String, u64)> = Vec::new();
     for j in jeux.iter().filter(|j| j.temps_jeu > 0) {
         for t in &j.tags {
-            match v.iter_mut().find(|(n, _)| n.eq_ignore_ascii_case(t)) {
+            match v.iter_mut().find(|(n, _)| memes_tags(n, t)) {
                 Some((_, s)) => *s += j.temps_jeu,
                 None => v.push((t.clone(), j.temps_jeu)),
             }
