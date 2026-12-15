@@ -2,7 +2,7 @@
 
 Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans changement de comportement visible. Branche : `refactor/optimisation`.
 
-État : phase 6 terminée côté tests et build. Étapes 4, 6 et 7 partielles, étape 8 non faite, étape 13 en attente d'accord. Interface non vérifiée à l'écran.
+État : phase 6 terminée côté tests et build. Étapes 4, 6 et 7 partielles, étape 8 faite pour les commentaires `SAFETY` (le reste n'a rien que le compilateur confirme), étape 13 en attente d'accord. Interface non vérifiée à l'écran.
 
 ## Décisions prises (phase 2)
 
@@ -38,7 +38,7 @@ Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans cha
 | 5 | Découpage de `app.rs` (dialogues, revue de scan, tuile, exécution des actions) et de `xmb.rs`, sans changer le code déplacé | `app.rs`, `app/xmb.rs`, nouveaux fichiers dans `src/app/` | Fichiers sous 800 lignes | Compilation, tests verts, déplacements purs dans le diff | fait |
 | 6 | Suppression de duplication : visuels d'un jeu, texte tronqué, réception de canal, en-tête horloge/manette, tables de touches, liste des introuvables | `app/*.rs`, `app/xmb.rs`, `app/tv.rs`, `bibliotheque.rs` | Moins de code, une seule source par comportement | Tests verts, captures identiques | partiel : texte tronqué, restauration, import et tags mutualisés ; en-tête et touches XMB/Grille restent en double |
 | 7 | Fonctions longues découpées (`fenetre_dialogue`, `executer`, `parametres`, `appliquer_interne`, `commande_xmb`, `boucle`…) | `app/*.rs`, `app/xmb.rs`, `manette.rs`, `bibliotheque.rs`, `scan.rs` | Fonctions courtes à responsabilité unique | Tests verts, captures identiques | partiel : dialogues, executer, Paramètres et appliquer_interne faits ; une quarantaine de fonctions de dessin dépassent encore 60 lignes |
-| 8 | Code mort supprimé après confirmation par le compilateur ; commentaires périmés corrigés ; commentaires `SAFETY` sur les blocs `unsafe` | `app.rs`, `app/barre.rs`, `app/contenu.rs`, `app/xmb.rs`, `app/tv.rs`, `platform.rs` | Code plus petit et plus juste | Compilation sans avertissement, tests verts | non fait : rien que le compilateur confirme |
+| 8 | Code mort supprimé après confirmation par le compilateur ; commentaires périmés corrigés ; commentaires `SAFETY` sur les blocs `unsafe` | `app.rs`, `app/barre.rs`, `app/contenu.rs`, `app/xmb.rs`, `app/tv.rs`, `platform.rs` | Code plus petit et plus juste | Compilation sans avertissement, tests verts | partiel : commentaires `SAFETY` posés sur tous les blocs `unsafe` (lint `undocumented_unsafe_blocks`) ; rien d'autre que le compilateur confirme |
 | 9 | Erreurs avalées traitées et journal `omni_launcher.log` ; bugs de perte de données : config illisible, suppression avant corbeille, erreur de sauvegarde recouverte | `config.rs`, `bibliotheque.rs`, `app.rs`, `sauvegarde.rs`, `icons.rs`, `manette.rs`, nouveau `journal.rs` | Plus de perte silencieuse, diagnostic possible | Un test par bug, écrit avant la correction | fait |
 | 10 | I/O inutiles : une écriture pour un retrait groupé, clé non réécrite si inchangée, `is_file` et comparaison d'import calculés à l'ouverture du dialogue | `app.rs`, `bibliotheque.rs`, `app/visuels.rs` | Plus de gel dans ces dialogues | Tests verts, mesure avant/après | fait |
 | 11 | Calculs par image : index `id → jeu`, emprunts au lieu de clones de `Jeu`, minuscules calculées une fois, `filtres_tv` et `separer_favoris` appelés une fois, `tags()` hors des boucles | `bibliotheque.rs`, `config.rs`, `app.rs`, `app/contenu.rs`, `app/liste.rs`, `app/detail.rs`, `app/tv.rs`, `app/xmb.rs`, `app/xmb/pages.rs`, `stats.rs` | Moins de processeur sur grosse bibliothèque | Tests de caractérisation (ordre et contenu identiques), `perf.py` avant/après | fait |
@@ -66,10 +66,12 @@ Objectif : projet plus rapide, plus propre et plus simple à maintenir, sans cha
 
 ## Bugs connus laissés tels quels (à reporter dans le rapport)
 
-« 1 jeux » ; compteurs des puces de statut globaux ; lot d'images annoncé « interrompu » à tort ; seconde page de recherche empilée en XMB ; glyphes LB/RB avec une manette PlayStation en Grille ; `Crashlands.exe` écarté par le scan ; nom de manette périmé après débranchement ; glisser-déposer actif sous une modale.
+À la date de la v3 : « 1 jeux » ; compteurs des puces de statut globaux ; lot d'images annoncé « interrompu » à tort ; seconde page de recherche empilée en XMB ; glyphes LB/RB avec une manette PlayStation en Grille ; `Crashlands.exe` écarté par le scan ; nom de manette périmé après débranchement ; glisser-déposer actif sous une modale.
+
+La série de correctifs suivante (voir l'historique git) en a repris plusieurs : seconde page de recherche, `Crashlands.exe`, glisser-déposer sous une modale. La liste ci-dessus n'est plus à jour pour ceux-là.
 
 ## Idées pour plus tard
 
 - Intégration Steam (manifestes `.acf`, lancement `steam://`).
 - Annulation du scan à l'intérieur d'un dossier, pas seulement entre deux dossiers.
-- Refus d'ouvrir un `config.json` écrit par une version plus récente, au lieu de le traiter comme corrompu.
+- ~~Refus d'ouvrir un `config.json` écrit par une version plus récente~~ : fait.

@@ -23,7 +23,7 @@ Emplacements à remplir dans `docs/captures/` :
 ## Fonctionnalités
 
 - **Mode bureau** : barre latérale repliable, recherche toujours visible, palette de commandes `Ctrl+K`, panneau de détail du jeu.
-- **Plein écran à la manette** : carrousel de jaquettes, catégories, clavier virtuel, navigateur de dossiers, boutons Xbox ou PlayStation selon la manette. Un style en grille est aussi proposé.
+- **Plein écran à la manette** : carrousel de jaquettes, catégories, clavier virtuel, navigateur de dossiers, boutons Xbox ou PlayStation selon la manette. Un style en grille est aussi proposé : il se limite au lancement, aux favoris et aux filtres.
 - **Scan de dossier** : propose les exécutables trouvés, pré-coche le plus probable, écarte désinstalleurs et redistribuables, reconnaît les bibliothèques Steam (`steamapps\common`) et les dossiers qui regroupent plusieurs jeux.
 - **Trois vues** : icônes, jaquettes ou liste détaillée. Tri par nom, dernier lancement, date d'ajout ou temps de jeu.
 - **Organisation** : favoris, tags (qui servent de collections), statut et notes par jeu, recherche sur le nom et les tags.
@@ -72,7 +72,9 @@ Pour mettre à jour, remplacez l'ancien exécutable sans toucher au dossier `don
 
 ### Plein écran
 
-Le menu se pilote entièrement à la manette, paramètres, scan et saisie de texte compris. La catégorie **Quitter** ramène au mode bureau ou ferme le launcher.
+Le style par défaut (XMB) se pilote entièrement à la manette, paramètres, scan et saisie de texte compris. La catégorie **Quitter** ramène au mode bureau ou ferme le launcher.
+
+Le style en grille ne propose que le lancement d'un jeu, les favoris, les filtres et le retour au bureau : pour le reste (paramètres, scan, options d'un jeu), repassez au style XMB ou au mode bureau.
 
 | Action | Xbox | PlayStation | Clavier |
 |---|---|---|---|
@@ -103,7 +105,7 @@ Au lancement, le launcher se réduit et repère les processus dont l'exécutable
 
 ## Données
 
-Tout est rangé dans `donnees\` à côté de l'exécutable, ou dans `%APPDATA%\OmniLauncher` si ce dossier n'est pas accessible en écriture :
+Tout est rangé dans `donnees\` à côté de l'exécutable, ou dans `%APPDATA%\OmniLauncher` si ce dossier n'est pas accessible en écriture (en dernier recours, `%TEMP%\OmniLauncher`) :
 
 ```
 donnees/

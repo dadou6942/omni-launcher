@@ -196,7 +196,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - [x] Clavier virtuel
 - [x] Navigateur de dossiers interne pour scanner à la manette
 - [~] Glyphes Xbox et PlayStation
-- [~] Paramètres entièrement utilisables à la manette
+- [~] Paramètres entièrement utilisables à la manette (style XMB seulement)
 - [x] Option « démarrer en plein écran »
 - [~] Bascule automatique quand une manette est branchée (option)
 - [x] Retour au focus sur le jeu quand il se ferme
@@ -211,4 +211,5 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - **Statistiques en plein écran** : l'activité des 14 derniers jours est un total, sans le graphique du mode bureau.
 - **Fenêtres externes** : « Ouvrir l'emplacement », « Ouvrir le dossier » et « Obtenir une clé » ouvrent l'Explorateur ou le navigateur, qui se pilotent à la souris.
 - **Mode bureau à la manette** : seul Start est actif, il ouvre le plein écran.
+- **Style Grille à la manette** : il ne propose que le lancement, les favoris, les filtres et le retour au bureau. Paramètres, scan, options d'un jeu et collections intelligentes sont réservés au XMB et au bureau.
 - **SteamGridDB** : le téléchargement avec une vraie clé n'a pas été essayé.
