@@ -119,6 +119,12 @@ pub(super) struct EtatXmb {
 }
 
 impl EtatXmb {
+    /// Catégorie et élément focalisé, pour vérifier qu'une commande n'a rien déplacé.
+    #[cfg(test)]
+    pub(super) fn position(&self) -> (usize, usize) {
+        (self.categorie, self.focus_courant())
+    }
+
     /// Repart d'un menu actif (entrée en plein écran).
     pub(super) fn reveiller(&mut self) {
         self.derniere_activite = None;

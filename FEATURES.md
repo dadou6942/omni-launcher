@@ -177,6 +177,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - [x] Barre latérale repliable en rail d'icônes (Ctrl+B) : Bibliothèque, Récents, Favoris, Collections, Paramètres
 - [x] Recherche toujours visible
 - [x] Palette de commandes `Ctrl+K` avec toutes les actions
+- [~] `Ctrl+K` ouvre aussi la palette en plein écran (clavier branché) ; `F1` et `Ctrl+F` restent au bureau
 - [x] Panneau de détail du jeu : lancer, ouvrir le dossier, modifier, retirer
 - [x] Panneau de détail toujours en place (fenêtre assez large) : la grille ne bouge plus au clic
 - [~] Doublons signalés dans l'aperçu du scan (aujourd'hui ils sont masqués)

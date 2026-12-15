@@ -96,9 +96,10 @@ impl App {
     }
 
     pub(super) fn raccourcis_clavier(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
-        let (ctrl_f, f11, deposes) = ctx.input(|i| {
+        let (ctrl_f, ctrl_k, f11, deposes) = ctx.input(|i| {
             (
                 i.modifiers.command && i.key_pressed(Key::F),
+                i.modifiers.command && i.key_pressed(Key::K),
                 i.key_pressed(Key::F11),
                 i.raw
                     .dropped_files
@@ -117,6 +118,9 @@ impl App {
         }
         if !self.mode_tv {
             self.raccourcis_bureau(ctx, actions);
+        } else if ctrl_k && self.interface_libre() {
+            // Un clavier branché sur un PC de salon ouvre la palette comme au bureau.
+            actions.push(Action::Palette);
         }
         if !deposes.is_empty() {
             self.deposer(deposes, ctx);
@@ -160,6 +164,11 @@ impl App {
         for c in std::mem::take(&mut self.commandes) {
             if c == Commande::BasculerPleinEcran || (c == Commande::Parametres && !self.mode_tv) {
                 self.basculer_mode_tv(ctx);
+            } else if self.mode_tv && self.palette.is_some() {
+                // La palette se pilote au clavier : B la ferme, le reste attend.
+                if c == Commande::Retour {
+                    self.palette = None;
+                }
             } else if self.mode_tv {
                 self.commande_tv(c, ctx, actions);
             } else if c == Commande::Retour && self.dialogue.is_some() {
@@ -187,6 +196,62 @@ mod tests {
         app.commandes = vec![Commande::Retour];
         app.traiter_commandes(&egui::Context::default(), &mut Vec::new());
         assert!(!app.mode_tv);
+    }
+
+    fn touche(key: Key, commande: bool) -> egui::Event {
+        egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers {
+                command: commande,
+                ctrl: commande,
+                ..Default::default()
+            },
+        }
+    }
+
+    fn actions_apres(app: &mut App, evenements: Vec<egui::Event>) -> Vec<Action> {
+        let ctx = egui::Context::default();
+        let mut actions = Vec::new();
+        // egui lit les modificateurs dans les événements : on les annonce d'abord.
+        let mut events = vec![egui::Event::ModifiersChanged(egui::Modifiers::COMMAND)];
+        events.extend(evenements);
+        let entree = egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        ctx.run_ui(entree, |_| app.raccourcis_clavier(&ctx, &mut actions))
+            .textures_delta
+            .clear();
+        actions
+    }
+
+    #[test]
+    fn ctrl_k_ouvre_la_palette_en_plein_ecran_quand_l_interface_est_libre() {
+        let mut app = app_de_test("ctrl_k_tv", config_de_reference());
+        app.mode_tv = true;
+        let actions = actions_apres(&mut app, vec![touche(Key::K, true)]);
+        assert!(matches!(actions[..], [Action::Palette]), "{actions:?}");
+        // Pas par-dessus une boîte de dialogue.
+        app.dialogue = Some(Dialogue::SupprimerTag("Coop".into()));
+        assert!(actions_apres(&mut app, vec![touche(Key::K, true)]).is_empty());
+    }
+
+    #[test]
+    fn palette_ouverte_en_plein_ecran_les_commandes_de_manette_attendent() {
+        let mut app = app_de_test("palette_tv", config_de_reference());
+        app.mode_tv = true;
+        app.palette = Some(palette::EtatPalette::default());
+        let position = app.xmb.position();
+        app.commandes = vec![Commande::Bas, Commande::FiltreSuivant];
+        app.traiter_commandes(&egui::Context::default(), &mut Vec::new());
+        assert!(app.palette.is_some());
+        assert_eq!(app.xmb.position(), position);
+        app.commandes = vec![Commande::Retour];
+        app.traiter_commandes(&egui::Context::default(), &mut Vec::new());
+        assert!(app.palette.is_none());
     }
 
     #[test]

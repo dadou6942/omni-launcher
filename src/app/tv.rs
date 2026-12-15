@@ -116,6 +116,10 @@ impl App {
 
     /// Traduit le clavier en commandes de manette.
     pub(super) fn clavier_tv(&mut self, ctx: &egui::Context) {
+        // La palette ouverte lit le texte tapé : les lettres ne pilotent plus le menu.
+        if self.palette.is_some() {
+            return;
+        }
         if self.clavier_physique_xmb(ctx) {
             return;
         }
