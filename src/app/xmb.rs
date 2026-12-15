@@ -28,6 +28,8 @@ const CATEGORIES: [Categorie; 6] = [
 const INDEX_PARAMETRES: usize = 4;
 /// Dans la revue d'un scan, nombre d'entrées avant les jeux trouvés.
 const ACTIONS_REVUE: usize = 5;
+/// Position de « Annuler » parmi les actions de la revue (la dernière).
+const INDEX_ANNULER_REVUE: usize = ACTIONS_REVUE - 1;
 
 const ECART_CATEGORIES: f32 = 170.0;
 const HAUTEUR_ELEMENT: f32 = 76.0;
@@ -419,6 +421,11 @@ impl App {
     fn fermer_page(&mut self) {
         match self.xmb.pile.last().map(|n| n.page.clone()) {
             Some(Page::Dialogue) => self.fermer_dialogue(),
+            // B ne jette pas d'un coup les noms corrigés et les cases cochées :
+            // il amène d'abord sur « Annuler », un second B annule.
+            Some(Page::Revue) if self.xmb.focus_courant() != INDEX_ANNULER_REVUE => {
+                self.xmb.definir_focus(INDEX_ANNULER_REVUE);
+            }
             Some(Page::Revue) => self.revue = None,
             Some(Page::Recherche) => {
                 self.recherche.clear();
@@ -553,6 +560,9 @@ impl App {
                 }
             }
             Commande::Options => self.ouvrir_options(&elements, focus),
+            // Une recherche par-dessus une confirmation ou une revue serait
+            // empilée sur la page qui attend une réponse.
+            Commande::Recherche if bloque => {}
             Commande::Recherche => {
                 self.xmb.clavier = Some(Clavier::nouveau(
                     "Rechercher un jeu",
@@ -761,6 +771,61 @@ mod tests {
         app.xmb.definir_focus(2);
         app.synchroniser_xmb();
         assert_eq!(app.xmb.focus_courant(), 2);
+    }
+
+    #[test]
+    fn b_sur_la_revue_mene_d_abord_a_annuler_puis_annule() {
+        use crate::app::essais::{app_de_test, config_de_reference};
+        let mut app = app_de_test("xmb_revue_retour", config_de_reference());
+        app.mode_tv = true;
+        app.revue = Some(Revue {
+            candidats: vec![Candidat {
+                exe: PathBuf::from("C:/absent/neuf/neuf.exe"),
+                nom: "Neuf".into(),
+                cible_suppression: PathBuf::from("C:/absent/neuf"),
+                coche: true,
+                groupe: "Neuf".into(),
+                doublon: false,
+            }],
+        });
+        let ctx = egui::Context::default();
+        let mut actions = Vec::new();
+        app.commande_xmb(Commande::Retour, &ctx, &mut actions);
+        assert!(app.revue.is_some(), "un premier B ne doit pas annuler");
+        assert_eq!(app.xmb.focus_courant(), INDEX_ANNULER_REVUE);
+        app.commande_xmb(Commande::Retour, &ctx, &mut actions);
+        assert!(app.revue.is_none(), "un second B annule la revue");
+    }
+
+    #[test]
+    fn la_recherche_est_ignoree_pendant_une_confirmation() {
+        use crate::app::essais::{app_de_test, config_de_reference};
+        let mut app = app_de_test("xmb_recherche_bloquee", config_de_reference());
+        app.mode_tv = true;
+        app.dialogue = Some(Dialogue::Retirer(1));
+        let ctx = egui::Context::default();
+        app.commande_xmb(Commande::Recherche, &ctx, &mut Vec::new());
+        assert!(app.xmb.clavier.is_none());
+    }
+
+    #[test]
+    fn une_nouvelle_recherche_ne_double_pas_la_page() {
+        use crate::app::essais::{app_de_test, config_de_reference};
+        let mut app = app_de_test("xmb_recherche_unique", config_de_reference());
+        app.mode_tv = true;
+        let ctx = egui::Context::default();
+        app.appliquer_saisie(Saisie::Recherche, "cité".into(), &ctx);
+        app.xmb.ouvrir(Page::OptionsJeu(1));
+        app.appliquer_saisie(Saisie::Recherche, "forêt".into(), &ctx);
+        let n = app
+            .xmb
+            .pile
+            .iter()
+            .filter(|n| n.page == Page::Recherche)
+            .count();
+        assert_eq!(n, 1, "une seule page de résultats");
+        app.appliquer_saisie(Saisie::Recherche, "".into(), &ctx);
+        assert!(app.xmb.pile.iter().all(|n| n.page != Page::Recherche));
     }
 
     #[test]

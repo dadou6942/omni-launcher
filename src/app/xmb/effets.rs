@@ -201,19 +201,17 @@ impl App {
         match saisie {
             Saisie::Recherche => {
                 self.recherche = texte.trim().to_string();
-                let deja = matches!(
-                    self.xmb.pile.last(),
-                    Some(Niveau {
-                        page: Page::Recherche,
-                        ..
-                    })
-                );
+                // La page de résultats peut ne plus être au sommet de la pile
+                // (options d'un jeu ouvertes depuis un résultat).
+                let deja = self.xmb.pile.iter().any(|n| n.page == Page::Recherche);
                 if self.recherche.is_empty() {
-                    if deja {
-                        self.xmb.pile.pop();
-                    }
+                    self.xmb.pile.retain(|n| n.page != Page::Recherche);
                 } else if !deja {
                     self.xmb.ouvrir(Page::Recherche);
+                } else if let Some(n) = self.xmb.pile.iter_mut().find(|n| n.page == Page::Recherche)
+                {
+                    // Nouveaux résultats : retour sur le premier.
+                    n.focus = 0;
                 }
                 return;
             }
