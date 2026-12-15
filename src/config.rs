@@ -150,14 +150,19 @@ impl Jeu {
     /// Dossier dans lequel on cherche les processus du jeu pour mesurer
     /// le temps de jeu.
     pub fn dossier_jeu(&self) -> Option<PathBuf> {
-        self.dossier_a_supprimer()
-    }
-
-    /// Dossier qui serait envoyé à la corbeille lors d'une suppression.
-    pub fn dossier_a_supprimer(&self) -> Option<PathBuf> {
         self.cible_suppression
             .clone()
             .or_else(|| self.exe.parent().map(Path::to_path_buf))
+    }
+
+    /// Dossier ou fichier envoyé à la corbeille lors d'une suppression. Sans
+    /// dossier repéré par le scan (jeu ajouté à la main ou relocalisé), seul
+    /// l'exécutable part : son dossier parent peut être Téléchargements ou le
+    /// Bureau.
+    pub fn cible_corbeille(&self) -> PathBuf {
+        self.cible_suppression
+            .clone()
+            .unwrap_or_else(|| self.exe.clone())
     }
 }
 
@@ -329,6 +334,8 @@ impl Config {
     /// remet d'aplomb : les champs absents des anciennes versions prennent
     /// leur valeur par défaut.
     pub fn depuis_json(txt: &str) -> Result<Self, serde_json::Error> {
+        // Marque d'ordre des octets ajoutée par le Bloc-notes.
+        let txt = txt.strip_prefix('\u{feff}').unwrap_or(txt);
         let mut config: Config = serde_json::from_str(txt)?;
         config.dossiers_a_reparer = config.version < VERSION_DOSSIERS_COLLECTIONS;
         config.version = VERSION_CONFIG;
@@ -687,6 +694,14 @@ mod tests {
         assert!(!d.config.with_extension("json.tmp").exists());
         assert!(Config::depuis_json(&fs::read_to_string(&d.config).unwrap()).is_ok());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fichier_enregistre_par_le_bloc_notes_reste_lisible() {
+        // Le Bloc-notes ajoute une marque d'ordre des octets en tête du fichier.
+        let json = serde_json::to_string(&Config::default()).unwrap();
+        let config = Config::depuis_json(&format!("\u{feff}{json}"));
+        assert!(config.is_ok(), "{config:?}");
     }
 
     #[test]

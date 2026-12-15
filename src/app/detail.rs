@@ -4,6 +4,56 @@ use super::*;
 
 const LARGEUR_DETAIL: f32 = 340.0;
 const HAUTEUR_BANNIERE: f32 = 170.0;
+/// En deçà de cette largeur pour la grille, le panneau n'est montré qu'avec
+/// un jeu sélectionné : sinon il écraserait la bibliothèque.
+const LARGEUR_GRILLE_MIN: f32 = 420.0;
+const TAILLE_ICONE_VIDE: f32 = 40.0;
+const HAUTEUR_ACTION: f32 = 40.0;
+const HAUTEUR_CHIFFRE: f32 = 58.0;
+
+/// Trois petites tuiles : temps de jeu, lancements, dernière partie.
+fn chiffres_jeu(ui: &mut egui::Ui, jeu: &Jeu) {
+    let p = theme::p();
+    let temps = if jeu.temps_jeu > 0 {
+        stats::duree(jeu.temps_jeu)
+    } else {
+        "—".to_string()
+    };
+    let derniere = jeu
+        .dernier_lancement
+        .map_or_else(|| "jamais".to_string(), |t| stats::il_y_a(t, maintenant()));
+    let chiffres = [
+        (temps, "temps de jeu"),
+        (jeu.nb_lancements.to_string(), "lancements"),
+        (derniere, "dernière partie"),
+    ];
+    let largeur = (ui.available_width() - 2.0 * theme::ESPACE_S) / 3.0;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = theme::ESPACE_S;
+        for (valeur, legende) in chiffres {
+            let (rect, _) =
+                ui.allocate_exact_size(Vec2::new(largeur, HAUTEUR_CHIFFRE), Sense::hover());
+            let peintre = ui.painter_at(rect);
+            peintre.rect_filled(rect, CornerRadius::same(theme::RAYON_L), p.bg_btn);
+            let interieur = rect.shrink(theme::ESPACE_M);
+            let valeur = peintre.layout_job(ligne_tronquee(
+                valeur,
+                FontId::new(theme::POLICE_CORPS, theme::gras()),
+                p.fg,
+                interieur.width(),
+                true,
+            ));
+            peintre.galley(interieur.left_top(), valeur, p.fg);
+            peintre.text(
+                interieur.left_bottom(),
+                Align2::LEFT_BOTTOM,
+                legende,
+                FontId::proportional(theme::POLICE_MINUSCULE),
+                p.fg_muted,
+            );
+        }
+    });
+}
 
 impl App {
     /// Image du haut du panneau : bannière, sinon jaquette, sinon icône.
@@ -41,47 +91,67 @@ impl App {
                 .size(theme::POLICE_NOM_JEU)
                 .family(theme::gras()),
         );
-        ui.label(RichText::new(resume_jeu(jeu)).color(p.fg_muted));
+        // « Terminé · Coop · Rétro »
+        let mut etiquettes: Vec<&str> = Vec::new();
+        if jeu.statut != Statut::Aucun {
+            etiquettes.push(jeu.statut.libelle());
+        }
+        etiquettes.extend(jeu.tags.iter().map(String::as_str));
+        if !etiquettes.is_empty() {
+            ui.label(RichText::new(etiquettes.join(" · ")).color(p.fg_muted));
+        }
         if self.bib.manquants.contains(&id) {
             ui.label(RichText::new("Exécutable introuvable").color(p.danger));
         }
         ui.add_space(theme::ESPACE_M);
 
         let largeur = ui.available_width();
-        let lancer = egui::Button::new(RichText::new("▶  Lancer").color(p.sur_accent()).strong())
-            .fill(p.accent)
-            .min_size(Vec2::new(largeur, 44.0))
-            .corner_radius(CornerRadius::same(theme::RAYON_M));
-        if ui.add(lancer).clicked() {
+        let jouer = egui::Button::new(
+            RichText::new("▶  Jouer")
+                .size(theme::POLICE_SECTION)
+                .color(p.sur_accent())
+                .strong(),
+        )
+        .fill(p.accent)
+        .min_size(Vec2::new(largeur, theme::HAUTEUR_JOUER))
+        .corner_radius(CornerRadius::same((theme::HAUTEUR_JOUER / 2.0) as u8));
+        if ui.add(jouer).clicked() {
             actions.push(Action::Lancer(id));
         }
-        ui.add_space(theme::ESPACE_XS);
-        ui.horizontal_wrapped(|ui| {
+        ui.add_space(theme::ESPACE_S);
+        chiffres_jeu(ui, jeu);
+        ui.add_space(theme::ESPACE_S);
+        ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::ESPACE_S;
+            // Trois boutons sur la largeur du panneau, sans jamais la dépasser :
+            // un panneau élargi décalerait toute la grille.
+            ui.spacing_mut().button_padding.x = theme::ESPACE_S;
+            let largeur_bouton = (largeur - 2.0 * theme::ESPACE_S) / 3.0;
+            let taille = Vec2::new(largeur_bouton, HAUTEUR_ACTION);
+            let arrondi = CornerRadius::same((HAUTEUR_ACTION / 2.0) as u8);
             let favori = if jeu.favori {
-                RichText::new("⭐  Favori").color(p.accent)
+                RichText::new("⭐ Favori").color(p.accent)
             } else {
-                RichText::new("☆  Favori")
+                RichText::new("☆ Favori")
             };
-            if ui.button(favori).clicked() {
+            let bouton = |texte: RichText| {
+                egui::Button::new(texte)
+                    .min_size(taille)
+                    .corner_radius(arrondi)
+            };
+            if ui.add(bouton(favori)).clicked() {
                 actions.push(Action::BasculerFavori(id));
             }
-            if ui.button("🗁  Dossier").clicked() {
+            if ui.add(bouton(RichText::new("Dossier"))).clicked() {
                 actions.push(Action::OuvrirEmplacement(id));
             }
-            ui.menu_button("✏  Modifier", |ui| {
-                ui.set_min_width(220.0);
+            let modifier = ui.add(bouton(RichText::new("Modifier")));
+            egui::Popup::menu(&modifier).show(|ui| {
+                ui.set_min_width(theme::LARGEUR_MENU_JEU);
                 entrees_modifier(ui, jeu, actions);
             });
         });
 
-        ui.add_space(theme::ESPACE_M);
-        if jeu.statut != Statut::Aucun {
-            ui.label(RichText::new(jeu.statut.libelle()).color(couleur_statut(jeu.statut)));
-        }
-        if !jeu.tags.is_empty() {
-            ui.label(RichText::new(format!("🏷 {}", jeu.tags.join("  ·  "))).color(p.fg_muted));
-        }
         if !jeu.notes.is_empty() {
             ui.add_space(theme::ESPACE_S);
             ui.label(RichText::new("Notes").strong());
@@ -120,15 +190,20 @@ impl App {
         if self.selection.is_some() {
             self.detail_affiche = self.selection;
         }
+        // Fenêtre assez large : le panneau reste en place, jeu sélectionné ou
+        // non, pour que la grille ne se réorganise pas au premier clic.
+        let fixe = ui.available_width() >= LARGEUR_DETAIL + LARGEUR_GRILLE_MIN;
         let ouverture = ui.ctx().animate_bool_with_time(
             egui::Id::unique("ouverture_detail"),
-            self.selection.is_some(),
+            self.selection.is_some() || fixe,
             theme::DUREE_NORMALE,
         );
-        let Some(jeu) = self.detail_affiche.and_then(|id| self.bib.jeu(id)).cloned() else {
-            return;
+        // Sans panneau fixe, le dernier jeu reste affiché pendant la fermeture.
+        let jeu = match (self.selection, fixe) {
+            (None, true) => None,
+            _ => self.detail_affiche.and_then(|id| self.bib.jeu(id)).cloned(),
         };
-        if ouverture <= 0.0 {
+        if ouverture <= 0.0 || (jeu.is_none() && !fixe) {
             return;
         }
 
@@ -139,6 +214,10 @@ impl App {
             .frame(egui::Frame::new().fill(p.bg_menu))
             .show(ui, |ui| {
                 ui.set_min_width(LARGEUR_DETAIL);
+                let Some(jeu) = jeu else {
+                    detail_vide(ui);
+                    return;
+                };
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
@@ -156,11 +235,30 @@ impl App {
                 );
                 if ui
                     .put(fermer, egui::Button::new("×"))
-                    .on_hover_text("Fermer le panneau (Échap)")
+                    .on_hover_text("Désélectionner (Échap)")
                     .clicked()
                 {
                     actions.push(Action::FermerDetail);
                 }
             });
     }
+}
+
+/// Panneau sans jeu sélectionné : il garde sa place et dit à quoi il sert.
+fn detail_vide(ui: &mut egui::Ui) {
+    let p = theme::p();
+    ui.vertical_centered(|ui| {
+        ui.add_space(ui.available_height() * 0.38);
+        ui.label(
+            RichText::new("🎮")
+                .size(TAILLE_ICONE_VIDE)
+                .color(p.fg_muted),
+        );
+        ui.add_space(theme::ESPACE_S);
+        ui.label(RichText::new("Aucun jeu sélectionné").strong());
+        ui.add_space(theme::ESPACE_XS);
+        ui.label(
+            RichText::new("Cliquez sur un jeu pour afficher son détail ici.").color(p.fg_muted),
+        );
+    });
 }

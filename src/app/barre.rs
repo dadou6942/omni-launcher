@@ -3,10 +3,53 @@
 use super::*;
 
 const LARGEUR_BARRE: f32 = 224.0;
-const LARGEUR_REPLIEE: f32 = 60.0;
+/// Barre repliée : un rail d'icônes avec un libellé court sous chacune.
+const LARGEUR_REPLIEE: f32 = 76.0;
 const HAUTEUR_ENTREE: f32 = 38.0;
+const HAUTEUR_ENTREE_RAIL: f32 = 52.0;
+/// Décalage vertical de l'icône et du libellé d'une entrée du rail.
+const DECALAGE_RAIL: f32 = 9.0;
 
-/// Ligne cliquable de la barre latérale.
+/// Barre du haut façon « Console » : commandes hautes et entièrement arrondies,
+/// champ de recherche compris. Limité à cette barre : les menus qu'elle ouvre
+/// gardent le style global.
+fn style_pilules(ui: &mut egui::Ui) {
+    let arrondi = CornerRadius::same((theme::HAUTEUR_COMMANDE / 2.0) as u8);
+    let w = &mut ui.visuals_mut().widgets;
+    for etat in [
+        &mut w.inactive,
+        &mut w.hovered,
+        &mut w.active,
+        &mut w.open,
+        &mut w.noninteractive,
+    ] {
+        etat.corner_radius = arrondi;
+    }
+    let s = ui.spacing_mut();
+    s.interact_size.y = theme::HAUTEUR_COMMANDE;
+    s.button_padding.x = theme::ESPACE_L + theme::ESPACE_XS;
+    s.item_spacing.x = theme::ESPACE_S + 2.0;
+}
+
+/// Bouton rond ne portant qu'une icône.
+fn bouton_rond(icone: &str) -> egui::Button<'_> {
+    egui::Button::new(icone).min_size(Vec2::splat(theme::HAUTEUR_COMMANDE))
+}
+
+/// Libellé tenant sous une icône du rail.
+fn libelle_court(libelle: &str) -> &str {
+    match libelle {
+        "Omni Launcher" => "",
+        "Bibliothèque" => "Jeux",
+        "Collections" => "Tags",
+        "Statistiques" => "Stats",
+        "Paramètres" => "Réglages",
+        "Raccourcis clavier" => "Aide",
+        autre => autre,
+    }
+}
+
+/// Ligne cliquable de la barre latérale, ou case du rail quand elle est repliée.
 fn entree(
     ui: &mut egui::Ui,
     icone: &str,
@@ -17,9 +60,13 @@ fn entree(
 ) -> egui::Response {
     let p = theme::p();
     let largeur = ui.available_width();
-    let (rect, reponse) =
-        ui.allocate_exact_size(Vec2::new(largeur, HAUTEUR_ENTREE), Sense::click());
-    let arrondi = CornerRadius::same(theme::RAYON_M);
+    let hauteur = if replie {
+        HAUTEUR_ENTREE_RAIL
+    } else {
+        HAUTEUR_ENTREE
+    };
+    let (rect, reponse) = ui.allocate_exact_size(Vec2::new(largeur, hauteur), Sense::click());
+    let arrondi = CornerRadius::same(theme::RAYON_L);
     let peintre = ui.painter_at(rect);
     if actif {
         peintre.rect_filled(rect, arrondi, p.accent.gamma_multiply(0.14));
@@ -27,17 +74,33 @@ fn entree(
         peintre.rect_filled(rect, arrondi, p.bg_btn);
     }
     let couleur = if actif { p.accent } else { p.fg };
-    // Centre de la rangée quand la barre est repliée, et même place dépliée
-    // pour que les icônes ne bougent pas pendant l'animation.
-    let x_icone = rect.left() + LARGEUR_REPLIEE / 2.0 - theme::ESPACE_S;
-    peintre.text(
-        egui::pos2(x_icone, rect.center().y),
-        Align2::CENTER_CENTER,
-        icone,
-        FontId::proportional(theme::POLICE_SECTION),
-        couleur,
-    );
+    if replie {
+        let court = libelle_court(libelle);
+        let decalage = if court.is_empty() { 0.0 } else { DECALAGE_RAIL };
+        peintre.text(
+            rect.center() - Vec2::new(0.0, decalage),
+            Align2::CENTER_CENTER,
+            icone,
+            FontId::proportional(theme::POLICE_SECTION),
+            couleur,
+        );
+        peintre.text(
+            rect.center() + Vec2::new(0.0, decalage + theme::ESPACE_XS),
+            Align2::CENTER_CENTER,
+            court,
+            FontId::proportional(theme::POLICE_MINUSCULE),
+            if actif { p.accent } else { p.fg_muted },
+        );
+    }
+    let x_icone = rect.left() + theme::ESPACE_L + theme::ESPACE_XS;
     if !replie {
+        peintre.text(
+            egui::pos2(x_icone, rect.center().y),
+            Align2::CENTER_CENTER,
+            icone,
+            FontId::proportional(theme::POLICE_SECTION),
+            couleur,
+        );
         peintre.text(
             egui::pos2(x_icone + theme::ESPACE_XL, rect.center().y),
             Align2::LEFT_CENTER,
@@ -178,13 +241,27 @@ impl App {
         ui.horizontal(|ui| {
             ui.add_space(theme::ESPACE_XL);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                style_pilules(ui);
                 ui.add_space(theme::ESPACE_XL);
                 if ui
-                    .button("🎮")
+                    .add(bouton_rond("🎮"))
                     .on_hover_text("Mode plein écran à la manette (F11)")
                     .clicked()
                 {
                     actions.push(Action::BasculerPleinEcran);
+                }
+                let dernier = self.bib.config.dernier_dossier_scan.as_deref();
+                let infobulle = match dernier {
+                    Some(d) => format!("Rescanner {} : ajoute les nouveaux jeux", d.display()),
+                    None => "Aucun dossier scanné pour l'instant".to_string(),
+                };
+                if ui
+                    .add_enabled(self.scan.is_none() && dernier.is_some(), bouton_rond("🔄"))
+                    .on_hover_text(infobulle)
+                    .on_disabled_hover_text("Aucun dossier scanné pour l'instant")
+                    .clicked()
+                {
+                    actions.push(Action::Rescanner);
                 }
                 let scan = egui::Button::new("🗁  Scanner un dossier");
                 if ui
@@ -194,8 +271,9 @@ impl App {
                 {
                     actions.push(Action::Scanner);
                 }
-                let ajouter = egui::Button::new(RichText::new("+  Ajouter").color(p.sur_accent()))
-                    .fill(p.accent);
+                let ajouter =
+                    egui::Button::new(RichText::new("+  Ajouter").color(p.sur_accent()).strong())
+                        .fill(p.accent);
                 if ui
                     .add(ajouter)
                     .on_hover_text("Ajouter un ou plusieurs .exe (Ctrl+N)")
@@ -219,7 +297,7 @@ impl App {
                     egui::TextEdit::singleline(&mut self.recherche)
                         .hint_text("🔍  Rechercher (Ctrl+F)")
                         .desired_width((ui.available_width() - theme::ESPACE_S).max(120.0))
-                        .margin(egui::vec2(theme::ESPACE_M, theme::ESPACE_S)),
+                        .margin(egui::vec2(theme::ESPACE_L, theme::ESPACE_M)),
                 );
                 if rech.changed() {
                     self.vue = Vue::Bibliotheque;

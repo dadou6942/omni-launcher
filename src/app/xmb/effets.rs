@@ -81,7 +81,7 @@ impl App {
             Interne::ToutCocher(valeur) => self.cocher_candidats(valeur),
             Interne::Principaux => self.cocher_candidats_principaux(),
             Interne::BasculerCandidat(i) => self.basculer_candidat(i),
-            Interne::ImporterRevue => self.importer_candidats_revus(),
+            Interne::ImporterRevue => self.importer_candidats_revus(ctx),
             Interne::AnnulerRevue => self.revue = None,
             Interne::ConfirmerRetrait(id) => {
                 self.dialogue = None;
@@ -110,6 +110,7 @@ impl App {
                 }
             }
             Interne::FermerDialogue => self.dialogue = None,
+            Interne::IntrouvablesPlusTard => self.reporter_introuvables(),
             Interne::ModeBureau => self.basculer_mode_tv(ctx),
         }
     }
@@ -191,9 +192,9 @@ impl App {
         }
     }
 
-    fn importer_candidats_revus(&mut self) {
+    fn importer_candidats_revus(&mut self, ctx: &egui::Context) {
         let candidats = self.revue.take().map(|r| r.candidats).unwrap_or_default();
-        self.importer_revue(candidats);
+        self.importer_revue(candidats, ctx);
     }
 
     pub(super) fn appliquer_saisie(&mut self, saisie: Saisie, texte: String, ctx: &egui::Context) {

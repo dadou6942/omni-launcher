@@ -1,4 +1,4 @@
-//! Vue liste de la bibliothèque et section « Joués récemment ».
+//! Vue liste de la bibliothèque.
 
 use super::*;
 
@@ -7,11 +7,6 @@ const TAILLE_ICONE_LIGNE: f32 = 40.0;
 const LARGEUR_STATUT: f32 = 110.0;
 const LARGEUR_TEMPS: f32 = 110.0;
 const LARGEUR_DERNIER: f32 = 150.0;
-
-const LARGEUR_MIN_RECENTE: f32 = 250.0;
-const HAUTEUR_RECENTE: f32 = 92.0;
-const ECART_RECENTES: f32 = 14.0;
-const RECENTS_MAX: usize = 6;
 
 /// Abscisses (depuis le bord gauche de la ligne) des colonnes affichées.
 /// Les moins utiles disparaissent quand la fenêtre rétrécit.
@@ -186,97 +181,6 @@ impl App {
                 None => colonne(x, "Jamais", p.fg_muted),
             }
         }
-
-        interactions_jeu(reponse, &jeu, actions);
-    }
-
-    /// Les derniers jeux lancés, sur une seule rangée.
-    pub(super) fn recents(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let largeur = ui.available_width();
-        let tenues = ((largeur + ECART_RECENTES) / (LARGEUR_MIN_RECENTE + ECART_RECENTES)).floor();
-        let n = (tenues as usize).clamp(1, RECENTS_MAX);
-        let ids = self.bib.config.recents(n);
-        if ids.is_empty() {
-            return;
-        }
-        titre_section(ui, "Joués récemment");
-        let largeur_carte = (largeur - ECART_RECENTES * (n - 1) as f32) / n as f32;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = ECART_RECENTES;
-            for id in ids {
-                self.carte_recente(ui, id, Vec2::new(largeur_carte, HAUTEUR_RECENTE), actions);
-            }
-        });
-        ui.add_space(18.0);
-    }
-
-    fn carte_recente(
-        &mut self,
-        ui: &mut egui::Ui,
-        id: u64,
-        taille: Vec2,
-        actions: &mut Vec<Action>,
-    ) {
-        let Some(jeu) = self.bib.jeu(id).cloned() else {
-            return;
-        };
-        let p = theme::p();
-        let (rect, reponse) = ui.allocate_exact_size(taille, Sense::click());
-        if !ui.is_rect_visible(rect) {
-            return;
-        }
-        let survol = reponse.hovered() || reponse.context_menu_opened();
-        let arrondi = CornerRadius::same(theme::RAYON_M);
-        let peintre = ui.painter_at(rect);
-        peintre.rect_filled(rect, arrondi, if survol { p.bg_btn } else { p.bg_menu });
-
-        let banniere = jeu
-            .banniere
-            .as_deref()
-            .and_then(|f| self.icones.visuel(id, Genre::Banniere, f));
-        if let Some(t) = banniere {
-            let uv = icons::uv_couvrir(t.size_vec2(), rect.size());
-            egui::Image::new(&t)
-                .uv(uv)
-                .corner_radius(arrondi)
-                .paint_at(ui, rect);
-            // Voile pour garder le texte lisible, quel que soit le thème.
-            let opacite = if survol { 130 } else { 175 };
-            peintre.rect_filled(rect, arrondi, voile(p.bg_menu, opacite));
-        }
-
-        let marge = (rect.height() - 60.0) / 2.0;
-        let zone_icone =
-            egui::Rect::from_min_size(rect.min + Vec2::splat(marge), Vec2::splat(60.0));
-        self.dessiner_icone(ui, &jeu, zone_icone, self.bib.manquants.contains(&id));
-
-        let x = zone_icone.right() + 12.0;
-        let largeur = rect.right() - x - 10.0;
-        let y = rect.center().y;
-        let police = FontId::new(theme::POLICE_CORPS, theme::gras());
-        texte_coupe(
-            ui,
-            &peintre,
-            egui::pos2(x, y - 22.0),
-            &jeu.nom,
-            largeur,
-            police,
-            p.fg,
-        );
-        let joue = jeu
-            .dernier_lancement
-            .map(|t| format!("Joué {}", stats::il_y_a(t, maintenant())))
-            .unwrap_or_default();
-        let police = FontId::proportional(theme::POLICE_LEGENDE);
-        texte_coupe(
-            ui,
-            &peintre,
-            egui::pos2(x, y),
-            &joue,
-            largeur,
-            police,
-            p.fg_muted,
-        );
 
         interactions_jeu(reponse, &jeu, actions);
     }

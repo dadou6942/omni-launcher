@@ -334,12 +334,14 @@ impl App {
         }
     }
 
-    /// Jeux à compléter, avec les images qui leur manquent.
-    fn jeux_incomplets(&self) -> Vec<(u64, String, Vec<Genre>)> {
+    /// Jeux à compléter, avec les images qui leur manquent : tous, ou seulement
+    /// ceux de `ids`.
+    pub(super) fn jeux_incomplets(&self, ids: Option<&[u64]>) -> Vec<(u64, String, Vec<Genre>)> {
         self.bib
             .config
             .jeux
             .iter()
+            .filter(|j| ids.is_none_or(|ids| ids.contains(&j.id)))
             .filter_map(|j| {
                 let manquantes: Vec<Genre> = [
                     j.jaquette.is_none().then_some(Genre::Jaquette),
@@ -354,11 +356,34 @@ impl App {
     }
 
     pub(super) fn lancer_lot(&mut self, ctx: &egui::Context) {
-        let jeux = self.jeux_incomplets();
+        if self.lot_visuels.is_some() {
+            self.notifier("Une récupération d'images est déjà en cours.");
+            return;
+        }
+        let jeux = self.jeux_incomplets(None);
         if jeux.is_empty() {
             self.notifier("Tous les jeux ont déjà leurs images.");
             return;
         }
+        self.demarrer_lot(jeux, ctx);
+    }
+
+    /// Images des jeux qui viennent d'être importés, sans rien demander :
+    /// seulement avec une clé SteamGridDB, et si aucun lot ne tourne déjà.
+    /// Renvoie `true` si la récupération a démarré.
+    pub(super) fn completer_images_de(&mut self, ids: &[u64], ctx: &egui::Context) -> bool {
+        if ids.is_empty() || self.cle_sgdb.trim().is_empty() || self.lot_visuels.is_some() {
+            return false;
+        }
+        let jeux = self.jeux_incomplets(Some(ids));
+        if jeux.is_empty() {
+            return false;
+        }
+        self.demarrer_lot(jeux, ctx);
+        true
+    }
+
+    fn demarrer_lot(&mut self, jeux: Vec<(u64, String, Vec<Genre>)>, ctx: &egui::Context) {
         let (tx, reception) = channel();
         let annule = Arc::new(AtomicBool::new(false));
         let total = jeux.len();
@@ -466,7 +491,7 @@ impl App {
                 self.notifier_erreur(e);
             }
         });
-        let incomplets = self.jeux_incomplets().len();
+        let incomplets = self.jeux_incomplets(None).len();
         let bouton = egui::Button::new(format!("Récupérer les images manquantes ({incomplets})"));
         if ui
             .add_enabled(!self.cle_sgdb.trim().is_empty() && incomplets > 0, bouton)

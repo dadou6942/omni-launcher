@@ -123,7 +123,7 @@ impl App {
             Some(Dialogue::Introuvable(id)) => vec![
                 info(
                     format!("« {} » est introuvable", nom(*id)),
-                    "L'exécutable n'existe plus",
+                    "Déplacé ? Indiquez son nouvel emplacement. Sinon, retirez-le",
                 ),
                 page(
                     "🗁",
@@ -137,7 +137,12 @@ impl App {
                     "",
                     Interne::ConfirmerRetrait(*id),
                 ),
-                annuler,
+                interne(
+                    "×",
+                    "Plus tard",
+                    "Ne plus demander pendant cette session",
+                    Interne::IntrouvablesPlusTard,
+                ),
             ],
             Some(Dialogue::SupprimerTag(t)) => {
                 let n = self.bib.config.jeux.iter().filter(|j| j.a_tag(t)).count();

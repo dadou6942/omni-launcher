@@ -43,7 +43,7 @@ impl App {
             ),
             interne(
                 coche(c.afficher_recents),
-                "Section « Joués récemment »",
+                "Bannière « Reprendre »",
                 etat(c.afficher_recents),
                 Interne::Reglage(Reglage::Recents),
             ),

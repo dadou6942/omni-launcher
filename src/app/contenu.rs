@@ -3,6 +3,14 @@
 use super::*;
 
 const ECART_TUILES: f32 = 14.0;
+
+/// Bannière « Reprendre » en tête de la bibliothèque.
+const HAUTEUR_REPRENDRE: f32 = 190.0;
+const MARGE_REPRENDRE: f32 = 26.0;
+const LARGEUR_JOUER: f32 = 140.0;
+const POLICE_REPRENDRE: f32 = 34.0;
+/// Voile posé sur l'image pour que le texte blanc reste lisible.
+const OPACITE_VOILE: u8 = 120;
 /// Place autour de l'image d'une tuile : marges latérales, et titre dessous.
 pub(super) const MARGE_TUILE: Vec2 = Vec2::new(24.0, 56.0);
 
@@ -120,16 +128,15 @@ impl App {
             .show(ui, |ui| {
                 let marge = egui::Margin::symmetric(theme::ESPACE_XL as i8, 0);
                 egui::Frame::new().inner_margin(marge).show(ui, |ui| {
+                    if accueil && self.bib.config.afficher_recents {
+                        self.reprendre(ui, actions);
+                    }
                     ui.horizontal(|ui| {
                         ui.heading(self.titre_page());
                         ui.label(RichText::new(format!("{} jeux", ids.len())).color(p.fg_muted));
                     });
                     ui.add_space(theme::ESPACE_M);
                     self.filtres(ui);
-
-                    if accueil && self.bib.config.afficher_recents {
-                        self.recents(ui, actions);
-                    }
 
                     if ids.is_empty() {
                         ui.add_space(theme::ESPACE_XXL);
@@ -150,6 +157,103 @@ impl App {
                     ui.add_space(theme::ESPACE_XL);
                 });
             });
+    }
+
+    /// Grande bannière du dernier jeu lancé, pour le relancer d'un clic.
+    fn reprendre(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        let Some(jeu) = self
+            .bib
+            .config
+            .recents(1)
+            .first()
+            .and_then(|&id| self.bib.jeu(id))
+            .cloned()
+        else {
+            return;
+        };
+        let p = theme::p();
+        let (rect, reponse) = ui.allocate_exact_size(
+            Vec2::new(ui.available_width(), HAUTEUR_REPRENDRE),
+            Sense::click(),
+        );
+        if ui.is_rect_visible(rect) {
+            let arrondi = CornerRadius::same(theme::RAYON_CARTE);
+            let image = jeu
+                .banniere
+                .as_deref()
+                .and_then(|f| self.icones.visuel(jeu.id, Genre::Banniere, f))
+                .or_else(|| {
+                    jeu.jaquette
+                        .as_deref()
+                        .and_then(|f| self.icones.visuel(jeu.id, Genre::Jaquette, f))
+                });
+            // Sur une image, texte clair sur un voile sombre ; sans image,
+            // les couleurs du thème, clair ou sombre.
+            let (encre, encre_douce) = match &image {
+                Some(t) => {
+                    let uv = icons::uv_couvrir(t.size_vec2(), rect.size());
+                    egui::Image::new(t)
+                        .uv(uv)
+                        .corner_radius(arrondi)
+                        .paint_at(ui, rect);
+                    ui.painter().rect_filled(
+                        rect,
+                        arrondi,
+                        Color32::from_black_alpha(OPACITE_VOILE),
+                    );
+                    (Color32::WHITE, Color32::from_gray(225))
+                }
+                None => {
+                    ui.painter().rect_filled(rect, arrondi, p.bg_menu);
+                    (p.fg, p.fg_muted)
+                }
+            };
+            let peintre = ui.painter_at(rect);
+            let gauche = rect.left_bottom() + Vec2::new(MARGE_REPRENDRE, -MARGE_REPRENDRE);
+            let meta = peintre.text(
+                gauche,
+                Align2::LEFT_BOTTOM,
+                resume_jeu(&jeu),
+                FontId::proportional(theme::POLICE_CORPS),
+                encre_douce,
+            );
+            let nom = peintre.text(
+                meta.left_top() - Vec2::new(0.0, theme::ESPACE_XS),
+                Align2::LEFT_BOTTOM,
+                &jeu.nom,
+                FontId::new(POLICE_REPRENDRE, theme::gras()),
+                encre,
+            );
+            peintre.text(
+                nom.left_top() - Vec2::new(0.0, theme::ESPACE_XS),
+                Align2::LEFT_BOTTOM,
+                "REPRENDRE",
+                FontId::new(theme::POLICE_PETITE, theme::gras()),
+                encre_douce,
+            );
+
+            let bouton = egui::Rect::from_min_size(
+                rect.right_bottom()
+                    - Vec2::new(
+                        MARGE_REPRENDRE + LARGEUR_JOUER,
+                        MARGE_REPRENDRE + theme::HAUTEUR_JOUER,
+                    ),
+                Vec2::new(LARGEUR_JOUER, theme::HAUTEUR_JOUER),
+            );
+            let jouer = egui::Button::new(
+                RichText::new("▶  Jouer")
+                    .size(theme::POLICE_SECTION)
+                    .strong()
+                    .color(Color32::from_gray(20)),
+            )
+            .fill(Color32::WHITE)
+            .corner_radius(CornerRadius::same((theme::HAUTEUR_JOUER / 2.0) as u8));
+            if ui.put(bouton, jouer).clicked() {
+                actions.push(Action::Lancer(jeu.id));
+            }
+        }
+        interactions_jeu(reponse, &jeu, actions);
+        ui.add_space(theme::ESPACE_XL);
     }
 
     fn sections_accueil(

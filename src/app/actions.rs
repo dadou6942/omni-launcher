@@ -104,6 +104,37 @@ impl App {
             0 => "Tous les jeux sont présents.".to_string(),
             n => format!("{n} jeu(x) introuvable(s)."),
         });
+        self.proposer_introuvables();
+    }
+
+    /// Met en file les jeux introuvables : chacun sera proposé, l'un après
+    /// l'autre, à la relocalisation ou au retrait dès que l'interface est
+    /// libre, plutôt que de rester affiché comme indisponible.
+    pub(super) fn proposer_introuvables(&mut self) {
+        let mut ids: Vec<u64> = self.bib.manquants.iter().copied().collect();
+        // `pop` sert le plus ancien jeu en premier.
+        ids.sort_unstable_by(|a, b| b.cmp(a));
+        self.introuvables_a_proposer = ids;
+    }
+
+    /// Ouvre le dialogue du prochain jeu introuvable de la file.
+    pub(super) fn proposer_introuvable_suivant(&mut self) {
+        if self.introuvables_a_proposer.is_empty() || !self.interface_libre() {
+            return;
+        }
+        while let Some(id) = self.introuvables_a_proposer.pop() {
+            if self.bib.manquants.contains(&id) && self.bib.jeu(id).is_some() {
+                self.dialogue = Some(Dialogue::Introuvable(id));
+                return;
+            }
+        }
+    }
+
+    /// « Plus tard » : plus aucun introuvable proposé jusqu'à la prochaine
+    /// vérification ou au prochain démarrage.
+    pub(super) fn reporter_introuvables(&mut self) {
+        self.dialogue = None;
+        self.introuvables_a_proposer.clear();
     }
 
     fn proposer_retrait_introuvables(&mut self) {

@@ -116,8 +116,17 @@ fn dialogue_supprimer(
     let jeux = &bibliotheque.jeux;
     let (id, cible) = (*id, cible.to_path_buf());
     ui.heading(RichText::new("Supprimer le jeu du disque").color(p.danger));
+    // Un jeu ajouté à la main ne perd que son exécutable.
+    let genre = if cible
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("exe"))
+    {
+        "Le fichier"
+    } else {
+        "Le dossier"
+    };
     ui.label(format!(
-        "Le dossier suivant de « {} » va être envoyé à la corbeille :",
+        "{genre} suivant de « {} » va être envoyé à la corbeille :",
         nom(&id, jeux)
     ));
     ui.add_space(4.0);
@@ -197,16 +206,25 @@ fn dialogue_introuvable(ui: &mut egui::Ui, bibliotheque: &Config, id: &mut u64, 
     if let Some(j) = jeux.iter().find(|j| j.id == id) {
         ui.label(RichText::new(j.exe.display().to_string()).color(p.fg_muted));
     }
-    ui.add_space(10.0);
+    ui.add_space(theme::ESPACE_S);
+    ui.label("S'il a été déplacé, indiquez son nouvel emplacement. Sinon, retirez-le du launcher.");
+    ui.add_space(theme::ESPACE_M);
     ui.horizontal(|ui| {
+        let localiser =
+            egui::Button::new(RichText::new("Localiser l'exécutable…").color(p.sur_accent()))
+                .fill(p.accent);
+        if ui.add(localiser).clicked() {
+            issue.action = Some(Box::new(move |app, _| app.relocaliser(id)));
+        }
         if ui.button("Retirer du launcher").clicked() {
             issue.action = Some(Box::new(move |app, _| app.retirer(id)));
         }
-        if ui.button("Localiser l'exécutable…").clicked() {
-            issue.action = Some(Box::new(move |app, _| app.relocaliser(id)));
-        }
-        if ui.button("Fermer").clicked() {
-            issue.fermer = true;
+        if ui
+            .button("Plus tard")
+            .on_hover_text("Ne plus demander pendant cette session")
+            .clicked()
+        {
+            issue.action = Some(Box::new(|app, _| app.reporter_introuvables()));
         }
     });
 }

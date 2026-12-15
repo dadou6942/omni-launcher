@@ -112,13 +112,21 @@ impl App {
         }
     }
 
-    pub(super) fn importer_revue(&mut self, candidats: Vec<Candidat>) {
-        let n = self.bib.importer_candidats(candidats);
+    /// Importe les jeux cochés, puis récupère d'elle-même jaquette et
+    /// bannière des nouveaux venus si une clé SteamGridDB est enregistrée.
+    pub(super) fn importer_revue(&mut self, candidats: Vec<Candidat>, ctx: &egui::Context) {
+        let ajoutes = self.bib.importer_candidats(candidats);
         self.sauver();
-        self.notifier(match n {
+        let images = self.completer_images_de(&ajoutes, ctx);
+        let bilan = match ajoutes.len() {
             0 => "Aucun jeu importé.".to_string(),
             1 => "1 jeu importé.".to_string(),
             n => format!("{n} jeux importés."),
+        };
+        self.notifier(if images {
+            format!("{bilan} Récupération des images…")
+        } else {
+            bilan
         });
     }
 
@@ -242,7 +250,7 @@ impl App {
 
         if importer {
             let candidats = self.revue.take().map(|r| r.candidats).unwrap_or_default();
-            self.importer_revue(candidats);
+            self.importer_revue(candidats, ctx);
         } else if fermer {
             self.revue = None;
         }

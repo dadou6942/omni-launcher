@@ -136,6 +136,8 @@ pub(super) enum Interne {
     ImportFusion,
     ImportRemplacer,
     FermerDialogue,
+    /// Ferme le jeu introuvable proposé et n'en propose plus d'autre.
+    IntrouvablesPlusTard,
     ModeBureau,
 }
 

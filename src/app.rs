@@ -207,6 +207,9 @@ pub struct App {
     selection: Option<u64>,
     /// Dernier jeu montré, le temps que le panneau se referme.
     detail_affiche: Option<u64>,
+    /// Jeux introuvables encore à proposer (relocaliser ou retirer), le
+    /// prochain en fin de liste.
+    introuvables_a_proposer: Vec<u64>,
     palette: Option<palette::EtatPalette>,
     aide_ouverte: bool,
     renommage: Option<Renommage>,
@@ -240,21 +243,26 @@ pub struct App {
 impl App {
     pub fn nouveau(ctx: &egui::Context) -> Self {
         let dossiers = Dossiers::detecter();
-        journal::initialiser(&dossiers.racine);
         journal::info(format_args!(
             "Démarrage {}, données dans {}",
             maj::VERSION_ACTUELLE,
             dossiers.racine.display()
         ));
-        let (config, illisible) = match Config::lire_fichier(&dossiers.config) {
+        let chargement = Config::lire_fichier(&dossiers.config);
+        let invalide = matches!(chargement, Chargement::Corrompue);
+        let (config, illisible) = match chargement {
             Chargement::Lue(config) => (config, None),
             Chargement::Absente | Chargement::Corrompue => (Config::default(), None),
             Chargement::Illisible(raison) => (Config::default(), Some(raison)),
         };
         theme::appliquer(ctx, config.theme, config.accent_perso);
-        // Copie de la configuration telle qu'elle était au premier lancement du jour.
-        let copie = sauvegarde::sauvegarde_du_jour(&dossiers);
-        let _ = journal::noter("Sauvegarde du jour", copie);
+        // Copie de la configuration telle qu'elle était au premier lancement du
+        // jour. Un fichier inutilisable n'en prend pas la place : il chasserait
+        // une bonne copie des plus anciennes.
+        if !invalide && illisible.is_none() {
+            let copie = sauvegarde::sauvegarde_du_jour(&dossiers);
+            let _ = journal::noter("Sauvegarde du jour", copie);
+        }
         // La taille de fenêtre mémorisée ne doit pas rouvrir en plein écran.
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
 
@@ -263,6 +271,10 @@ impl App {
         if let Some(raison) = illisible {
             app.bloquer_ecriture(raison);
         }
+        if invalide {
+            app.signaler_config_invalide();
+        }
+        app.proposer_introuvables();
         if app.bib.config.verifier_maj {
             app.chercher_maj(ctx, false);
         }
@@ -294,6 +306,7 @@ impl App {
             filtre_statut: None,
             selection: None,
             detail_affiche: None,
+            introuvables_a_proposer: Vec::new(),
             palette: None,
             aide_ouverte: false,
             renommage: None,
@@ -337,6 +350,17 @@ impl App {
              fermez puis relancez Omni Launcher."
         ));
         self.bib.ecriture_bloquee = Some(raison);
+    }
+
+    /// `config.json` était invalide : il a été mis de côté en `.bak` et la
+    /// session repart d'une bibliothèque vide. Sans ce message, l'utilisateur
+    /// recommencerait sa bibliothèque pendant que les bonnes copies
+    /// quotidiennes disparaissent une à une.
+    fn signaler_config_invalide(&mut self) {
+        self.notifier_erreur(
+            "config.json était invalide : il a été mis de côté en config.json.bak. \
+             Restaurez une copie depuis Paramètres, Sauvegardes.",
+        );
     }
 
     fn sauver(&mut self) {
@@ -475,7 +499,8 @@ fn puce(ui: &mut egui::Ui, texte: &str, actif: bool) -> egui::Response {
     ui.add(
         egui::Button::new(RichText::new(texte).color(encre))
             .fill(fond)
-            .corner_radius(CornerRadius::same(theme::RAYON_PILULE)),
+            .min_size(Vec2::new(0.0, theme::HAUTEUR_PUCE))
+            .corner_radius(CornerRadius::same((theme::HAUTEUR_PUCE / 2.0) as u8)),
     )
 }
 
@@ -561,6 +586,7 @@ impl eframe::App for App {
         self.suivre_visuels();
         self.suivre_lot();
         self.suivre_maj();
+        self.proposer_introuvable_suivant();
         let mut actions = Vec::new();
         self.raccourcis_clavier(&ctx, &mut actions);
         if self.mode_tv && (self.dialogue.is_none() || self.style_xmb()) {
@@ -664,6 +690,16 @@ mod tests {
     use super::*;
 
     use essais::{app_de_test, config_de_reference};
+
+    #[test]
+    fn une_config_invalide_est_signalee_avec_le_moyen_de_la_restaurer() {
+        let mut app = app_de_test("config_invalide", Config::default());
+        app.signaler_config_invalide();
+        let n = app.notification.as_ref().unwrap();
+        assert!(n.erreur);
+        assert!(n.texte.contains("config.json.bak"), "{}", n.texte);
+        assert!(n.texte.contains("Sauvegardes"), "{}", n.texte);
+    }
 
     #[test]
     fn une_erreur_n_est_pas_recouverte_dans_la_meme_image() {
@@ -800,6 +836,72 @@ mod tests {
         app.supprimer_tag_partout("coop");
         assert!(tags(&app).is_empty());
         assert!(Config::charger(&app.bib.dossiers.config).tags().is_empty());
+    }
+
+    fn candidat(exe: &str, nom: &str) -> Candidat {
+        Candidat {
+            exe: PathBuf::from(exe),
+            nom: nom.into(),
+            cible_suppression: PathBuf::from(exe).parent().unwrap().to_path_buf(),
+            coche: true,
+            groupe: nom.into(),
+            doublon: false,
+        }
+    }
+
+    #[test]
+    fn les_jeux_introuvables_sont_proposes_un_par_un() {
+        let mut app = app_de_test("introuvables_file", config_de_reference());
+        assert_eq!(app.bib.manquants.len(), 4);
+        app.proposer_introuvables();
+
+        // Rien ne s'ouvre par-dessus une autre fenêtre.
+        app.aide_ouverte = true;
+        app.proposer_introuvable_suivant();
+        assert!(app.dialogue.is_none());
+        app.aide_ouverte = false;
+
+        app.proposer_introuvable_suivant();
+        assert!(matches!(app.dialogue, Some(Dialogue::Introuvable(1))));
+        // Le dialogue ouvert n'est pas remplacé.
+        app.proposer_introuvable_suivant();
+        assert!(matches!(app.dialogue, Some(Dialogue::Introuvable(1))));
+
+        app.retirer(1);
+        app.dialogue = None;
+        app.proposer_introuvable_suivant();
+        assert!(matches!(app.dialogue, Some(Dialogue::Introuvable(2))));
+
+        app.reporter_introuvables();
+        app.proposer_introuvable_suivant();
+        assert!(app.dialogue.is_none(), "« Plus tard » vide la file");
+    }
+
+    #[test]
+    fn un_import_sans_cle_ne_lance_pas_la_recuperation_d_images() {
+        let mut app = app_de_test("import_sans_cle", config_de_reference());
+        app.cle_sgdb.clear();
+        let ctx = egui::Context::default();
+        app.importer_revue(vec![candidat("C:/absent/neuf/neuf.exe", "Neuf")], &ctx);
+        assert!(app.lot_visuels.is_none());
+        assert_eq!(app.notification.as_ref().unwrap().texte, "1 jeu importé.");
+    }
+
+    #[test]
+    fn seuls_les_jeux_importes_sont_completes() {
+        let mut app = app_de_test("import_cible", config_de_reference());
+        let ids = app.bib.importer_candidats(vec![
+            candidat("C:/absent/a/a.exe", "A"),
+            candidat("C:/absent/b/b.exe", "B"),
+        ]);
+        assert_eq!(ids, vec![5, 6]);
+        let vises: Vec<u64> = app
+            .jeux_incomplets(Some(&ids))
+            .iter()
+            .map(|j| j.0)
+            .collect();
+        assert_eq!(vises, vec![5, 6]);
+        assert_eq!(app.jeux_incomplets(None).len(), 6);
     }
 
     #[test]

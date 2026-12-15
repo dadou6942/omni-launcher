@@ -68,7 +68,7 @@ impl App {
         if ui
             .checkbox(
                 &mut self.bib.config.afficher_recents,
-                "Afficher la section « Joués récemment »",
+                "Afficher la bannière « Reprendre »",
             )
             .changed()
         {

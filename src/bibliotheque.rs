@@ -212,9 +212,9 @@ impl Bibliotheque {
         ajout
     }
 
-    /// Importe les candidats cochés d'un scan. Renvoie le nombre de jeux ajoutés.
-    pub fn importer_candidats(&mut self, candidats: Vec<Candidat>) -> usize {
-        let mut n = 0;
+    /// Importe les candidats cochés d'un scan. Renvoie les ids des jeux ajoutés.
+    pub fn importer_candidats(&mut self, candidats: Vec<Candidat>) -> Vec<u64> {
+        let mut ajoutes = Vec::new();
         for c in candidats.into_iter().filter(|c| c.coche) {
             if self.config.contient_exe(&c.exe) {
                 continue;
@@ -228,10 +228,10 @@ impl Bibliotheque {
             self.config
                 .jeux
                 .push(Jeu::nouveau(id, nom, c.exe, Some(c.cible_suppression)));
-            n += 1;
+            ajoutes.push(id);
         }
         self.verifier_manquants();
-        n
+        ajoutes
     }
 
     /// Exécutables de la bibliothèque, pour reconnaître les doublons d'un scan.
@@ -419,9 +419,7 @@ impl Bibliotheque {
 
     /// Garde-fous avant d'envoyer un dossier à la corbeille.
     pub fn verifier_suppression(&self, jeu: &Jeu) -> Result<PathBuf, String> {
-        let cible = jeu
-            .dossier_a_supprimer()
-            .ok_or("Impossible de déterminer le dossier du jeu.")?;
+        let cible = jeu.cible_corbeille();
 
         if !cible.exists() {
             return Err("Le dossier du jeu n'existe plus sur le disque.".into());
@@ -450,36 +448,8 @@ impl Bibliotheque {
             return Err("L'exécutable n'est pas dans le dossier ciblé.".into());
         }
 
-        let mut proteges: Vec<PathBuf> = vec![self.dossiers.racine.clone()];
-        if let Some(d) = std::env::current_exe()
-            .ok()
-            .and_then(|e| e.parent().map(Path::to_path_buf))
-        {
-            proteges.push(d);
-        }
-        for var in [
-            "USERPROFILE",
-            "HOME",
-            "PROGRAMFILES",
-            "PROGRAMFILES(X86)",
-            "WINDIR",
-            "PUBLIC",
-        ] {
-            if let Some(v) = std::env::var_os(var) {
-                proteges.push(PathBuf::from(v));
-            }
-        }
-        if let Some(d) = &self.config.dernier_dossier_scan {
-            proteges.push(d.clone());
-            proteges.push(scan::resoudre_racine(d));
-        }
-        let cle = cle_chemin(&cible);
-        for p in &proteges {
-            let cp = cle_chemin(p);
-            // Refus si la cible EST un dossier protégé ou le CONTIENT.
-            if cle == cp || cp.starts_with(&format!("{cle}\\")) {
-                return Err(format!("« {} » est un dossier protégé.", cible.display()));
-            }
+        if self.est_protege(&cible) {
+            return Err(format!("« {} » est un dossier protégé.", cible.display()));
         }
 
         // Un autre jeu de la bibliothèque partage-t-il ce dossier ?
@@ -493,6 +463,82 @@ impl Bibliotheque {
         }
         Ok(cible)
     }
+
+    /// `true` si `cible` est un dossier protégé, en contient un, ou se trouve
+    /// dans le dossier de Windows.
+    fn est_protege(&self, cible: &Path) -> bool {
+        let cle = cle_normalisee(cible);
+        let contient = |p: &Path| {
+            let cp = cle_normalisee(p);
+            cle == cp || cp.starts_with(&format!("{cle}\\"))
+        };
+        let dans = |p: &Path| cle.starts_with(&format!("{}\\", cle_normalisee(p)));
+
+        let windir = std::env::var_os("WINDIR").map(PathBuf::from);
+        if windir.as_deref().is_some_and(dans) {
+            return true;
+        }
+        self.dossiers_proteges().iter().any(|p| contient(p))
+    }
+
+    /// Dossiers qui ne doivent jamais partir à la corbeille, ni eux ni un de
+    /// leurs parents.
+    fn dossiers_proteges(&self) -> Vec<PathBuf> {
+        let mut proteges: Vec<PathBuf> = vec![self.dossiers.racine.clone()];
+        if let Some(d) = std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().map(Path::to_path_buf))
+        {
+            proteges.push(d);
+        }
+        for var in [
+            "USERPROFILE",
+            "HOME",
+            "PROGRAMFILES",
+            "PROGRAMFILES(X86)",
+            "PROGRAMDATA",
+            "APPDATA",
+            "LOCALAPPDATA",
+            "WINDIR",
+            "PUBLIC",
+            "ONEDRIVE",
+        ] {
+            if let Some(v) = std::env::var_os(var) {
+                proteges.push(PathBuf::from(v));
+            }
+        }
+        if let Some(profil) = std::env::var_os("USERPROFILE").map(PathBuf::from) {
+            proteges.extend(DOSSIERS_DU_PROFIL.iter().map(|d| profil.join(d)));
+        }
+        if let Some(d) = &self.config.dernier_dossier_scan {
+            proteges.push(d.clone());
+            proteges.push(scan::resoudre_racine(d));
+        }
+        proteges
+    }
+}
+
+/// Dossiers usuels du profil Windows, protégés de la suppression.
+const DOSSIERS_DU_PROFIL: [&str; 9] = [
+    "Desktop",
+    "Documents",
+    "Downloads",
+    "Pictures",
+    "Music",
+    "Videos",
+    "Saved Games",
+    "AppData",
+    "OneDrive",
+];
+
+/// Clé de comparaison d'un chemin sans `.` ni séparateur final : « C:\Jeux\ »
+/// et « C:\Jeux\. » désignent le même dossier que « C:\Jeux ».
+fn cle_normalisee(p: &Path) -> String {
+    let propre: PathBuf = p
+        .components()
+        .filter(|c| !matches!(c, Component::CurDir))
+        .collect();
+    cle_chemin(&propre).trim_end_matches('\\').to_string()
 }
 
 /// `true` si chaque terme (déjà en minuscules) figure dans le nom ou un tag.
@@ -916,5 +962,60 @@ mod tests {
         let jeu = b.jeu(1).unwrap().clone();
         let erreur = b.verifier_suppression(&jeu).unwrap_err();
         assert!(erreur.contains("protégé"), "{erreur}");
+    }
+
+    #[test]
+    fn jeu_ajoute_a_la_main_ne_met_que_son_exe_a_la_corbeille() {
+        // Un exe déposé dans Téléchargements : le dossier parent contient
+        // bien d'autres choses que le jeu.
+        let mut b = bib_test("manuel", &[("A", Statut::Aucun, false, None)]);
+        let dossier = b.dossiers.racine.join("Telechargements");
+        fs::create_dir_all(&dossier).unwrap();
+        let exe = dossier.join("jeu.exe");
+        fs::write(&exe, "x").unwrap();
+        fs::write(dossier.join("facture.pdf"), "x").unwrap();
+        b.config.jeux[0].exe = exe.clone();
+        b.config.jeux[0].cible_suppression = None;
+        let jeu = b.jeu(1).unwrap().clone();
+        assert_eq!(b.verifier_suppression(&jeu), Ok(exe));
+        // Le suivi du temps de jeu regarde toujours le dossier.
+        assert_eq!(jeu.dossier_jeu(), Some(dossier));
+    }
+
+    #[test]
+    fn suppression_refusee_pour_un_dossier_protege_ecrit_autrement() {
+        let mut b = bib_test("forme", &[("A", Statut::Aucun, false, None)]);
+        let racine = b.dossiers.racine.clone();
+        b.config.jeux[0].exe = racine.join("jeu.exe");
+        for forme in [
+            racine.join("."),
+            PathBuf::from(format!("{}\\", racine.display())),
+        ] {
+            b.config.jeux[0].cible_suppression = Some(forme.clone());
+            let jeu = b.jeu(1).unwrap().clone();
+            let erreur = b.verifier_suppression(&jeu).unwrap_err();
+            assert!(erreur.contains("protégé"), "{forme:?} : {erreur}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn suppression_refusee_dans_windows_et_les_dossiers_du_profil() {
+        let mut b = bib_test("systeme", &[("A", Statut::Aucun, false, None)]);
+        let windir = PathBuf::from(std::env::var_os("WINDIR").unwrap());
+        let profil = PathBuf::from(std::env::var_os("USERPROFILE").unwrap());
+        let cibles = [
+            windir.join("System32"),
+            profil.join("Downloads"),
+            profil.join("Documents"),
+            profil.join("Desktop"),
+        ];
+        for cible in cibles.into_iter().filter(|c| c.is_dir()) {
+            b.config.jeux[0].exe = cible.join("jeu.exe");
+            b.config.jeux[0].cible_suppression = Some(cible.clone());
+            let jeu = b.jeu(1).unwrap().clone();
+            let erreur = b.verifier_suppression(&jeu).unwrap_err();
+            assert!(erreur.contains("protégé"), "{cible:?} : {erreur}");
+        }
     }
 }

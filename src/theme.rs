@@ -16,11 +16,34 @@ pub const ESPACE_L: f32 = 16.0;
 pub const ESPACE_XL: f32 = 24.0;
 pub const ESPACE_XXL: f32 = 32.0;
 
+/// Marge intérieure des menus (clic droit, listes déroulantes) : 6 px par
+/// défaut dans egui, ce qui colle le texte aux bords.
+pub const MARGE_MENU: i8 = 10;
+/// Marge intérieure des fenêtres et boîtes de dialogue.
+pub const MARGE_FENETRE: i8 = 20;
+/// Écart vertical entre deux entrées de menu.
+pub const ECART_MENU: f32 = 4.0;
+/// Largeur minimale du menu d'un jeu.
+pub const LARGEUR_MENU_JEU: f32 = 250.0;
+
 /// Rayons d'arrondi.
 pub const RAYON_S: u8 = 6;
 pub const RAYON_M: u8 = 10;
 pub const RAYON_L: u8 = 14;
 pub const RAYON_PILULE: u8 = 18;
+/// Jaquettes de la grille.
+pub const RAYON_TUILE: u8 = 16;
+/// Grandes cartes : bannière « Reprendre ».
+pub const RAYON_CARTE: u8 = 22;
+
+/// Hauteur des commandes de la barre du haut (recherche, boutons).
+pub const HAUTEUR_COMMANDE: f32 = 44.0;
+/// Hauteur des boutons « Jouer ».
+pub const HAUTEUR_JOUER: f32 = 52.0;
+/// Hauteur des puces de filtre.
+pub const HAUTEUR_PUCE: f32 = 34.0;
+/// Police des libellés du rail et des petites légendes.
+pub const POLICE_MINUSCULE: f32 = 11.0;
 
 /// Tailles de police.
 pub const POLICE_PETITE: f32 = 12.5;
@@ -248,6 +271,9 @@ pub fn initialiser(ctx: &egui::Context) {
     ctx.global_style_mut(|s| {
         s.spacing.button_padding = egui::vec2(ESPACE_L, ESPACE_S);
         s.spacing.item_spacing = egui::vec2(ESPACE_M, ESPACE_S);
+        s.spacing.menu_margin = egui::Margin::same(MARGE_MENU);
+        s.spacing.window_margin = egui::Margin::same(MARGE_FENETRE);
+        s.spacing.menu_spacing = ECART_MENU;
         s.animation_time = DUREE_RAPIDE;
         s.spacing.scroll.bar_width = 8.0;
         s.text_styles.insert(
@@ -288,8 +314,8 @@ pub fn appliquer(ctx: &egui::Context, theme: Theme, accent_perso: Option<[u8; 3]
     v.faint_bg_color = pal.bg_menu;
     // Peu de bordures : les surfaces se distinguent par leur fond.
     v.window_stroke = Stroke::NONE;
-    v.window_corner_radius = CornerRadius::same(RAYON_L);
-    v.menu_corner_radius = CornerRadius::same(RAYON_M);
+    v.window_corner_radius = CornerRadius::same(RAYON_CARTE);
+    v.menu_corner_radius = CornerRadius::same(RAYON_TUILE);
     v.override_text_color = Some(pal.fg);
     v.selection.bg_fill = pal.accent.linear_multiply(0.35);
     v.selection.stroke = Stroke::new(1.0, pal.accent);
@@ -312,7 +338,7 @@ pub fn appliquer(ctx: &egui::Context, theme: Theme, accent_perso: Option<[u8; 3]
         &mut w.open,
         &mut w.noninteractive,
     ] {
-        etat.corner_radius = CornerRadius::same(RAYON_S);
+        etat.corner_radius = CornerRadius::same(RAYON_M);
     }
     w.noninteractive.bg_stroke = Stroke::new(1.0, pal.bg_btn);
 

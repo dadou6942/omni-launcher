@@ -40,14 +40,7 @@ impl App {
     }
 
     pub(super) fn raccourcis_bureau(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
-        let libre = self.dialogue.is_none()
-            && self.palette.is_none()
-            && !self.aide_ouverte
-            && self.scan.is_none()
-            && !self.lot_en_cours()
-            && self.revue.is_none()
-            && self.edition_visuels.is_none();
-        if !libre {
+        if !self.interface_libre() {
             return;
         }
         let saisie = ctx.memory(|m| m.focused().is_some());
@@ -103,18 +96,40 @@ impl App {
             self.raccourcis_bureau(ctx, actions);
         }
         if !deposes.is_empty() {
-            let (dossiers, fichiers): (Vec<PathBuf>, Vec<PathBuf>) =
-                deposes.into_iter().partition(|p| p.is_dir());
-            let exes: Vec<PathBuf> = fichiers
-                .into_iter()
-                .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")))
-                .collect();
-            if !exes.is_empty() {
-                self.ajouter_exes(exes);
-            }
-            if let Some(d) = dossiers.into_iter().next() {
-                self.lancer_scan(d, ctx);
-            }
+            self.deposer(deposes, ctx);
+        }
+    }
+
+    /// Aucune fenêtre ni tâche ne réclame l'attention de l'utilisateur.
+    pub(super) fn interface_libre(&self) -> bool {
+        self.dialogue.is_none()
+            && self.palette.is_none()
+            && !self.aide_ouverte
+            && self.scan.is_none()
+            && !self.lot_en_cours()
+            && self.revue.is_none()
+            && self.edition_visuels.is_none()
+    }
+
+    /// Fichiers ou dossier glissés sur la fenêtre. Refusés tant qu'une fenêtre
+    /// est ouverte : un scan remplacerait la revue en cours et ses noms
+    /// corrigés, un exe ajouté disparaîtrait sous un import par remplacement.
+    fn deposer(&mut self, deposes: Vec<PathBuf>, ctx: &egui::Context) {
+        if !self.interface_libre() {
+            self.notifier("Fermez la fenêtre en cours avant de déposer des fichiers.");
+            return;
+        }
+        let (dossiers, fichiers): (Vec<PathBuf>, Vec<PathBuf>) =
+            deposes.into_iter().partition(|p| p.is_dir());
+        let exes: Vec<PathBuf> = fichiers
+            .into_iter()
+            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")))
+            .collect();
+        if !exes.is_empty() {
+            self.ajouter_exes(exes);
+        }
+        if let Some(d) = dossiers.into_iter().next() {
+            self.lancer_scan(d, ctx);
         }
     }
 
@@ -126,5 +141,27 @@ impl App {
                 self.commande_tv(c, ctx, actions);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::essais::{app_de_test, config_de_reference};
+    use super::*;
+
+    #[test]
+    fn un_fichier_depose_sous_une_fenetre_ouverte_est_refuse() {
+        let mut app = app_de_test("depot_modale", config_de_reference());
+        let avant = app.bib.config.jeux.len();
+        app.dialogue = Some(Dialogue::SupprimerTag("Coop".into()));
+        let exe = std::env::temp_dir().join("omni_depot_modale.exe");
+        app.deposer(vec![exe.clone()], &egui::Context::default());
+        assert_eq!(app.bib.config.jeux.len(), avant);
+        let n = app.notification.as_ref().unwrap();
+        assert!(n.texte.starts_with("Fermez la fenêtre"), "{}", n.texte);
+
+        app.dialogue = None;
+        app.deposer(vec![exe], &egui::Context::default());
+        assert_eq!(app.bib.config.jeux.len(), avant + 1);
     }
 }

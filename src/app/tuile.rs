@@ -91,7 +91,7 @@ impl App {
         texture: Option<egui::TextureHandle>,
     ) {
         let p = theme::p();
-        let arrondi = CornerRadius::same(theme::RAYON_M);
+        let arrondi = CornerRadius::same(theme::RAYON_TUILE);
         match texture {
             Some(t) => {
                 let uv = icons::uv_couvrir(t.size_vec2(), zone.size());
@@ -174,9 +174,20 @@ impl App {
         let survol = reponse.hovered() || reponse.context_menu_opened();
         let peintre = ui.painter_at(rect.expand(2.0));
 
-        let arrondi = CornerRadius::same(theme::RAYON_M);
+        let zone_icone = egui::Rect::from_min_size(
+            rect.min + Vec2::new(12.0, 10.0),
+            Vec2::new(cote, taille.y - contenu::MARGE_TUILE.y),
+        );
+        // Sélection et survol : un contour autour de l'image, qui ne déplace rien.
+        let contour = zone_icone.expand(ECART_CONTOUR);
+        let arrondi = CornerRadius::same(theme::RAYON_TUILE + ECART_CONTOUR as u8);
         if self.selection == Some(id) {
-            peintre.rect_filled(rect, arrondi, p.accent.gamma_multiply(0.14));
+            peintre.rect_stroke(
+                contour,
+                arrondi,
+                Stroke::new(EPAISSEUR_CONTOUR, p.accent),
+                egui::StrokeKind::Outside,
+            );
         } else {
             let survol_anime = ui.ctx().animate_bool_with_time(
                 reponse.id.with("survol"),
@@ -184,14 +195,14 @@ impl App {
                 theme::DUREE_RAPIDE,
             );
             if survol_anime > 0.0 {
-                peintre.rect_filled(rect, arrondi, p.bg_tuile_hover.gamma_multiply(survol_anime));
+                peintre.rect_stroke(
+                    contour,
+                    arrondi,
+                    Stroke::new(EPAISSEUR_CONTOUR, p.fg_muted.gamma_multiply(survol_anime)),
+                    egui::StrokeKind::Outside,
+                );
             }
         }
-
-        let zone_icone = egui::Rect::from_min_size(
-            rect.min + Vec2::new(12.0, 10.0),
-            Vec2::new(cote, taille.y - contenu::MARGE_TUILE.y),
-        );
         if self.bib.config.affichage == Affichage::Jaquettes {
             self.dessiner_jaquette(ui, &jeu, zone_icone, manquant);
         } else {
@@ -203,37 +214,105 @@ impl App {
             jeu.statut,
         );
 
-        // Nom (ou champ de renommage)
+        // Nom (ou champ de renommage), puis une ligne d'informations.
         let zone_nom = egui::Rect::from_min_max(
-            egui::pos2(rect.left() + 4.0, zone_icone.bottom() + 6.0),
-            egui::pos2(rect.right() - 4.0, rect.bottom()),
+            egui::pos2(
+                zone_icone.left() + 2.0,
+                zone_icone.bottom() + theme::ESPACE_S + 2.0,
+            ),
+            egui::pos2(zone_icone.right(), rect.bottom()),
         );
 
         let en_renommage = self.renommage.as_ref().is_some_and(|r| r.id == id);
         if en_renommage {
             let zone = egui::Rect::from_min_size(zone_nom.min, Vec2::new(zone_nom.width(), 28.0));
-            self.champ_renommage(ui, zone, Align2::CENTER_CENTER, actions);
+            self.champ_renommage(ui, zone, Align2::LEFT_CENTER, actions);
         } else {
-            let mut job = egui::text::LayoutJob::simple(
-                jeu.nom.clone(),
+            let nom = texte_tronque(
+                ui,
+                &jeu.nom,
                 FontId::new(theme::POLICE_LISTE, theme::gras()),
                 if manquant { p.fg_muted } else { p.fg },
                 zone_nom.width(),
             );
-            job.halign = egui::Align::Center;
-            job.wrap.max_rows = 2;
-            job.wrap.break_anywhere = false;
-            job.wrap.overflow_character = Some('…');
-            let galley = ui.painter().layout_job(job);
+            let hauteur_nom = nom.size().y;
+            peintre.galley(zone_nom.left_top(), nom, p.fg);
+            let (infos, couleur) = if manquant {
+                ("Introuvable".to_string(), p.danger)
+            } else {
+                (infos_tuile(&jeu), p.fg_muted)
+            };
+            let infos = texte_tronque(
+                ui,
+                &infos,
+                FontId::proportional(theme::POLICE_PETITE),
+                couleur,
+                zone_nom.width(),
+            );
             peintre.galley(
-                egui::pos2(zone_nom.center().x, zone_nom.top()),
-                galley,
-                p.fg,
+                zone_nom.left_top() + Vec2::new(0.0, hauteur_nom + 2.0),
+                infos,
+                couleur,
             );
         }
 
         interactions_jeu(reponse, &jeu, actions);
     }
+}
+
+/// Menu d'un jeu façon « Console » : entrées hautes, texte décollé des bords,
+/// survol arrondi.
+fn style_menu(ui: &mut egui::Ui) {
+    let s = ui.spacing_mut();
+    s.button_padding = Vec2::new(theme::ESPACE_M, PADDING_ENTREE_MENU);
+    s.item_spacing.y = theme::ESPACE_XS / 2.0;
+    let w = &mut ui.visuals_mut().widgets;
+    for etat in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
+        etat.corner_radius = CornerRadius::same(theme::RAYON_M);
+    }
+}
+
+/// Marge verticale d'une entrée de menu : environ 40 px de haut au total.
+const PADDING_ENTREE_MENU: f32 = 10.0;
+
+/// Écart et épaisseur du contour de sélection autour d'une jaquette.
+const ECART_CONTOUR: f32 = 4.0;
+const EPAISSEUR_CONTOUR: f32 = 3.0;
+
+/// Une ligne de texte coupée par « … » si elle dépasse `largeur`.
+fn texte_tronque(
+    ui: &egui::Ui,
+    texte: &str,
+    police: FontId,
+    couleur: Color32,
+    largeur: f32,
+) -> std::sync::Arc<egui::Galley> {
+    ui.painter().layout_job(ligne_tronquee(
+        texte.to_string(),
+        police,
+        couleur,
+        largeur,
+        true,
+    ))
+}
+
+/// « 9 h · terminé », « jamais lancé » : sous le nom d'une jaquette.
+pub(super) fn infos_tuile(jeu: &Jeu) -> String {
+    let mut parties = Vec::new();
+    if jeu.temps_jeu > 0 {
+        parties.push(stats::duree(jeu.temps_jeu));
+    }
+    if jeu.statut != Statut::Aucun {
+        parties.push(jeu.statut.libelle().to_lowercase());
+    }
+    if parties.is_empty() {
+        return if jeu.nb_lancements == 0 {
+            "jamais lancé".to_string()
+        } else {
+            "pas de temps mesuré".to_string()
+        };
+    }
+    parties.join(" · ")
 }
 
 /// « 12 h 30 de jeu · 23 lancements · joué hier »
@@ -341,11 +420,16 @@ pub(super) fn entrees_modifier(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<A
 pub(super) fn menu_jeu(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) {
     let p = theme::p();
     let id = jeu.id;
-    ui.set_min_width(230.0);
+    ui.set_min_width(theme::LARGEUR_MENU_JEU);
+    style_menu(ui);
+    ui.add_space(theme::ESPACE_XS);
     ui.label(RichText::new(&jeu.nom).strong().color(p.accent));
     ui.label(RichText::new(resume_jeu(jeu)).small().color(p.fg_muted));
     ui.separator();
-    if ui.button("▶  Lancer").clicked() {
+    if ui
+        .add(egui::Button::new("▶  Lancer").shortcut_text("Entrée"))
+        .clicked()
+    {
         actions.push(Action::Lancer(id));
         ui.close();
     }

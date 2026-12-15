@@ -23,8 +23,8 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Vue liste (nom, tags, statut, temps de jeu, dernier lancement) | Menu de vue | [x] | n/a |
 | Colonnes de liste masquées quand la fenêtre rétrécit | Vue liste | [~] | n/a |
 | Section Favoris en tête de bibliothèque | Bibliothèque | [x] | [x] |
-| Section « Joués récemment » | Bibliothèque | [x] | [~] |
-| Masquer « Joués récemment » | Paramètres | [~] | [~] |
+| Bannière « Reprendre » : dernier jeu lancé, bouton Jouer | Bibliothèque | [x] | [~] |
+| Masquer la bannière « Reprendre » | Paramètres | [~] | [~] |
 | Taille des tuiles réglable (90 à 220 px) | Paramètres | [~] | [~] |
 | Compteur de jeux | En-tête | [x] | [~] |
 | Bibliothèque vide : message et boutons d'ajout | Bibliothèque | [~] | [~] |
@@ -50,6 +50,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Ajouter un ou plusieurs `.exe` | Bouton | [~] | [~] |
 | Glisser-déposer de `.exe` | Fenêtre | [~] | n/a |
 | Glisser-déposer d'un dossier (lance le scan) | Fenêtre | [~] | n/a |
+| Glisser-déposer refusé tant qu'une fenêtre est ouverte | Fenêtre | [~] | n/a |
 | Scanner un dossier | Bouton, Paramètres | [~] | [x] |
 | Progression du scan et annulation | Fenêtre de scan | [~] | [~] |
 | Bibliothèque Steam reconnue (`steamapps\common`) | Scan | [~] | [~] |
@@ -58,7 +59,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Exe principal pré-coché | Revue du scan | [~] | [x] |
 | Revue : tout cocher, tout décocher, uniquement les principaux | Revue du scan | [~] | [x] |
 | Revue : corriger les noms avant import | Revue du scan | [~] | [~] |
-| Re-scanner le dernier dossier | Paramètres | [~] | [x] |
+| Re-scanner le dernier dossier | Barre du haut, Paramètres | [x] | [x] |
 | Dernier dossier scanné affiché | Paramètres | [~] | [~] |
 
 ### Actions sur un jeu
@@ -77,7 +78,9 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Retirer du launcher, avec confirmation | Menu du jeu | [~] | [~] |
 | Supprimer du disque vers la corbeille, avec confirmation | Menu du jeu | [~] | [~] |
 | Garde-fous de suppression et message de refus | Menu du jeu | [~] | [~] |
-| Jeu introuvable : localiser, retirer ou fermer | Au lancement | [~] | [~] |
+| Jeu ajouté à la main : seul son exe part à la corbeille | Menu du jeu | [~] | [~] |
+| Dossiers du profil (Téléchargements, Documents…) et de Windows protégés | Menu du jeu | [~] | [~] |
+| Jeu introuvable : localiser, retirer ou plus tard | Démarrage, vérification, lancement | [x] | [~] |
 | Vérifier les jeux introuvables | Paramètres | [~] | [~] |
 | Retirer tous les introuvables, avec confirmation | Paramètres | [~] | [~] |
 
@@ -109,6 +112,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Retirer une jaquette ou une bannière | Jaquette et bannière | [~] | [~] |
 | Clé SteamGridDB, lien pour en obtenir une | Paramètres | [~] | [~] |
 | Récupération groupée avec progression et annulation | Paramètres | [~] | [~] |
+| Jaquette et bannière récupérées après un scan, si une clé est enregistrée | Revue du scan | [~] | [~] |
 | 7 thèmes avec aperçu | Paramètres | [~] | [~] |
 | Couleur d'accent libre et retour à celle du thème | Paramètres | [~] | [~] |
 
@@ -119,6 +123,10 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | `config.json` unique, écriture atomique | Automatique | [~] | [~] |
 | Migration depuis les anciennes versions | Automatique | [x] | [x] |
 | Fichier corrompu mis de côté (`.bak`) | Automatique | [~] | [~] |
+| Fichier corrompu signalé au démarrage, sans copie quotidienne | Notification | [~] | [~] |
+| Fichier enregistré par le Bloc-notes (BOM) accepté | Automatique | [~] | [~] |
+| Une seule instance par dossier de données | Automatique | [~] | [~] |
+| Plantage noté dans le journal | Automatique | [~] | [~] |
 | Noms d'images importés validés | Automatique | [~] | [~] |
 | Mode portable, repli sur `%APPDATA%` | Automatique | [~] | [~] |
 | Copie quotidienne, 10 conservées | Automatique | [~] | [~] |
@@ -161,10 +169,11 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 
 ### Mode bureau
 
-- [x] Barre latérale repliable : Bibliothèque, Récents, Favoris, Collections, Paramètres
+- [x] Barre latérale repliable en rail d'icônes (Ctrl+B) : Bibliothèque, Récents, Favoris, Collections, Paramètres
 - [x] Recherche toujours visible
 - [x] Palette de commandes `Ctrl+K` avec toutes les actions
 - [x] Panneau de détail du jeu : lancer, ouvrir le dossier, modifier, retirer
+- [x] Panneau de détail toujours en place (fenêtre assez large) : la grille ne bouge plus au clic
 - [~] Doublons signalés dans l'aperçu du scan (aujourd'hui ils sont masqués)
 - [x] Raccourcis clavier documentés dans l'interface
 

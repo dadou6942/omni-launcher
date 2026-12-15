@@ -91,7 +91,7 @@
   🔄 | Re-scanner le dernier dossier | Aucun dossier scanné | Rescanner
   ☰ | Trier par | Nom | Ouvrir(Tri)
   ☰ | Taille des tuiles | 140 px | Ouvrir(TaillesTuile)
-  ● | Section « Joués récemment » | Activé | Reglage(Recents)
+  ● | Bannière « Reprendre » | Activé | Reglage(Recents)
   ● | Fermer le launcher à la fin de la partie | En mode bureau uniquement | Reglage(FermerFin)
   ✔ | Vérifier les jeux introuvables |  | VerifierIntrouvables
   🗑 | Retirer les jeux introuvables |  | RetirerIntrouvables
