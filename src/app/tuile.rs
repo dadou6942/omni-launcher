@@ -338,7 +338,7 @@ pub(super) fn couleur_statut(statut: Statut) -> Color32 {
     match statut {
         Statut::Aucun | Statut::AJouer => p.fg_muted,
         Statut::EnCours => p.accent,
-        Statut::Termine => Color32::from_rgb(80, 190, 120),
+        Statut::Termine => p.termine,
         Statut::Abandonne => p.danger,
     }
 }

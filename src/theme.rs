@@ -96,6 +96,8 @@ pub struct Palette {
     pub fg_muted: Color32,
     pub bordure: Color32,
     pub danger: Color32,
+    /// Vert du statut « Terminé », lisible sur les fonds de ce thème.
+    pub termine: Color32,
     pub clair: bool,
 }
 
@@ -119,9 +121,10 @@ const OMNI: Palette = Palette {
     bg_menu: rgb(0x1a1a1a),
     accent: rgb(0xdeff9a),
     fg: Color32::WHITE,
-    fg_muted: rgb(0x888888),
+    fg_muted: rgb(0x929292),
     bordure: rgb(0x4a4a4a),
     danger: rgb(0xff7a7a),
+    termine: rgb(0x50be78),
     clair: false,
 };
 
@@ -136,6 +139,7 @@ const OLED_NOIR: Palette = Palette {
     fg_muted: rgb(0x8a8a8a),
     bordure: rgb(0x333333),
     danger: rgb(0xff6b6b),
+    termine: rgb(0x50be78),
     clair: false,
 };
 
@@ -147,9 +151,10 @@ const NORD: Palette = Palette {
     bg_menu: rgb(0x3b4252),
     accent: rgb(0x88c0d0),
     fg: rgb(0xeceff4),
-    fg_muted: rgb(0xa3abbd),
+    fg_muted: rgb(0xb6bdcb),
     bordure: rgb(0x4c566a),
     danger: rgb(0xd57780),
+    termine: rgb(0x5cc381),
     clair: false,
 };
 
@@ -161,9 +166,10 @@ const DRACULA: Palette = Palette {
     bg_menu: rgb(0x21222c),
     accent: rgb(0xbd93f9),
     fg: rgb(0xf8f8f2),
-    fg_muted: rgb(0x949bc4),
+    fg_muted: rgb(0xb1b6d4),
     bordure: rgb(0x5a5e78),
     danger: rgb(0xff5555),
+    termine: rgb(0x50be78),
     clair: false,
 };
 
@@ -175,9 +181,10 @@ const CATPPUCCIN: Palette = Palette {
     bg_menu: rgb(0x181825),
     accent: rgb(0xf5c2e7),
     fg: rgb(0xcdd6f4),
-    fg_muted: rgb(0x9399b2),
+    fg_muted: rgb(0x959bb4),
     bordure: rgb(0x45475a),
     danger: rgb(0xf38ba8),
+    termine: rgb(0x50be78),
     clair: false,
 };
 
@@ -192,6 +199,7 @@ const SYNTHWAVE: Palette = Palette {
     fg_muted: rgb(0xa592cc),
     bordure: rgb(0x4a3a80),
     danger: rgb(0xff6b6b),
+    termine: rgb(0x50be78),
     clair: false,
 };
 
@@ -206,6 +214,7 @@ const CLAIR: Palette = Palette {
     fg_muted: rgb(0x5f6470),
     bordure: rgb(0xc5c9d2),
     danger: rgb(0xd03030),
+    termine: rgb(0x317449),
     clair: true,
 };
 
@@ -389,6 +398,70 @@ fn charger_polices(ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Luminance relative d'une couleur sRGB (WCAG 2.1).
+    fn luminance(c: Color32) -> f32 {
+        let lin = |v: u8| {
+            let v = v as f32 / 255.0;
+            if v <= 0.03928 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+    }
+
+    /// Rapport de contraste WCAG entre deux couleurs, de 1 à 21.
+    fn contraste(a: Color32, b: Color32) -> f32 {
+        let (la, lb) = (luminance(a), luminance(b));
+        (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+    }
+
+    /// Seuil WCAG AA pour du texte courant.
+    const CONTRASTE_MIN: f32 = 4.5;
+
+    #[test]
+    fn le_texte_courant_et_attenue_est_lisible_sur_les_fonds_de_chaque_theme() {
+        for t in TOUS {
+            let p = palette_de(t);
+            let fonds = [
+                ("principal", p.bg_main),
+                ("bouton", p.bg_btn),
+                ("tuile survolée", p.bg_tuile_hover),
+                ("menu", p.bg_menu),
+            ];
+            for (nom_fond, fond) in fonds {
+                for (texte, couleur) in [("texte", p.fg), ("texte atténué", p.fg_muted)] {
+                    let c = contraste(couleur, fond);
+                    assert!(
+                        c >= CONTRASTE_MIN,
+                        "thème {} : {texte} sur {nom_fond} = {c:.2}",
+                        nom(t)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn le_vert_termine_est_lisible_sur_chaque_theme() {
+        for t in TOUS {
+            let p = palette_de(t);
+            for (nom_fond, fond) in [
+                ("principal", p.bg_main),
+                ("tuile survolée", p.bg_tuile_hover),
+                ("menu", p.bg_menu),
+            ] {
+                let c = contraste(p.termine, fond);
+                assert!(
+                    c >= CONTRASTE_MIN,
+                    "thème {} : « Terminé » sur {nom_fond} = {c:.2}",
+                    nom(t)
+                );
+            }
+        }
+    }
 
     #[test]
     fn texte_lisible_sur_accent() {
