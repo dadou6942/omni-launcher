@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const TAILLE_TUILE_MIN: f32 = 90.0;
@@ -597,8 +598,48 @@ impl Config {
     /// Écriture atomique : fichier temporaire puis renommage, pour ne jamais
     /// laisser un JSON à moitié écrit en cas de coupure.
     pub fn sauvegarder(&self, chemin: &Path) -> std::io::Result<()> {
-        let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
+        let json = if self.a_un_chemin_non_utf8() {
+            // serde refuse un chemin qui n'est pas de l'UTF-8 : un seul jeu ferait
+            // échouer l'enregistrement de toute la bibliothèque.
+            serde_json::to_string_pretty(&self.avec_chemins_utf8())
+        } else {
+            serde_json::to_string_pretty(self)
+        }
+        .map_err(std::io::Error::other)?;
         ecrire_atomiquement(chemin, json.as_bytes())
+    }
+
+    fn a_un_chemin_non_utf8(&self) -> bool {
+        let invalide = |p: &Path| p.to_str().is_none();
+        self.dernier_dossier_scan.as_deref().is_some_and(invalide)
+            || self
+                .jeux
+                .iter()
+                .any(|j| invalide(&j.exe) || j.cible_suppression.as_deref().is_some_and(invalide))
+    }
+
+    /// Copie dont les chemins non UTF-8 sont convertis avec perte (caractère de
+    /// remplacement) : le jeu concerné paraîtra introuvable, sans plus. Signalé
+    /// une seule fois par session au journal.
+    fn avec_chemins_utf8(&self) -> Config {
+        static SIGNALE: AtomicBool = AtomicBool::new(false);
+        let converti = |p: &Path| PathBuf::from(p.to_string_lossy().into_owned());
+        let mut copie = self.clone();
+        for j in &mut copie.jeux {
+            if j.exe.to_str().is_none() && !SIGNALE.swap(true, Ordering::Relaxed) {
+                journal::erreur(
+                    "Enregistrement",
+                    format!(
+                        "le chemin de «\u{a0}{}\u{a0}» n'est pas de l'UTF-8 : converti avec perte",
+                        j.nom
+                    ),
+                );
+            }
+            j.exe = converti(&j.exe);
+            j.cible_suppression = j.cible_suppression.as_deref().map(converti);
+        }
+        copie.dernier_dossier_scan = copie.dernier_dossier_scan.as_deref().map(converti);
+        copie
     }
 
     /// Sécurité si le fichier a été édité à la main : deux jeux au même
@@ -1208,6 +1249,45 @@ mod tests {
         c.sauvegarder(&d.config).unwrap();
         assert!(!d.config.with_extension("json.tmp").exists());
         assert!(Config::depuis_json(&fs::read_to_string(&d.config).unwrap()).is_ok());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Chemin Windows qui n'est pas de l'UTF-8 valide (substitut isolé).
+    #[cfg(windows)]
+    fn chemin_non_utf8() -> PathBuf {
+        use std::os::windows::ffi::OsStringExt;
+        let mut large: Vec<u16> = "C:\\Jeux\\".encode_utf16().collect();
+        large.extend([0xD800, u16::from(b'a')]);
+        PathBuf::from(std::ffi::OsString::from_wide(&large))
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn un_chemin_non_utf8_n_empeche_pas_d_enregistrer_les_autres_jeux() {
+        let dir = std::env::temp_dir().join(format!("omni_test_utf8_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let d = Dossiers::depuis_racine(dir.clone());
+        let mut c = Config::default();
+        let (bon, mauvais) = (c.nouvel_id(), c.nouvel_id());
+        c.jeux.push(Jeu::nouveau(
+            bon,
+            "Bon".into(),
+            PathBuf::from("C:/Jeux/bon.exe"),
+            Some(PathBuf::from("C:/Jeux")),
+        ));
+        c.jeux.push(Jeu::nouveau(
+            mauvais,
+            "Mauvais".into(),
+            chemin_non_utf8(),
+            Some(chemin_non_utf8()),
+        ));
+
+        c.sauvegarder(&d.config)
+            .expect("la bibliothèque s'enregistre");
+        let relue = Config::depuis_json(&fs::read_to_string(&d.config).unwrap()).unwrap();
+        assert_eq!(relue.jeux.len(), 2);
+        assert_eq!(relue.jeux[0].exe, PathBuf::from("C:/Jeux/bon.exe"));
+        assert!(relue.jeux[1].exe.to_string_lossy().contains('\u{fffd}'));
         let _ = fs::remove_dir_all(&dir);
     }
 
