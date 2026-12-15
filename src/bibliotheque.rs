@@ -914,6 +914,25 @@ mod tests {
             "activite_par_jour : {:?} par appel",
             chrono.elapsed() / TOURS
         );
+        // Une image dessine ~60 tuiles visibles : chacune cherche son jeu, puis le clone.
+        let visibles: Vec<u64> = (0..60).map(|i| 900 + i as u64).collect();
+        let chrono = std::time::Instant::now();
+        for _ in 0..TOURS {
+            for &id in &visibles {
+                std::hint::black_box(b.jeu(id));
+            }
+        }
+        println!("60 × jeu(id) : {:?} par image", chrono.elapsed() / TOURS);
+        let chrono = std::time::Instant::now();
+        for _ in 0..TOURS {
+            for &id in &visibles {
+                std::hint::black_box(b.jeu(id).cloned());
+            }
+        }
+        println!(
+            "60 × jeu(id).cloned() : {:?} par image",
+            chrono.elapsed() / TOURS
+        );
         let chrono = std::time::Instant::now();
         for _ in 0..10 {
             b.sauver().unwrap();
