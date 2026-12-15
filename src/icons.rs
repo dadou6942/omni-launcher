@@ -22,6 +22,12 @@ const BANNIERE_MAX: (u32, u32) = (960, 310);
 const GRANDE_JAQUETTE_MAX: (u32, u32) = (600, 900);
 /// Grandes jaquettes gardées en mémoire vidéo.
 const GRANDES_JAQUETTES_MAX: usize = 12;
+/// Mémoire vidéo réservée aux icônes, jaquettes et bannières de taille normale.
+/// Au-delà, les moins récemment affichées repartent : elles reviennent depuis
+/// le cache disque en quelques millisecondes quand on les revoit.
+const TEXTURES_MAX_OCTETS: usize = 160 * 1024 * 1024;
+/// Une texture vue depuis moins d'images que cela n'est jamais retirée.
+const IMAGES_PROTEGEES: u64 = 3;
 
 /// Les différentes images d'un jeu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -103,6 +109,12 @@ pub struct ChargeurIcones {
     generations: HashMap<Cle, u32>,
     /// Grandes jaquettes chargées, de la plus ancienne à la plus récente.
     grandes: VecDeque<u64>,
+    /// Numéro de l'image en cours : `recevoir` est appelé une fois par image.
+    image_courante: u64,
+    /// Dernière image où chaque texture normale a été demandée.
+    derniere_vue: HashMap<Cle, u64>,
+    /// Budget de mémoire des textures normales.
+    budget_octets: usize,
     dossier_icones: PathBuf,
     dossier_jaquettes: PathBuf,
 }
@@ -163,6 +175,9 @@ impl ChargeurIcones {
             etats: HashMap::new(),
             generations: HashMap::new(),
             grandes: VecDeque::new(),
+            image_courante: 0,
+            derniere_vue: HashMap::new(),
+            budget_octets: TEXTURES_MAX_OCTETS,
             dossier_icones: dossiers.icones.clone(),
             dossier_jaquettes: dossiers.jaquettes.clone(),
         }
@@ -170,6 +185,8 @@ impl ChargeurIcones {
 
     /// Récupère les icônes décodées et les envoie au GPU. À appeler à chaque frame.
     pub fn recevoir(&mut self, ctx: &egui::Context) {
+        self.image_courante += 1;
+        let mut nouvelle = false;
         while let Ok(r) = self.reception.try_recv() {
             if self.generations.get(&r.cle).copied().unwrap_or(0) != r.generation {
                 continue; // Réponse obsolète (image changée entre-temps).
@@ -182,11 +199,72 @@ impl ChargeurIcones {
                 )),
                 None => Etat::Echec,
             };
+            nouvelle |= matches!(etat, Etat::Pret(_));
             self.etats.insert(r.cle, etat);
+            self.derniere_vue.insert(r.cle, self.image_courante);
             if r.cle.2 == Taille::Grande {
                 self.retenir_grande(r.cle.0);
             }
         }
+        if nouvelle {
+            self.evincer_les_plus_anciennes();
+        }
+    }
+
+    /// Mémoire des textures de taille normale : largeur x hauteur x 4 octets.
+    fn octets_normales(&self) -> usize {
+        self.etats
+            .iter()
+            .filter(|(cle, _)| cle.2 == Taille::Normale)
+            .filter_map(|(_, etat)| match etat {
+                Etat::Pret(t) => Some(t.byte_size()),
+                _ => None,
+            })
+            .sum()
+    }
+
+    /// Libère les textures normales les moins récemment demandées tant que le
+    /// budget est dépassé. Celles vues à l'instant ne sont jamais touchées : si
+    /// l'écran en montre plus que le budget, il vaut mieux le dépasser que
+    /// recharger les mêmes images à chaque image.
+    fn evincer_les_plus_anciennes(&mut self) {
+        let mut total = self.octets_normales();
+        if total <= self.budget_octets {
+            return;
+        }
+        let limite = self.image_courante.saturating_sub(IMAGES_PROTEGEES);
+        let mut candidates: Vec<(u64, Cle, usize)> = self
+            .etats
+            .iter()
+            .filter(|(cle, _)| cle.2 == Taille::Normale)
+            .filter_map(|(cle, etat)| match etat {
+                Etat::Pret(t) => Some((
+                    self.derniere_vue.get(cle).copied().unwrap_or(0),
+                    *cle,
+                    t.byte_size(),
+                )),
+                _ => None,
+            })
+            .filter(|(vue, _, _)| *vue <= limite)
+            .collect();
+        candidates.sort_unstable_by_key(|(vue, _, _)| *vue);
+        for (_, cle, octets) in candidates {
+            if total <= self.budget_octets {
+                break;
+            }
+            self.etats.remove(&cle);
+            self.derniere_vue.remove(&cle);
+            total = total.saturating_sub(octets);
+        }
+    }
+
+    /// Nombre de textures normales actuellement en mémoire.
+    #[cfg(test)]
+    fn textures_normales(&self) -> usize {
+        self.etats
+            .iter()
+            .filter(|(cle, etat)| cle.2 == Taille::Normale && matches!(etat, Etat::Pret(_)))
+            .count()
     }
 
     /// Renvoie la texture si elle est prête, sinon lance son chargement.
@@ -233,7 +311,10 @@ impl ChargeurIcones {
 
     fn obtenir(&mut self, cle: Cle, source: Source) -> Option<egui::TextureHandle> {
         match self.etats.get(&cle) {
-            Some(Etat::Pret(t)) => return Some(t.clone()),
+            Some(Etat::Pret(t)) => {
+                self.derniere_vue.insert(cle, self.image_courante);
+                return Some(t.clone());
+            }
             Some(Etat::EnCours) | Some(Etat::Echec) => return None,
             None => {}
         }
@@ -535,6 +616,73 @@ mod tests {
                 255,
             ])
         })
+    }
+
+    /// Charge une jaquette et attend sa texture, en appelant `recevoir` comme
+    /// le ferait chaque image de l'interface.
+    fn attendre_visuel(c: &mut ChargeurIcones, ctx: &egui::Context, id: u64, fichier: &str) {
+        let debut = std::time::Instant::now();
+        loop {
+            c.recevoir(ctx);
+            if c.visuel(id, Genre::Jaquette, fichier).is_some() {
+                return;
+            }
+            assert!(
+                debut.elapsed() < std::time::Duration::from_secs(10),
+                "chargement trop long"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+
+    #[test]
+    fn les_textures_normales_ne_depassent_pas_le_budget() {
+        let dir = std::env::temp_dir().join(format!("omni_test_textures_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let dossiers = Dossiers::depuis_racine(dir.clone());
+        let ctx = egui::Context::default();
+        let mut c = ChargeurIcones::nouveau(&ctx, &dossiers);
+        // Une jaquette de 120 x 180 pèse 86 400 octets : le budget en tient 3.
+        c.budget_octets = 3 * 120 * 180 * 4;
+        for i in 0..12u64 {
+            let nom = format!("j{i}.png");
+            image_de_test(120, 180)
+                .save(dossiers.jaquettes.join(&nom))
+                .unwrap();
+            attendre_visuel(&mut c, &ctx, i, &nom);
+        }
+        // Sans éviction, les 12 restaient en mémoire à vie.
+        assert!(
+            c.textures_normales() <= 4,
+            "{} textures en mémoire",
+            c.textures_normales()
+        );
+        assert!(c.octets_normales() <= 4 * 120 * 180 * 4);
+        // La dernière demandée est bien là ; une ancienne revient depuis le disque.
+        assert!(c.visuel(11, Genre::Jaquette, "j11.png").is_some());
+        attendre_visuel(&mut c, &ctx, 0, "j0.png");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn une_texture_demandee_a_l_instant_n_est_jamais_evincee() {
+        let dir =
+            std::env::temp_dir().join(format!("omni_test_textures_vues_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let dossiers = Dossiers::depuis_racine(dir.clone());
+        let ctx = egui::Context::default();
+        let mut c = ChargeurIcones::nouveau(&ctx, &dossiers);
+        c.budget_octets = 0; // Tout est « en trop » : seule la protection compte.
+        image_de_test(60, 90)
+            .save(dossiers.jaquettes.join("a.png"))
+            .unwrap();
+        attendre_visuel(&mut c, &ctx, 1, "a.png");
+        assert_eq!(
+            c.textures_normales(),
+            1,
+            "une image affichée à l'écran reste"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn nb_fichiers(dossier: &Path) -> usize {
