@@ -44,7 +44,7 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 
 ### Démarrage
 
-1. `Dossiers::detecter` choisit `donnees\` à côté de l'exe, sinon `%APPDATA%\OmniLauncher`, et en dernier recours `%TEMP%\OmniLauncher` (données perdues au nettoyage du dossier temporaire).
+1. `Dossiers::detecter` choisit `donnees\` à côté de l'exe, sinon `%APPDATA%\OmniLauncher`, et en dernier recours `%TEMP%\OmniLauncher` (données perdues au nettoyage du dossier temporaire). Tout repli est écrit dans le journal et signalé par une notification au démarrage ; celle de `%TEMP%` reste à l'écran jusqu'à ce qu'on la ferme.
 2. `Config::lire_fichier` lit `config.json` et distingue cinq cas : lu, absent, invalide (copié en `config.json.<date>.bak`), écrit par une version plus récente (laissé intact, écriture bloquée), illisible.
 3. `sauvegarde_du_jour` copie la configuration si la copie du jour n'existe pas.
 4. `App::avec_donnees` construit l'état : fils de chargement d'images, vérification des exécutables manquants.

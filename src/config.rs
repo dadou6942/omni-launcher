@@ -666,6 +666,52 @@ pub struct Dossiers {
     /// Clé SteamGridDB, hors de `config.json` pour ne se retrouver ni dans
     /// les sauvegardes ni dans les exports.
     pub cle_api: PathBuf,
+    /// Renseigné quand `donnees\` à côté de l'exe n'a pas pu servir.
+    pub repli: Option<Repli>,
+}
+
+/// Endroit de secours choisi quand `donnees\` n'est pas inscriptible.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Repli {
+    AppData,
+    /// Dernier recours : le nettoyage de Windows peut supprimer ces données.
+    Temp,
+}
+
+impl Repli {
+    /// Message pour l'utilisateur, avec l'endroit réellement utilisé.
+    pub fn message(self, racine: &Path) -> String {
+        match self {
+            Repli::AppData => format!(
+                "Le dossier « donnees » à côté du programme n'est pas accessible en écriture :                  vos données sont dans {}.",
+                racine.display()
+            ),
+            Repli::Temp => format!(
+                "Aucun dossier de données n'est accessible en écriture : vos données sont dans                  le dossier temporaire {} et peuvent disparaître au nettoyage de Windows.",
+                racine.display()
+            ),
+        }
+    }
+}
+
+/// Choisit où ranger les données : `donnees\` près de l'exe, sinon `%APPDATA%`,
+/// sinon le dossier temporaire. Le test d'écriture est passé en paramètre.
+fn choisir_racine(
+    pres_exe: Option<PathBuf>,
+    appdata: Option<PathBuf>,
+    temp: PathBuf,
+    inscriptible: impl Fn(&Path) -> bool,
+) -> (PathBuf, Option<Repli>) {
+    if let Some(d) = pres_exe.filter(|d| inscriptible(d)) {
+        return (d, None);
+    }
+    if let Some(d) = appdata
+        .map(|a| a.join("OmniLauncher"))
+        .filter(|d| inscriptible(d))
+    {
+        return (d, Some(Repli::AppData));
+    }
+    (temp.join("OmniLauncher"), Some(Repli::Temp))
 }
 
 impl Dossiers {
@@ -676,16 +722,16 @@ impl Dossiers {
             .ok()
             .and_then(|e| e.parent().map(|p| p.join("donnees")));
 
-        let racine = pres_exe
-            .filter(|d| dossier_inscriptible(d))
-            .or_else(|| {
-                std::env::var_os("APPDATA")
-                    .map(|a| PathBuf::from(a).join("OmniLauncher"))
-                    .filter(|d| dossier_inscriptible(d))
-            })
-            .unwrap_or_else(|| std::env::temp_dir().join("OmniLauncher"));
-
-        Self::depuis_racine(racine)
+        let (racine, repli) = choisir_racine(
+            pres_exe,
+            std::env::var_os("APPDATA").map(PathBuf::from),
+            std::env::temp_dir(),
+            dossier_inscriptible,
+        );
+        Self {
+            repli,
+            ..Self::depuis_racine(racine)
+        }
     }
 
     pub fn depuis_racine(racine: PathBuf) -> Self {
@@ -696,6 +742,7 @@ impl Dossiers {
             sauvegardes: racine.join("sauvegardes"),
             jaquettes: racine.join("jaquettes"),
             cle_api: racine.join("cle_steamgriddb.txt"),
+            repli: None,
             racine,
         };
         for dossier in [&d.icones, &d.cache, &d.sauvegardes, &d.jaquettes] {
@@ -849,6 +896,26 @@ mod tests {
             r#"{{"version":6,"prochain_id":{prochain},"jeux":[{}]}}"#,
             jeux.join(",")
         )
+    }
+
+    #[test]
+    fn le_repli_des_donnees_suit_l_ordre_exe_appdata_temp() {
+        let exe = Some(PathBuf::from("C:/Jeux/Omni/donnees"));
+        let appdata = Some(PathBuf::from("C:/Users/x/AppData/Roaming"));
+        let temp = PathBuf::from("C:/Temp");
+        let (r, repli) = choisir_racine(exe.clone(), appdata.clone(), temp.clone(), |_| true);
+        assert_eq!((r, repli), (PathBuf::from("C:/Jeux/Omni/donnees"), None));
+
+        let sauf_exe = |d: &Path| !d.starts_with("C:/Jeux");
+        let (r, repli) = choisir_racine(exe.clone(), appdata.clone(), temp.clone(), sauf_exe);
+        assert_eq!(r, PathBuf::from("C:/Users/x/AppData/Roaming/OmniLauncher"));
+        assert_eq!(repli, Some(Repli::AppData));
+
+        let (r, repli) = choisir_racine(exe, appdata, temp, |_| false);
+        assert_eq!(r, PathBuf::from("C:/Temp/OmniLauncher"));
+        assert_eq!(repli, Some(Repli::Temp));
+        let texte = Repli::Temp.message(&r);
+        assert!(texte.contains("temporaire") && texte.contains("OmniLauncher"));
     }
 
     #[test]

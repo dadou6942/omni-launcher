@@ -304,6 +304,13 @@ impl App {
             maj::VERSION_ACTUELLE,
             dossiers.racine.display()
         ));
+        let repli = dossiers.repli;
+        if let Some(repli) = repli {
+            journal::info(format_args!(
+                "Repli des données : {}",
+                repli.message(&dossiers.racine)
+            ));
+        }
         let chargement = Config::lire_fichier(&dossiers.config);
         let copie_invalide = match &chargement {
             Chargement::Corrompue(copie) => Some(copie.clone()),
@@ -334,6 +341,9 @@ impl App {
 
         let manette = manette::demarrer(ctx.clone());
         let mut app = Self::avec_donnees(ctx, dossiers, config, manette);
+        if let Some(repli) = repli {
+            app.signaler_repli(repli);
+        }
         if let Some(version) = plus_recente {
             app.signaler_config_plus_recente(version);
         } else if let Some(raison) = illisible {
@@ -447,6 +457,17 @@ impl App {
             crate::config::VERSION_CONFIG
         ));
         self.bib.ecriture_bloquee = Some(format!("format {version} plus récent"));
+    }
+
+    /// Les données ne sont pas à côté de l'exe : on le dit, car l'utilisateur
+    /// verrait sinon une bibliothèque vide. Dans %TEMP% elles peuvent même
+    /// disparaître, ce qui garde le message à l'écran.
+    fn signaler_repli(&mut self, repli: crate::config::Repli) {
+        let texte = repli.message(&self.bib.dossiers.racine);
+        match repli {
+            crate::config::Repli::AppData => self.notifier(texte),
+            crate::config::Repli::Temp => self.notifier_erreur_persistante(texte),
+        }
     }
 
     fn sauver(&mut self) {
@@ -1184,6 +1205,20 @@ mod tests {
         assert!(n.texte.contains("plus récente"), "{}", n.texte);
         assert!(app.bib.ecriture_bloquee.is_some());
         assert!(app.bib.sauver().is_err(), "aucune écriture sur le fichier");
+    }
+
+    #[test]
+    fn le_repli_des_donnees_est_signale_a_l_utilisateur() {
+        let mut app = app_de_test("repli_donnees", config_de_reference());
+        app.signaler_repli(crate::config::Repli::AppData);
+        let n = app.notification.as_ref().unwrap();
+        assert!(!n.persistante && n.texte.contains("pas accessible en écriture"));
+        // Dans %TEMP%, les données peuvent disparaître : le message reste.
+        app.notification = None;
+        app.signaler_repli(crate::config::Repli::Temp);
+        let n = app.notification.as_ref().unwrap();
+        assert!(n.erreur && n.persistante, "{}", n.texte);
+        assert!(n.texte.contains("disparaître"));
     }
 
     fn texte_notification(app: &App) -> &str {
