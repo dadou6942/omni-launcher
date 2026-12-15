@@ -39,6 +39,13 @@ impl App {
         }
     }
 
+    /// Le jeu sélectionné, seulement s'il est encore affiché : une recherche ou
+    /// un filtre peut le masquer, et Entrée ne doit pas lancer un jeu invisible.
+    fn jeu_a_lancer_avec_entree(&self) -> Option<u64> {
+        let id = self.selection?;
+        self.ids_visibles().contains(&id).then_some(id)
+    }
+
     pub(super) fn raccourcis_bureau(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         if !self.interface_libre() {
             return;
@@ -61,7 +68,7 @@ impl App {
                 actions.push(Action::Aide);
             } else if !saisie {
                 if i.key_pressed(Key::Enter)
-                    && let Some(id) = self.selection
+                    && let Some(id) = self.jeu_a_lancer_avec_entree()
                 {
                     actions.push(Action::Lancer(id));
                 }
@@ -164,6 +171,25 @@ mod tests {
         app.commandes = vec![Commande::Retour];
         app.traiter_commandes(&egui::Context::default(), &mut Vec::new());
         assert!(!app.mode_tv);
+    }
+
+    #[test]
+    fn entree_ne_lance_pas_un_jeu_masque_par_la_recherche() {
+        let mut app = app_de_test("entree_masque", config_de_reference());
+        app.selection = Some(1);
+        assert_eq!(app.jeu_a_lancer_avec_entree(), Some(1));
+        app.recherche = "zzzz".into();
+        assert_eq!(app.jeu_a_lancer_avec_entree(), None);
+        app.recherche.clear();
+        app.section = Section::Collection("Coop".into());
+        app.selection = Some(3);
+        assert_eq!(
+            app.jeu_a_lancer_avec_entree(),
+            None,
+            "hors de la collection"
+        );
+        app.selection = None;
+        assert_eq!(app.jeu_a_lancer_avec_entree(), None);
     }
 
     #[test]
