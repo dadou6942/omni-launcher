@@ -33,8 +33,6 @@ pub struct Candidat {
 const EXE_PARASITES: &[&str] = &[
     "unins",
     "uninst",
-    "setup",
-    "install",
     "redist",
     "vcredist",
     "vc_redist",
@@ -42,11 +40,13 @@ const EXE_PARASITES: &[&str] = &[
     "dxwebsetup",
     "dotnet",
     "ndp4",
-    "crash",
+    "crashhandler",
+    "crashreport",
+    "crashpad",
+    "crashsender",
+    "crashdump",
     "reporter",
-    "report",
     "updater",
-    "helper",
     "cefprocess",
     "cefsharp",
     "subprocess",
@@ -121,9 +121,42 @@ const EXE_SECONDAIRES: &[&str] = &[
     "debug",
 ];
 
+/// Mots qui désignent un utilitaire seulement quand ils forment un mot du
+/// nom entier : « Setup.exe » ou « GameSetup.exe », pas un jeu qui les contient.
+const MOTS_PARASITES: &[&str] = &["setup", "install", "installer", "helper"];
+
 pub fn est_exe_parasite(exe: &Path) -> bool {
-    let stem = stem_minuscule(exe);
+    // Sans séparateurs : « crash_report_client » doit valoir « crashreportclient ».
+    let stem = normaliser(&stem_minuscule(exe));
     EXE_PARASITES.iter().any(|m| stem.contains(m))
+        || mots_du_nom(exe)
+            .iter()
+            .any(|m| MOTS_PARASITES.contains(&m.as_str()))
+}
+
+/// Mots d'un nom de fichier, coupés sur les séparateurs et sur les majuscules :
+/// « GameSetup_x64 » donne `game`, `setup`, `x`. Les chiffres sont ignorés.
+fn mots_du_nom(exe: &Path) -> Vec<String> {
+    let Some(stem) = exe.file_stem() else {
+        return Vec::new();
+    };
+    let mut mots = Vec::new();
+    let mut courant = String::new();
+    let mut precedent_minuscule = false;
+    for c in stem.to_string_lossy().chars() {
+        let coupe = !c.is_alphabetic() || (c.is_uppercase() && precedent_minuscule);
+        if coupe && !courant.is_empty() {
+            mots.push(std::mem::take(&mut courant).to_lowercase());
+        }
+        if c.is_alphabetic() {
+            courant.push(c);
+        }
+        precedent_minuscule = c.is_lowercase();
+    }
+    if !courant.is_empty() {
+        mots.push(courant.to_lowercase());
+    }
+    mots
 }
 
 pub fn est_dossier_parasite(nom: &str) -> bool {
@@ -491,6 +524,40 @@ mod tests {
         let p = base.join(rel);
         fs::create_dir_all(p.parent().unwrap()).unwrap();
         fs::write(p, vec![0u8; octets]).unwrap();
+    }
+
+    #[test]
+    fn des_jeux_dont_le_nom_contient_crash_ou_report_ne_sont_plus_ecartes() {
+        for jeu in [
+            "Crash Bandicoot.exe",
+            "CrashBandicoot.exe",
+            "Crashlands.exe",
+            "Crashday.exe",
+            "Crash Team Racing.exe",
+            "ReportSimulator.exe",
+        ] {
+            assert!(!est_exe_parasite(Path::new(jeu)), "{jeu} écarté à tort");
+        }
+    }
+
+    #[test]
+    fn les_vrais_utilitaires_restent_ecartes() {
+        for outil in [
+            "CrashHandler64.exe",
+            "crashpad_handler.exe",
+            "CrashReporter.exe",
+            "crash_report_client.exe",
+            "Setup.exe",
+            "game_setup.exe",
+            "GameSetup.exe",
+            "Installer.exe",
+            "install.exe",
+            "Helper.exe",
+            "bugreport.exe",
+            "dxsetup.exe",
+        ] {
+            assert!(est_exe_parasite(Path::new(outil)), "{outil} non écarté");
+        }
     }
 
     #[test]
