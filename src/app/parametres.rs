@@ -314,11 +314,12 @@ impl App {
         });
         ui.add_space(6.0);
         if self.sauvegardes.is_empty() {
-            ui.label(
-                RichText::new("Aucune sauvegarde pour l'instant.")
-                    .italics()
-                    .color(p.fg_muted),
-            );
+            let texte = if self.sauvegardes_en_cours_de_lecture() {
+                "Lecture des sauvegardes…"
+            } else {
+                "Aucune sauvegarde pour l'instant."
+            };
+            ui.label(RichText::new(texte).italics().color(p.fg_muted));
             return;
         }
         let mut restaurer = None;

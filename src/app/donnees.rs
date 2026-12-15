@@ -3,8 +3,43 @@
 use super::*;
 
 impl App {
+    /// Relit la liste des sauvegardes dans un fil. L'ancienne liste reste
+    /// affichée jusqu'à l'arrivée de la nouvelle.
     pub(super) fn rafraichir_sauvegardes(&mut self) {
-        self.sauvegardes = sauvegarde::lister(&self.bib.dossiers.sauvegardes);
+        let dossier = self.bib.dossiers.sauvegardes.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let lancement = std::thread::Builder::new()
+            .name("sauvegardes".into())
+            .spawn(move || {
+                let _ = tx.send(sauvegarde::lister(&dossier));
+            });
+        match journal::noter("Lecture des sauvegardes", lancement) {
+            Ok(_) => self.sauvegardes_en_lecture = Some(rx),
+            Err(_) => self.sauvegardes = sauvegarde::lister(&self.bib.dossiers.sauvegardes),
+        }
+    }
+
+    /// Récupère la liste lue en arrière-plan, quand elle est prête.
+    pub(super) fn suivre_sauvegardes(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.sauvegardes_en_lecture else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(liste) => {
+                self.sauvegardes = liste;
+                self.sauvegardes_en_lecture = None;
+            }
+            // Rien ne réveillerait une interface au repos : on repasse bientôt.
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(Duration::from_millis(50))
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => self.sauvegardes_en_lecture = None,
+        }
+    }
+
+    /// Vrai tant que la liste des sauvegardes est en cours de lecture.
+    pub(super) fn sauvegardes_en_cours_de_lecture(&self) -> bool {
+        self.sauvegardes_en_lecture.is_some()
     }
 
     /// Remplace toute la configuration (restauration ou import).

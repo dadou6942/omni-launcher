@@ -207,6 +207,40 @@ mod tests {
     use super::*;
     use crate::config::Jeu;
 
+    /// Mesure à lancer à la main : `cargo test --release mesure_ -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "mesure de performance, pas une vérification"]
+    fn mesure_lister_10_sauvegardes_de_1000_jeux() {
+        let dir = std::env::temp_dir().join(format!("omni_mesure_sauv_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let d = Dossiers::depuis_racine(dir.clone());
+        fs::create_dir_all(&d.sauvegardes).unwrap();
+        let mut c = Config::default();
+        for i in 0..1000u64 {
+            let mut j = Jeu::nouveau(i + 1, format!("Jeu {i}"), PathBuf::from("C:/a.exe"), None);
+            for k in 0..200 {
+                j.ajouter_session(k * 1000, 600);
+            }
+            c.jeux.push(j);
+        }
+        for i in 0..MANUELLES_MAX {
+            let nom = format!("config_2026-01-{:02}_{:02}0000_essai.json", i + 1, i);
+            fs::write(
+                d.sauvegardes.join(nom),
+                serde_json::to_string_pretty(&c).unwrap(),
+            )
+            .unwrap();
+        }
+        let chrono = std::time::Instant::now();
+        let liste = lister(&d.sauvegardes);
+        println!(
+            "lister {} sauvegardes de 1000 jeux : {:?}",
+            liste.len(),
+            chrono.elapsed()
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn une_copie_par_jour_et_elagage() {
         let dir = std::env::temp_dir().join(format!("omni_test_sauv_{}", std::process::id()));

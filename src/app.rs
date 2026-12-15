@@ -254,6 +254,9 @@ pub struct App {
     /// Une modification attend la fin d'un glisser pour être enregistrée.
     sauvegarde_differee: bool,
     sauvegardes: Vec<InfoSauvegarde>,
+    /// Lecture des sauvegardes en cours dans un fil : 10 configurations
+    /// complètes à analyser prendraient près d'une seconde sur l'interface.
+    sauvegardes_en_lecture: Option<Receiver<Vec<InfoSauvegarde>>>,
     manette: Receiver<MsgManette>,
     manette_connectee: Option<(String, crate::manette::FamilleManette)>,
     commandes: Vec<Commande>,
@@ -362,6 +365,7 @@ impl App {
             fenetre_verifiee: false,
             sauvegarde_differee: false,
             sauvegardes: Vec::new(),
+            sauvegardes_en_lecture: None,
             manette,
             manette_connectee: None,
             commandes: Vec::new(),
@@ -672,6 +676,7 @@ impl eframe::App for App {
             }
         }
         self.suivre_parties(ctx);
+        self.suivre_sauvegardes(ctx);
         self.suivre_manette(ctx);
         if self.sauvegarde_differee && !ctx.input(|i| i.pointer.any_down()) {
             self.sauver();
@@ -929,6 +934,24 @@ mod tests {
             jeu.sessions.last().unwrap().duree
         )));
         assert_eq!(app.parties.len(), 1, "la partie continue");
+    }
+
+    #[test]
+    fn la_liste_des_sauvegardes_arrive_sans_bloquer_l_interface() {
+        let mut app = app_de_test("sauvegardes_fil", config_de_reference());
+        let dossier = app.bib.dossiers.sauvegardes.clone();
+        std::fs::create_dir_all(&dossier).unwrap();
+        std::fs::write(dossier.join("config_2026-02-01.json"), "{\"jeux\": []}").unwrap();
+        app.rafraichir_sauvegardes();
+        // L'appel rend la main ; la liste arrive ensuite, image après image.
+        let debut = Instant::now();
+        while app.sauvegardes_en_cours_de_lecture() && debut.elapsed() < Duration::from_secs(5) {
+            app.suivre_sauvegardes(&egui::Context::default());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!app.sauvegardes_en_cours_de_lecture());
+        assert_eq!(app.sauvegardes.len(), 1);
+        assert_eq!(app.sauvegardes[0].nb_jeux, Some(0));
     }
 
     #[test]
