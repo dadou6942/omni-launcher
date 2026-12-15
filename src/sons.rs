@@ -69,8 +69,10 @@ mod tests {
         let taille = u32::from_le_bytes([w[40], w[41], w[42], w[43]]) as usize;
         assert_eq!(taille + 44, w.len());
         let crete = w[44..]
-            .chunks_exact(2)
-            .map(|c| i16::from_le_bytes([c[0], c[1]]).unsigned_abs())
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| i16::from_le_bytes(*c).unsigned_abs())
             .max()
             .unwrap();
         assert!(crete <= (i16::MAX as f32 * VOLUME) as u16);

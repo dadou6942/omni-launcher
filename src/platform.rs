@@ -186,20 +186,25 @@ mod imp {
             let mut pixels = unsafe { lire_bits(dc, info.hbmColor, l, h)? };
 
             // BGRA → RGBA
-            for px in pixels.chunks_exact_mut(4) {
+            for px in pixels.as_chunks_mut::<4>().0 {
                 px.swap(0, 2);
             }
 
             // Anciennes icônes sans canal alpha : on se sert du masque.
-            if pixels.chunks_exact(4).all(|px| px[3] == 0) {
+            if pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0) {
                 // SAFETY: même contrat ; un masque absent ou invalide fait renvoyer
                 // `None` à GetDIBits, jamais d'écriture hors du tampon.
                 if let Some(masque) = unsafe { lire_bits(dc, info.hbmMask, l, h) } {
-                    for (px, m) in pixels.chunks_exact_mut(4).zip(masque.chunks_exact(4)) {
+                    for (px, m) in pixels
+                        .as_chunks_mut::<4>()
+                        .0
+                        .iter_mut()
+                        .zip(masque.as_chunks::<4>().0)
+                    {
                         px[3] = if m[0] == 0 { 255 } else { 0 };
                     }
                 } else {
-                    for px in pixels.chunks_exact_mut(4) {
+                    for px in pixels.as_chunks_mut::<4>().0 {
                         px[3] = 255;
                     }
                 }
@@ -452,7 +457,7 @@ mod tests {
         assert!(image.largeur > 0 && image.hauteur > 0);
         assert_eq!(image.pixels.len() as u32, image.largeur * image.hauteur * 4);
         assert!(
-            image.pixels.chunks_exact(4).any(|px| px[3] != 0),
+            image.pixels.as_chunks::<4>().0.iter().any(|px| px[3] != 0),
             "icône entièrement transparente"
         );
     }
