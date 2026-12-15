@@ -14,12 +14,24 @@ impl App {
             Action::Rescanner => self.rescanner(ctx),
             Action::BasculerPleinEcran => self.commandes.push(Commande::BasculerPleinEcran),
             Action::BasculerBarre => self.basculer_barre(),
-            Action::Palette => self.palette = Some(palette::EtatPalette::default()),
+            Action::Palette => {
+                self.palette = Some(palette::EtatPalette::default());
+                self.rafraichir_sauvegardes();
+            }
             Action::Aide => self.aide_ouverte = true,
             Action::ChangerAffichage(affichage) => self.changer_affichage(affichage),
             Action::ChangerTri(tri) => self.changer_tri(tri),
             Action::ChangerTheme(theme) => self.changer_theme(theme, ctx),
             Action::ChangerEchelle(echelle) => self.changer_echelle(echelle),
+            Action::Regler(parametre) => self.appliquer_parametre(parametre, ctx),
+            Action::DemanderRestauration(i) => self.demander_restauration(i),
+            Action::RenommerTagPartout(tag) => {
+                self.dialogue = Some(Dialogue::RenommerTag {
+                    texte: tag.clone(),
+                    ancien: tag,
+                });
+            }
+            Action::SupprimerTagPartout(tag) => self.dialogue = Some(Dialogue::SupprimerTag(tag)),
             Action::Exporter => self.exporter(),
             Action::Importer => self.choisir_import(),
             Action::VerifierIntrouvables => self.verifier_introuvables(),

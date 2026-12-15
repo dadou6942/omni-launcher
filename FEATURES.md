@@ -118,6 +118,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Couleur d'accent libre et retour à celle du thème | Paramètres | [~] | [~] |
 | Taille de l'interface (automatique selon l'écran en plein écran, ou 100 à 200 %) | Paramètres, Ctrl+K | [~] | [~] |
 | Ouvrir le journal, copier le rapport de diagnostic, rejouer le dernier message | Paramètres, Données | [~] | [~] |
+| Réglages dans la palette : interrupteurs, style, boutons, accent prédéfini, taille des icônes prédéfinie, tags partout, restauration, clé SteamGridDB | Ctrl+K | [~] | n/a |
 
 ### Données, système et mises à jour
 
@@ -212,5 +213,6 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - **Statistiques en plein écran** : l'activité des 14 derniers jours est un total, sans le graphique du mode bureau.
 - **Fenêtres externes** : « Ouvrir l'emplacement », « Ouvrir le dossier » et « Obtenir une clé » ouvrent l'Explorateur ou le navigateur, qui se pilotent à la souris.
 - **Mode bureau à la manette** : seul Start est actif, il ouvre le plein écran.
+- **Palette Ctrl+K** : la couleur d'accent libre (sélecteur ou code hexadécimal), le curseur de taille des icônes et la saisie de la clé SteamGridDB ne s'y font pas : la palette propose les valeurs prédéfinies et mène aux Paramètres pour la clé.
 - **Style Grille à la manette** : il ne propose que le lancement, les favoris, les filtres et le retour au bureau. Paramètres, scan, options d'un jeu et collections intelligentes sont réservés au XMB et au bureau.
 - **SteamGridDB** : le téléchargement avec une vraie clé n'a pas été essayé.

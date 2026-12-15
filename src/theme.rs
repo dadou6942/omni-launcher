@@ -218,6 +218,19 @@ const CLAIR: Palette = Palette {
     clair: true,
 };
 
+/// Couleurs d'accent proposées dans le plein écran et la palette.
+pub const ACCENTS: [(&str, [u8; 3]); 6] = [
+    ("Vert tilleul", [0xde, 0xff, 0x9a]),
+    ("Bleu", [0x5a, 0xa9, 0xff]),
+    ("Violet", [0xb9, 0x8c, 0xff]),
+    ("Rose", [0xff, 0x7e, 0xb6]),
+    ("Orange", [0xff, 0xa8, 0x5a]),
+    ("Rouge", [0xff, 0x6b, 0x6b]),
+];
+
+/// Tailles de tuile proposées dans le plein écran et la palette, en pixels.
+pub const TAILLES_TUILE: [f32; 5] = [90.0, 120.0, 140.0, 180.0, 220.0];
+
 pub const TOUS: [Theme; 7] = [
     Theme::Omni,
     Theme::OledNoir,

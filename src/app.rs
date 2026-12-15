@@ -72,6 +72,28 @@ enum Vue {
     Statistiques,
 }
 
+/// Interrupteurs des réglages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reglage {
+    Recents,
+    FermerFin,
+    FondAnime,
+    Sons,
+    DemarrerPleinEcran,
+    BasculeManette,
+    VerifierMaj,
+}
+
+/// Un réglage et sa nouvelle valeur : le menu XMB et la palette le partagent.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Parametre {
+    Basculer(Reglage),
+    Accent(Option<[u8; 3]>),
+    TailleTuile(f32),
+    Style(crate::config::StylePleinEcran),
+    Glyphes(crate::config::Glyphes),
+}
+
 #[derive(Clone, Debug)]
 enum Action {
     Selectionner(u64),
@@ -89,6 +111,11 @@ enum Action {
     ChangerTri(Tri),
     ChangerTheme(crate::config::Theme),
     ChangerEchelle(crate::config::Echelle),
+    /// Réglage du plein écran ou de l'apparence, partagé avec le menu XMB.
+    Regler(Parametre),
+    DemanderRestauration(usize),
+    RenommerTagPartout(String),
+    SupprimerTagPartout(String),
     Exporter,
     Importer,
     VerifierIntrouvables,

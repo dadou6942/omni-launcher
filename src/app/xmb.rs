@@ -14,7 +14,7 @@ use crate::manette::FamilleManette;
 use crate::sons::{self, Son};
 use clavier::{Clavier, IssueClavier};
 use fichiers::EntreeFichier;
-use pages::{But, Effet, Element, Interne, Page, Reglage, Saisie, Visuel};
+use pages::{But, Effet, Element, Interne, Page, Saisie, Visuel};
 use std::path::Path;
 
 const CATEGORIES: [Categorie; 6] = [

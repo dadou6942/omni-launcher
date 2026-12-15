@@ -9,16 +9,6 @@ use super::*;
 use crate::config::{Glyphes, StylePleinEcran, Theme};
 use crate::maj;
 
-const ACCENTS: [(&str, [u8; 3]); 6] = [
-    ("Vert tilleul", [0xde, 0xff, 0x9a]),
-    ("Bleu", [0x5a, 0xa9, 0xff]),
-    ("Violet", [0xb9, 0x8c, 0xff]),
-    ("Rose", [0xff, 0x7e, 0xb6]),
-    ("Orange", [0xff, 0xa8, 0x5a]),
-    ("Rouge", [0xff, 0x6b, 0x6b]),
-];
-const TAILLES_TUILE: [f32; 5] = [90.0, 120.0, 140.0, 180.0, 220.0];
-
 /// Où mène la sélection d'un fichier ou d'un dossier.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum But {
@@ -93,17 +83,6 @@ pub(super) enum Saisie {
     RechercheImages(u64),
     NomCandidat(usize),
     Accent,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Reglage {
-    Recents,
-    FermerFin,
-    FondAnime,
-    Sons,
-    DemarrerPleinEcran,
-    BasculeManette,
-    VerifierMaj,
 }
 
 /// Effets propres au menu, sans équivalent dans [`Action`].
@@ -486,7 +465,7 @@ impl App {
                 })
                 .collect(),
             Page::Accents => self.elements_accents(),
-            Page::TaillesTuile => TAILLES_TUILE
+            Page::TaillesTuile => theme::TAILLES_TUILE
                 .into_iter()
                 .map(|t| {
                     let g = coche((self.bib.config.taille_tuile - t).abs() < 1.0);

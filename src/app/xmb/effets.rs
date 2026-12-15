@@ -62,11 +62,13 @@ impl App {
 
     pub(super) fn appliquer_interne(&mut self, i: Interne, ctx: &egui::Context) {
         match i {
-            Interne::Reglage(r) => self.basculer_reglage(r),
-            Interne::Accent(couleur) => self.definir_accent(couleur, ctx),
-            Interne::Style(style) => self.regler(|c| c.style_plein_ecran = style),
-            Interne::Glyphes(glyphes) => self.regler(|c| c.glyphes = glyphes),
-            Interne::Taille(taille) => self.regler(|c| c.taille_tuile = taille),
+            Interne::Reglage(r) => self.appliquer_parametre(Parametre::Basculer(r), ctx),
+            Interne::Accent(couleur) => self.appliquer_parametre(Parametre::Accent(couleur), ctx),
+            Interne::Style(style) => self.appliquer_parametre(Parametre::Style(style), ctx),
+            Interne::Glyphes(glyphes) => self.appliquer_parametre(Parametre::Glyphes(glyphes), ctx),
+            Interne::Taille(taille) => {
+                self.appliquer_parametre(Parametre::TailleTuile(taille), ctx)
+            }
             Interne::Statut(id, statut) => self.definir_statut(id, statut),
             Interne::BasculerTag(id, tag) => self.basculer_tag(id, &tag),
             Interne::SupprimerTag(tag) => self.dialogue = Some(Dialogue::SupprimerTag(tag)),
@@ -112,6 +114,17 @@ impl App {
             Interne::FermerDialogue => self.dialogue = None,
             Interne::IntrouvablesPlusTard => self.reporter_introuvables(),
             Interne::ModeBureau => self.basculer_mode_tv(ctx),
+        }
+    }
+
+    /// Applique un réglage depuis le menu XMB ou la palette.
+    pub(in crate::app) fn appliquer_parametre(&mut self, p: Parametre, ctx: &egui::Context) {
+        match p {
+            Parametre::Basculer(r) => self.basculer_reglage(r),
+            Parametre::Accent(couleur) => self.definir_accent(couleur, ctx),
+            Parametre::TailleTuile(t) => self.regler(|c| c.taille_tuile = t),
+            Parametre::Style(s) => self.regler(|c| c.style_plein_ecran = s),
+            Parametre::Glyphes(g) => self.regler(|c| c.glyphes = g),
         }
     }
 
@@ -161,7 +174,7 @@ impl App {
         self.xmb.ouvrir(Page::Sauvegardes);
     }
 
-    fn demander_restauration(&mut self, index: usize) {
+    pub(in crate::app) fn demander_restauration(&mut self, index: usize) {
         if let Some(s) = self.sauvegardes.get(index).cloned() {
             self.dialogue = Some(Dialogue::Restaurer(s));
         }

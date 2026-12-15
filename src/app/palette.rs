@@ -165,10 +165,139 @@ impl App {
             e.push(entree(
                 libelle,
                 "",
-                Action::AllerSection(Section::Collection(tag)),
+                Action::AllerSection(Section::Collection(tag.clone())),
+            ));
+            e.push(entree(
+                format!("Tag : renommer « {tag} » partout"),
+                "",
+                Action::RenommerTagPartout(tag.clone()),
+            ));
+            e.push(entree(
+                format!("Tag : supprimer « {tag} » partout"),
+                "",
+                Action::SupprimerTagPartout(tag),
             ));
         }
+        e.extend(self.entrees_reglages());
+        e.extend(self.entrees_sauvegardes());
         e
+    }
+
+    /// Les réglages du plein écran et de l'apparence, comme dans le menu XMB.
+    fn entrees_reglages(&self) -> Vec<EntreePalette> {
+        use crate::config::{Glyphes, StylePleinEcran};
+        let c = &self.bib.config;
+        let mut e = Vec::new();
+        for (r, nom, actif) in [
+            (
+                Reglage::Recents,
+                "Bannière « Reprendre »",
+                c.afficher_recents,
+            ),
+            (
+                Reglage::FermerFin,
+                "Fermer le launcher à la fin de la partie",
+                c.fermer_apres_lancement,
+            ),
+            (
+                Reglage::FondAnime,
+                "Fond animé du plein écran",
+                c.fond_anime,
+            ),
+            (Reglage::Sons, "Sons de navigation", c.sons),
+            (
+                Reglage::DemarrerPleinEcran,
+                "Démarrer en plein écran",
+                c.demarrer_plein_ecran,
+            ),
+            (
+                Reglage::BasculeManette,
+                "Plein écran quand une manette est branchée",
+                c.bascule_manette,
+            ),
+            (
+                Reglage::VerifierMaj,
+                "Vérifier les mises à jour au démarrage",
+                c.verifier_maj,
+            ),
+        ] {
+            let etat = if actif { "désactiver" } else { "activer" };
+            e.push(entree(
+                format!("{nom} : {etat}"),
+                "",
+                Action::Regler(Parametre::Basculer(r)),
+            ));
+        }
+        for (style, nom) in [
+            (StylePleinEcran::Xmb, "Menu XMB"),
+            (StylePleinEcran::Grille, "Grille"),
+        ] {
+            e.push(entree(
+                format!("Style du plein écran : {nom}"),
+                "",
+                Action::Regler(Parametre::Style(style)),
+            ));
+        }
+        for (glyphes, nom) in [
+            (Glyphes::Auto, "automatiques"),
+            (Glyphes::Xbox, "Xbox"),
+            (Glyphes::PlayStation, "PlayStation"),
+        ] {
+            e.push(entree(
+                format!("Boutons affichés : {nom}"),
+                "",
+                Action::Regler(Parametre::Glyphes(glyphes)),
+            ));
+        }
+        e.push(entree(
+            "Couleur d'accent : celle du thème",
+            "",
+            Action::Regler(Parametre::Accent(None)),
+        ));
+        for (nom, couleur) in theme::ACCENTS {
+            e.push(entree(
+                format!("Couleur d'accent : {nom}"),
+                "",
+                Action::Regler(Parametre::Accent(Some(couleur))),
+            ));
+        }
+        for taille in theme::TAILLES_TUILE {
+            e.push(entree(
+                format!("Taille des icônes : {taille:.0} px"),
+                "",
+                Action::Regler(Parametre::TailleTuile(taille)),
+            ));
+        }
+        e.push(entree(
+            "Obtenir une clé SteamGridDB",
+            "",
+            Action::OuvrirPageCle,
+        ));
+        e.push(entree(
+            "Saisir la clé SteamGridDB (Paramètres)",
+            "",
+            Action::Ouvrir(Vue::Parametres),
+        ));
+        e
+    }
+
+    /// Une entrée par sauvegarde connue, pour restaurer sans passer par les Paramètres.
+    fn entrees_sauvegardes(&self) -> Vec<EntreePalette> {
+        self.sauvegardes
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.nb_jeux.is_some())
+            .map(|(i, s)| {
+                entree(
+                    format!(
+                        "Restaurer la sauvegarde du {}",
+                        sauvegarde::libelle_date(s.date)
+                    ),
+                    "",
+                    Action::DemanderRestauration(i),
+                )
+            })
+            .collect()
     }
 
     /// Actions du jeu sélectionné, proposées en premier.
@@ -182,7 +311,7 @@ impl App {
         } else {
             "Ajouter aux favoris"
         };
-        vec![
+        let mut entrees = vec![
             entree(format!("{nom} : lancer"), "Entrée", Action::Lancer(id)),
             entree(format!("{nom} : {favori}"), "", Action::BasculerFavori(id)),
             entree(
@@ -226,7 +355,19 @@ impl App {
                 "",
                 Action::DemanderSuppression(id),
             ),
-        ]
+        ];
+        // Sans icône choisie, il n'y a rien à rétablir.
+        if j.icone_perso.is_some() {
+            entrees.insert(
+                7,
+                entree(
+                    format!("{nom} : rétablir l'icône d'origine"),
+                    "",
+                    Action::RetablirIcone(id),
+                ),
+            );
+        }
+        entrees
     }
 
     fn resultats_palette(&self, saisie: &str) -> Vec<EntreePalette> {
@@ -406,6 +547,94 @@ mod tests {
             lignes(&app.resultats_palette("theme o"))
         );
         verifier_reference("src/app/palette_reference.txt", &texte);
+    }
+
+    /// Exécute l'entrée de la palette qui porte exactement ce libellé.
+    fn lancer_entree(app: &mut App, libelle: &str) {
+        let entree = app
+            .resultats_palette(libelle)
+            .into_iter()
+            .find(|e| e.libelle == libelle)
+            .unwrap_or_else(|| panic!("entrée absente de la palette : {libelle}"));
+        app.executer(entree.action, &egui::Context::default());
+    }
+
+    #[test]
+    fn les_reglages_du_menu_plein_ecran_sont_aussi_dans_la_palette() {
+        use crate::config::{Glyphes, StylePleinEcran};
+        let mut app = app_de_test("palette_reglages", config_de_reference());
+        let sons = app.bib.config.sons;
+        lancer_entree(
+            &mut app,
+            &format!(
+                "Sons de navigation : {}",
+                if sons { "désactiver" } else { "activer" }
+            ),
+        );
+        assert_eq!(app.bib.config.sons, !sons);
+
+        lancer_entree(&mut app, "Style du plein écran : Grille");
+        assert_eq!(app.bib.config.style_plein_ecran, StylePleinEcran::Grille);
+        lancer_entree(&mut app, "Boutons affichés : PlayStation");
+        assert_eq!(app.bib.config.glyphes, Glyphes::PlayStation);
+        lancer_entree(&mut app, "Couleur d'accent : Bleu");
+        assert_eq!(app.bib.config.accent_perso, Some([0x5a, 0xa9, 0xff]));
+        lancer_entree(&mut app, "Couleur d'accent : celle du thème");
+        assert_eq!(app.bib.config.accent_perso, None);
+        lancer_entree(&mut app, "Taille des icônes : 180 px");
+        assert_eq!(app.bib.config.taille_tuile, 180.0);
+    }
+
+    #[test]
+    fn la_palette_gere_les_tags_partout_et_la_restauration() {
+        let mut app = app_de_test("palette_tags_sauv", config_de_reference());
+        let tag = app.bib.config.tags()[0].0.clone();
+        lancer_entree(&mut app, &format!("Tag : renommer « {tag} » partout"));
+        assert!(
+            matches!(&app.dialogue, Some(Dialogue::RenommerTag { ancien, .. }) if *ancien == tag)
+        );
+        lancer_entree(&mut app, &format!("Tag : supprimer « {tag} » partout"));
+        assert!(matches!(&app.dialogue, Some(Dialogue::SupprimerTag(t)) if *t == tag));
+
+        app.sauvegardes = vec![
+            InfoSauvegarde {
+                chemin: PathBuf::from("a.json"),
+                date: 1_700_000_000,
+                nb_jeux: Some(3),
+            },
+            InfoSauvegarde {
+                chemin: PathBuf::from("b.json"),
+                date: 1_600_000_000,
+                nb_jeux: None,
+            },
+        ];
+        let restaurations: Vec<_> = app
+            .resultats_palette("restaurer")
+            .into_iter()
+            .map(|e| e.action)
+            .collect();
+        assert_eq!(
+            restaurations.len(),
+            1,
+            "une sauvegarde illisible n'est pas proposée"
+        );
+        app.executer(restaurations[0].clone(), &egui::Context::default());
+        assert!(matches!(&app.dialogue, Some(Dialogue::Restaurer(s)) if s.nb_jeux == Some(3)));
+    }
+
+    #[test]
+    fn retablir_l_icone_n_est_propose_qu_avec_une_icone_choisie() {
+        let mut app = app_de_test("palette_icone", config_de_reference());
+        app.selection = Some(1);
+        let existe = |app: &App| {
+            app.resultats_palette("icone")
+                .iter()
+                .any(|e| e.libelle.contains("rétablir l'icône"))
+        };
+        app.bib.config.jeu_mut(1).unwrap().icone_perso = None;
+        assert!(!existe(&app));
+        app.bib.config.jeu_mut(1).unwrap().icone_perso = Some("1.png".into());
+        assert!(existe(&app));
     }
 
     #[test]

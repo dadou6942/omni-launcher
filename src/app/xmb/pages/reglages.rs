@@ -77,7 +77,7 @@ impl App {
             Interne::Accent(None),
         )];
         e.extend(
-            ACCENTS.into_iter().map(|(nom, c)| {
+            theme::ACCENTS.into_iter().map(|(nom, c)| {
                 interne(coche(actuel == Some(c)), nom, "", Interne::Accent(Some(c)))
             }),
         );
