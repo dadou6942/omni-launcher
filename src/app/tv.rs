@@ -71,8 +71,17 @@ fn deplacer(i: usize, n: usize, colonnes: usize, c: Commande) -> usize {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Nombre de calculs de la liste des filtres, pour vérifier qu'une image
+    /// n'en fait qu'un.
+    static CALCULS_FILTRES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl App {
     fn filtres_tv(&self) -> Vec<FiltreTv> {
+        #[cfg(test)]
+        CALCULS_FILTRES.with(|c| c.set(c.get() + 1));
         let mut f = vec![FiltreTv::Tous, FiltreTv::Favoris];
         f.extend(
             self.bib
@@ -93,7 +102,12 @@ impl App {
 
     /// Filtre actif ; « Tous » si son tag ou son statut n'existe plus.
     fn filtre_tv(&self) -> FiltreTv {
-        if self.filtres_tv().contains(&self.tv.filtre) {
+        self.filtre_parmi(&self.filtres_tv())
+    }
+
+    /// Comme [`Self::filtre_tv`], avec une liste de filtres déjà calculée.
+    fn filtre_parmi(&self, filtres: &[FiltreTv]) -> FiltreTv {
+        if filtres.contains(&self.tv.filtre) {
             self.tv.filtre.clone()
         } else {
             FiltreTv::Tous
@@ -101,7 +115,11 @@ impl App {
     }
 
     fn ids_tv(&self) -> Vec<u64> {
-        let (section, statut) = match self.filtre_tv() {
+        self.ids_du_filtre(self.filtre_tv())
+    }
+
+    fn ids_du_filtre(&self, filtre: FiltreTv) -> Vec<u64> {
+        let (section, statut) = match filtre {
             FiltreTv::Tous => (Section::Tout, None),
             FiltreTv::Favoris => (Section::Favoris, None),
             FiltreTv::Statut(s) => (Section::Tout, Some(s)),
@@ -246,8 +264,10 @@ impl App {
         // L'horloge de l'en-tête.
         ctx.request_repaint_after(Duration::from_secs(20));
 
-        self.tv.filtre = self.filtre_tv();
-        let ids = self.ids_tv();
+        // Une seule liste de filtres par image, partagée avec l'en-tête.
+        let filtres = self.filtres_tv();
+        self.tv.filtre = self.filtre_parmi(&filtres);
+        let ids = self.ids_du_filtre(self.tv.filtre.clone());
         if self.tv.selection.is_none_or(|s| !ids.contains(&s)) {
             self.tv.selection = ids.first().copied();
         }
@@ -258,7 +278,7 @@ impl App {
                     .fill(p.bg_main)
                     .inner_margin(egui::Margin::symmetric(40, 24)),
             )
-            .show(ui, |ui| self.tv_entete(ui));
+            .show(ui, |ui| self.tv_entete(ui, &filtres));
 
         let bas = egui::Panel::bottom("tv_bas")
             .frame(
@@ -277,7 +297,7 @@ impl App {
             .show(ui, |ui| self.tv_grille(ui, &ids, actions));
     }
 
-    fn tv_entete(&mut self, ui: &mut egui::Ui) {
+    fn tv_entete(&mut self, ui: &mut egui::Ui, filtres: &[FiltreTv]) {
         let p = theme::p();
         ui.horizontal(|ui| {
             ui.label(
@@ -302,12 +322,11 @@ impl App {
         ui.add_space(16.0);
 
         // Filtres : LB / RB pour passer de l'un à l'autre.
-        let filtres = self.filtres_tv();
         let (gauche, droite) = crate::manette::noms_gachettes(self.famille_glyphes());
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
             badge(ui, gauche);
-            for f in &filtres {
+            for f in filtres {
                 let actif = *f == self.tv.filtre;
                 let r = ui.add(
                     egui::Button::new(RichText::new(f.libelle()).size(17.0).color(if actif {
@@ -619,6 +638,18 @@ mod tests {
                 .unwrap_or(FiltreTv::Tag("Disparu".into()));
             assert_eq!(app.ids_tv(), *attendu, "filtre {i}");
         }
+    }
+
+    #[test]
+    fn une_image_de_la_grille_ne_calcule_les_filtres_qu_une_fois() {
+        let mut app = app_de_test("tv_filtres_une_fois", config_de_reference());
+        let ctx = egui::Context::default();
+        let mut actions = Vec::new();
+        CALCULS_FILTRES.with(|c| c.set(0));
+        ctx.run_ui(egui::RawInput::default(), |ui| app.vue_tv(ui, &mut actions))
+            .textures_delta
+            .clear();
+        assert_eq!(CALCULS_FILTRES.with(|c| c.get()), 1);
     }
 
     #[test]
