@@ -53,6 +53,9 @@ mod imp {
         let dossier_h = HSTRING::from(dossier.as_os_str());
         let args_h = HSTRING::from(arguments);
 
+        // SAFETY: `exe_h`, `args_h` et `dossier_h` sont des HSTRING terminées par un
+        // zéro qui vivent jusqu'au retour de l'appel ; les autres pointeurs sont des
+        // constantes ou nuls, ce que ShellExecuteW accepte.
         let resultat =
             unsafe { ShellExecuteW(None, w!("open"), &exe_h, &args_h, &dossier_h, SW_SHOWNORMAL) };
         let code = resultat.0 as isize;
@@ -126,6 +129,8 @@ mod imp {
     pub fn extraire_icone(exe: &Path, taille: u32) -> Option<ImageRgba> {
         let chemin = HSTRING::from(exe.as_os_str());
         let mut hicon = HICON::default();
+        // SAFETY: `chemin` est une HSTRING valide pendant l'appel et `hicon` une
+        // destination qui nous appartient ; en cas d'échec elle reste invalide.
         unsafe {
             SHDefExtractIconW(&chemin, 0, 0, Some(&mut hicon), None, taille & 0xFFFF)
                 .ok()
@@ -134,23 +139,35 @@ mod imp {
         if hicon.is_invalid() {
             return None;
         }
+        // SAFETY: `hicon` vient d'être créée et vérifiée non invalide ; elle n'est
+        // détruite qu'après la conversion, et une seule fois.
         let image = unsafe { hicon_vers_rgba(hicon) };
+        // SAFETY: `hicon` nous appartient (créée par SHDefExtractIconW) et plus
+        // personne ne s'en sert après cette ligne.
         unsafe {
             let _ = DestroyIcon(hicon);
         }
         image
     }
 
+    /// # Safety
+    /// `hicon` doit être une icône valide, que l'appelant détruit ensuite.
     unsafe fn hicon_vers_rgba(hicon: HICON) -> Option<ImageRgba> {
         let mut info = ICONINFO::default();
+        // SAFETY: `hicon` est valide (contrat de la fonction) et `info` est une
+        // destination écrite par l'appel ; les bitmaps reçus sont libérés plus bas.
         unsafe { GetIconInfo(hicon, &mut info).ok()? };
 
+        // SAFETY: un contexte compatible avec l'écran, que l'on supprime plus bas.
         let dc = unsafe { CreateCompatibleDC(None) };
         let resultat = (|| {
             if info.hbmColor.is_invalid() {
                 return None;
             }
+            // SAFETY: `hbmColor` est un bitmap valide (testé ci-dessus), non
+            // sélectionné dans un contexte, et libéré seulement après la fermeture.
             let (l, h) = unsafe { dimensions(info.hbmColor)? };
+            // SAFETY: `dc` et `hbmColor` sont valides, `l` et `h` viennent du bitmap.
             let mut pixels = unsafe { lire_bits(dc, info.hbmColor, l, h)? };
 
             // BGRA → RGBA
@@ -160,6 +177,8 @@ mod imp {
 
             // Anciennes icônes sans canal alpha : on se sert du masque.
             if pixels.chunks_exact(4).all(|px| px[3] == 0) {
+                // SAFETY: même contrat ; un masque absent ou invalide fait renvoyer
+                // `None` à GetDIBits, jamais d'écriture hors du tampon.
                 if let Some(masque) = unsafe { lire_bits(dc, info.hbmMask, l, h) } {
                     for (px, m) in pixels.chunks_exact_mut(4).zip(masque.chunks_exact(4)) {
                         px[3] = if m[0] == 0 { 255 } else { 0 };
@@ -177,6 +196,8 @@ mod imp {
             })
         })();
 
+        // SAFETY: `dc` et les bitmaps de `info` sont à nous (créés plus haut, par
+        // CreateCompatibleDC et GetIconInfo) et plus utilisés après le calcul.
         unsafe {
             let _ = DeleteDC(dc);
             if !info.hbmColor.is_invalid() {
@@ -189,8 +210,12 @@ mod imp {
         resultat
     }
 
+    /// # Safety
+    /// `bmp` doit être un bitmap valide.
     unsafe fn dimensions(bmp: HBITMAP) -> Option<(u32, u32)> {
         let mut b = BITMAP::default();
+        // SAFETY: on passe la taille exacte de `BITMAP` et l'adresse de `b`, qui
+        // vit pendant l'appel.
         let n = unsafe {
             GetObjectW(
                 bmp.into(),
@@ -205,6 +230,9 @@ mod imp {
     }
 
     /// Lit un bitmap en 32 bits, lignes de haut en bas.
+    ///
+    /// # Safety
+    /// `dc` et `bmp` doivent être valides, `l` et `h` les dimensions de `bmp`.
     unsafe fn lire_bits(dc: HDC, bmp: HBITMAP, l: u32, h: u32) -> Option<Vec<u8>> {
         let mut bmi = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
@@ -219,6 +247,8 @@ mod imp {
             ..Default::default()
         };
         let mut pixels = vec![0u8; (l * h * 4) as usize];
+        // SAFETY: le tampon fait exactement `l * h * 4` octets, ce que GetDIBits
+        // écrit pour `h` lignes de `l` pixels en 32 bits ; `bmi` décrit ce format.
         let lignes = unsafe {
             GetDIBits(
                 dc,
@@ -244,6 +274,7 @@ mod imp {
 
         let moi = std::process::id();
         let mut chemins = Vec::new();
+        // SAFETY: aucun pointeur en entrée ; la poignée reçue est fermée plus bas.
         let Ok(instantane) = (unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }) else {
             return chemins;
         };
@@ -251,6 +282,8 @@ mod imp {
             dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
             ..Default::default()
         };
+        // SAFETY: `instantane` est une poignée valide et `entree` a sa taille
+        // `dwSize` renseignée, comme l'exige l'API.
         if unsafe { Process32FirstW(instantane, &mut entree) }.is_ok() {
             loop {
                 let pid = entree.th32ProcessID;
@@ -260,11 +293,13 @@ mod imp {
                 {
                     chemins.push((pid, c));
                 }
+                // SAFETY: mêmes conditions que Process32FirstW ci-dessus.
                 if unsafe { Process32NextW(instantane, &mut entree) }.is_err() {
                     break;
                 }
             }
         }
+        // SAFETY: `instantane` nous appartient et n'est plus utilisé ensuite.
         unsafe {
             let _ = CloseHandle(instantane);
         }
@@ -280,10 +315,14 @@ mod imp {
         };
         use windows::core::PWSTR;
 
+        // SAFETY: aucun pointeur en entrée ; un processus protégé fait échouer
+        // l'appel, ce que `.ok()?` traduit en `None`.
         let processus =
             unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
         let mut tampon = [0u16; 1024];
         let mut taille = tampon.len() as u32;
+        // SAFETY: `processus` est une poignée valide ; `tampon` fait `taille`
+        // caractères et l'API ne dépasse pas la capacité indiquée par `taille`.
         let ok = unsafe {
             QueryFullProcessImageNameW(
                 processus,
@@ -293,6 +332,7 @@ mod imp {
             )
         }
         .is_ok();
+        // SAFETY: `processus` nous appartient (OpenProcess) et n'est plus utilisé.
         unsafe {
             let _ = CloseHandle(processus);
         }

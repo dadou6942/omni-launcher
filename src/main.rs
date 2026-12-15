@@ -1,5 +1,7 @@
 // Pas de console noire au lancement sous Windows (équivalent de --noconsole).
 #![cfg_attr(windows, windows_subsystem = "windows")]
+// Chaque bloc `unsafe` dit, dans un commentaire SAFETY, pourquoi il est sûr.
+#![warn(clippy::undocumented_unsafe_blocks)]
 
 mod app;
 mod bibliotheque;
