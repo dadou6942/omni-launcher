@@ -17,6 +17,8 @@ pub(super) struct EtatTv {
     colonnes: usize,
     /// Faire défiler la grille jusqu'à la sélection à la prochaine image.
     defiler: bool,
+    /// Hauteur du panneau de détails en bas, que la notification doit dépasser.
+    pub(super) hauteur_bas: f32,
 }
 
 impl EtatTv {
@@ -250,7 +252,7 @@ impl App {
             )
             .show(ui, |ui| self.tv_entete(ui));
 
-        egui::Panel::bottom("tv_bas")
+        let bas = egui::Panel::bottom("tv_bas")
             .frame(
                 egui::Frame::new()
                     .fill(p.bg_menu)
@@ -260,6 +262,7 @@ impl App {
                     )),
             )
             .show(ui, |ui| self.tv_details(ui));
+        self.tv.hauteur_bas = bas.response.rect.height();
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(p.bg_main))

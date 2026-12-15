@@ -517,8 +517,10 @@ impl App {
         }
         let mut fermer = false;
 
+        let panneau_bas = self.tv.hauteur_bas;
+        let marge = marge_basse_notification(self.mode_tv, self.style_xmb(), panneau_bas);
         egui::Area::new(egui::Id::unique("notification"))
-            .anchor(Align2::CENTER_BOTTOM, [0.0, -20.0])
+            .anchor(Align2::CENTER_BOTTOM, [0.0, -marge])
             .order(egui::Order::Foreground)
             .interactable(n.persistante)
             .show(ctx, |ui| {
@@ -548,6 +550,18 @@ impl App {
         if fermer {
             self.notification = None;
         }
+    }
+}
+
+/// Distance entre le bas de l'écran et la notification. En plein écran elle se
+/// pose au-dessus de ce qui occupe le bas : la barre d'aide du XMB, ou le
+/// panneau de détails de la Grille (`panneau_bas`).
+fn marge_basse_notification(mode_tv: bool, xmb: bool, panneau_bas: f32) -> f32 {
+    const MARGE: f32 = 20.0;
+    match (mode_tv, xmb) {
+        (false, _) => MARGE,
+        (true, true) => MARGE + xmb::HAUTEUR_BARRE_AIDE,
+        (true, false) => MARGE + panneau_bas,
     }
 }
 
@@ -857,6 +871,17 @@ mod tests {
         app.bib.config.jeux[0].retirer_tag("Rétro");
         app.corriger_section();
         assert_eq!(app.section, Section::Tout);
+    }
+
+    #[test]
+    fn la_notification_se_pose_au_dessus_de_la_barre_d_aide_en_plein_ecran() {
+        assert_eq!(marge_basse_notification(false, true, 0.0), 20.0);
+        assert_eq!(marge_basse_notification(false, false, 90.0), 20.0);
+        assert_eq!(
+            marge_basse_notification(true, true, 0.0),
+            20.0 + xmb::HAUTEUR_BARRE_AIDE
+        );
+        assert_eq!(marge_basse_notification(true, false, 90.0), 110.0);
     }
 
     #[test]

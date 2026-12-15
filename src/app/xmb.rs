@@ -45,7 +45,7 @@ const ECART_JAQUETTES: f32 = 28.0;
 const HAUTEUR_JAQUETTE_MIN: f32 = 240.0;
 /// Place réservée sous la jaquette pour le nom et les détails du jeu.
 const HAUTEUR_LEGENDE: f32 = 86.0;
-const HAUTEUR_BARRE_AIDE: f32 = 64.0;
+pub(super) const HAUTEUR_BARRE_AIDE: f32 = 64.0;
 /// Les vagues sont lentes : 30 images par seconde suffisent et ménagent le processeur.
 const INTERVALLE_VAGUES: Duration = Duration::from_millis(33);
 /// Sans aucune entrée pendant ce délai, le fond s'immobilise : plus d'image à
