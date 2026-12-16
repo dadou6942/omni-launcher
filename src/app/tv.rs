@@ -160,12 +160,16 @@ impl App {
             (Key::E, Commande::FiltreSuivant),
             (Key::PageDown, Commande::FiltreSuivant),
         ];
+        // Les touches tapées dans un champ (nom corrigé dans la revue du scan)
+        // lui reviennent toutes, sauf Échap.
+        let saisie = ctx.text_edit_focused();
         let commandes: Vec<Commande> = ctx.input(|i| {
             if i.modifiers.command || i.modifiers.alt {
                 return Vec::new();
             }
             correspondances
                 .iter()
+                .filter(|(k, _)| !saisie || *k == Key::Escape)
                 .filter(|(k, c)| {
                     // Valider ne se répète pas : maintenir Entrée rebasculerait un
                     // réglage à chaque image, plus vite qu'avec une manette (110 ms).
@@ -753,6 +757,53 @@ mod tests {
         // Interface libre : Retour quitte à nouveau le plein écran.
         app.commande_tv(Commande::Retour, &ctx, &mut actions);
         assert!(!app.mode_tv);
+    }
+
+    /// Une image où un champ de texte a le focus, comme un nom en cours de
+    /// correction dans la revue du scan. Renvoie les commandes produites.
+    fn commandes_pendant_une_saisie(app: &mut App, touche: Key) -> Vec<Commande> {
+        let ctx = egui::Context::default();
+        let mut texte = String::from("Neuf");
+        let mut image = |app: &mut App, events: Vec<egui::Event>| {
+            app.commandes.clear();
+            let entree = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            ctx.run_ui(entree, |ui| {
+                app.clavier_tv(&ctx);
+                ui.text_edit_singleline(&mut texte).request_focus();
+            })
+            .textures_delta
+            .clear();
+            std::mem::take(&mut app.commandes)
+        };
+        image(app, Vec::new());
+        image(app, Vec::new());
+        image(
+            app,
+            vec![egui::Event::Key {
+                key: touche,
+                physical_key: Some(touche),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        )
+    }
+
+    #[test]
+    fn les_touches_tapees_dans_un_champ_ne_pilotent_pas_la_grille() {
+        let mut app = app_de_test("tv_saisie", config_de_reference());
+        app.bib.config.style_plein_ecran = StylePleinEcran::Grille;
+        app.mode_tv = true;
+        for touche in [Key::Backspace, Key::F, Key::P, Key::Space, Key::ArrowLeft] {
+            let commandes = commandes_pendant_une_saisie(&mut app, touche);
+            assert!(commandes.is_empty(), "{touche:?} : {commandes:?}");
+        }
+        // Échap reste le moyen de sortir.
+        let commandes = commandes_pendant_une_saisie(&mut app, Key::Escape);
+        assert_eq!(commandes, [Commande::Retour]);
     }
 
     #[test]
