@@ -135,6 +135,12 @@ impl App {
         let mut fermer = false;
         let mut action = None;
 
+        let fermeture = if self.mode_tv {
+            let valider = crate::manette::noms_boutons(self.famille_glyphes()).valider;
+            format!("Fermer ({valider})")
+        } else {
+            "Fermer".to_string()
+        };
         let panneau_bas = self.tv.hauteur_bas;
         let marge = marge_basse_notification(self.mode_tv, self.style_xmb(), panneau_bas);
         egui::Area::new(egui::Id::unique("notification"))
@@ -161,7 +167,7 @@ impl App {
                             p.fg
                         }));
                         if n.persistante {
-                            fermer = ui.button("Fermer").clicked();
+                            fermer = ui.button(fermeture.as_str()).clicked();
                         }
                         if let Some((libelle, a)) = &n.bouton
                             && ui.button(*libelle).clicked()

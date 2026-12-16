@@ -189,6 +189,13 @@ impl App {
 
     pub(super) fn traiter_commandes(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         for c in std::mem::take(&mut self.commandes) {
+            // Une erreur à fermer passe avant tout : sans souris, ni elle ni les
+            // messages suivants ne seraient accessibles.
+            if self.notification_persistante() && matches!(c, Commande::Valider | Commande::Retour)
+            {
+                self.notification = None;
+                continue;
+            }
             if c == Commande::BasculerPleinEcran || (c == Commande::Parametres && !self.mode_tv) {
                 self.basculer_mode_tv(ctx);
             } else if self.mode_tv && self.palette.is_some() {
@@ -223,6 +230,27 @@ mod tests {
         app.commandes = vec![Commande::Retour];
         app.traiter_commandes(&egui::Context::default(), &mut Vec::new());
         assert!(!app.mode_tv);
+    }
+
+    #[test]
+    fn valider_ou_retour_ferme_une_erreur_persistante_et_rien_d_autre() {
+        for (commande, plein_ecran) in [
+            (Commande::Valider, true),
+            (Commande::Retour, true),
+            (Commande::Retour, false),
+        ] {
+            let mut app = app_de_test("erreur_fermee", config_de_reference());
+            app.mode_tv = plein_ecran;
+            app.dialogue = (!plein_ecran).then(|| Dialogue::SupprimerTag("Coop".into()));
+            app.notifier_erreur_persistante("Bibliothèque non enregistrée.");
+            let mut actions = Vec::new();
+            app.commandes = vec![commande];
+            app.traiter_commandes(&egui::Context::default(), &mut actions);
+            assert!(app.notification.is_none(), "{commande:?}");
+            assert!(actions.is_empty(), "aucun jeu lancé : {actions:?}");
+            assert!(!app.xmb.page_ouverte(), "« Quitter ? » ne s'ouvre pas");
+            assert_eq!(app.dialogue.is_some(), !plein_ecran, "la boîte reste");
+        }
     }
 
     /// Une image de l'interface dans un contexte partagé : egui marque comme

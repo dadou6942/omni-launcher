@@ -146,6 +146,11 @@ impl EtatXmb {
         (self.categorie, self.focus_courant())
     }
 
+    #[cfg(test)]
+    pub(super) fn page_ouverte(&self) -> bool {
+        !self.pile.is_empty()
+    }
+
     /// Repart d'un menu actif (entrée en plein écran).
     pub(super) fn reveiller(&mut self) {
         self.derniere_activite = None;
