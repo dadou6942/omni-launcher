@@ -101,11 +101,20 @@ impl App {
             crate::texte::nb_jeux(self.bib.config.jeux.len()),
             crate::texte::compte(favoris, "favori", "favoris")
         ));
-        if let Some(d) = &self.bib.config.dernier_dossier_scan {
-            ui.label(
-                RichText::new(format!("Dernier dossier scanné\u{a0}: {}", d.display()))
-                    .color(p.fg_muted),
-            );
+        let dossiers = self.bib.dossiers_de_jeux();
+        if !dossiers.is_empty() {
+            ui.label(RichText::new("Dossiers de jeux\u{a0}:").color(p.fg_muted));
+        }
+        for d in &dossiers {
+            ui.horizontal(|ui| {
+                ui.label(d.display().to_string());
+                let oublier = ui
+                    .small_button("Oublier")
+                    .on_hover_text("Ne plus le rescanner. Ses jeux restent dans la bibliothèque.");
+                if oublier.clicked() {
+                    self.executer(Action::OublierDossier(d.clone()), ctx);
+                }
+            });
         }
         ui.horizontal_wrapped(|ui| {
             if ui
@@ -117,13 +126,13 @@ impl App {
             {
                 self.choisir_dossier_scan(ctx);
             }
-            if let Some(d) = self.bib.config.dernier_dossier_scan.clone()
+            if !dossiers.is_empty()
                 && ui
                     .add_enabled(self.scan.is_none(), egui::Button::new("🔄  Rescanner"))
                     .on_hover_text("Ajoute les jeux installés depuis le dernier scan")
                     .clicked()
             {
-                self.lancer_scan(d, ctx);
+                self.executer(Action::Rescanner, ctx);
             }
         });
         ui.horizontal_wrapped(|ui| {

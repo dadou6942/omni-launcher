@@ -1,9 +1,36 @@
-//! Ce que la bibliothèque retient d'un scan à l'autre : les exécutables que
-//! l'utilisateur a laissés décochés.
+//! Ce que la bibliothèque retient d'un scan à l'autre : les dossiers de jeux, et
+//! les exécutables que l'utilisateur a laissés décochés.
 
 use super::*;
 
 impl Bibliotheque {
+    /// Dossiers parcourus par « Rescanner », du premier scanné au dernier. Une
+    /// configuration plus ancienne n'a retenu que le dernier.
+    pub fn dossiers_de_jeux(&self) -> Vec<PathBuf> {
+        let retenus = &self.config.dossiers_scan;
+        let dernier = self.config.dernier_dossier_scan.iter();
+        let manquant = dernier.filter(|d| !contient(retenus, d));
+        retenus.iter().chain(manquant).cloned().collect()
+    }
+
+    /// Ajoute un dossier à ceux que « Rescanner » parcourt.
+    pub fn retenir_dossier(&mut self, dossier: &Path) {
+        let mut dossiers = self.dossiers_de_jeux();
+        if !contient(&dossiers, dossier) {
+            dossiers.push(dossier.to_path_buf());
+        }
+        self.config.dossiers_scan = dossiers;
+        self.config.dernier_dossier_scan = Some(dossier.to_path_buf());
+    }
+
+    /// Ne parcourt plus ce dossier. Ses jeux restent dans la bibliothèque.
+    pub fn oublier_dossier(&mut self, dossier: &Path) {
+        let mut dossiers = self.dossiers_de_jeux();
+        dossiers.retain(|d| cle_chemin(d) != cle_chemin(dossier));
+        self.config.dernier_dossier_scan = dossiers.last().cloned();
+        self.config.dossiers_scan = dossiers;
+    }
+
     /// Range à part les exécutables déjà écartés lors d'un import, pour qu'un
     /// nouveau scan ne les recoche pas. Les fichiers ignorés passent en dernier.
     pub fn reconnaitre_ecartes(&self, candidats: Vec<Candidat>) -> Vec<Candidat> {
@@ -47,6 +74,11 @@ impl Bibliotheque {
             .map(|c| c.exe.clone());
         self.config.fichiers_ecartes.extend(decoches);
     }
+}
+
+fn contient(dossiers: &[PathBuf], dossier: &Path) -> bool {
+    let cle = cle_chemin(dossier);
+    dossiers.iter().any(|d| cle_chemin(d) == cle)
 }
 
 #[cfg(test)]
@@ -115,5 +147,35 @@ mod tests {
             },
         ]);
         assert!(b.config.fichiers_ecartes.is_empty());
+    }
+
+    #[test]
+    fn plusieurs_dossiers_de_jeux_sont_retenus() {
+        let mut b = bib_test("dossiers", &[]);
+        assert!(b.dossiers_de_jeux().is_empty());
+        // Une configuration plus ancienne ne connaît que le dernier dossier.
+        b.config.dernier_dossier_scan = Some("C:/Jeux".into());
+        assert_eq!(b.dossiers_de_jeux(), [PathBuf::from("C:/Jeux")]);
+        b.retenir_dossier(Path::new("D:/Jeux"));
+        b.retenir_dossier(Path::new("c:\\jeux"));
+        let deux = [PathBuf::from("C:/Jeux"), PathBuf::from("D:/Jeux")];
+        assert_eq!(b.dossiers_de_jeux(), deux, "sans doublon");
+
+        b.oublier_dossier(Path::new("c:/jeux"));
+        assert_eq!(b.dossiers_de_jeux(), [PathBuf::from("D:/Jeux")]);
+        b.oublier_dossier(Path::new("D:/Jeux"));
+        assert!(b.dossiers_de_jeux().is_empty());
+        assert_eq!(b.config.dernier_dossier_scan, None);
+    }
+
+    #[test]
+    fn tous_les_dossiers_de_jeux_sont_proteges_de_la_suppression() {
+        let mut b = bib_test("dossiers_proteges", &[]);
+        b.retenir_dossier(Path::new("D:/Jeux"));
+        b.retenir_dossier(Path::new("E:/Jeux"));
+        let proteges = b.dossiers_proteges();
+        for d in ["D:/Jeux", "E:/Jeux"] {
+            assert!(proteges.contains(&PathBuf::from(d)), "{d}");
+        }
     }
 }

@@ -15,6 +15,7 @@ impl App {
             Action::Ajouter => self.choisir_exe(),
             Action::Scanner => self.choisir_dossier_scan(ctx),
             Action::Rescanner => self.rescanner(ctx),
+            Action::OublierDossier(dossier) => self.oublier_dossier(&dossier),
             Action::VoirIgnores => self.voir_ignores(),
             Action::BasculerPleinEcran => self.commandes.push(Commande::BasculerPleinEcran),
             Action::BasculerBarre => self.basculer_barre(),
@@ -106,10 +107,21 @@ impl App {
     }
 
     fn rescanner(&mut self, ctx: &egui::Context) {
-        match self.bib.config.dernier_dossier_scan.clone() {
-            Some(d) => self.lancer_scan(d, ctx),
-            None => self.notifier("Aucun dossier scanné pour l'instant."),
+        let dossiers = self.bib.dossiers_de_jeux();
+        if dossiers.is_empty() {
+            self.notifier("Aucun dossier scanné pour l'instant.");
+        } else {
+            self.scanner_dossiers(dossiers, ctx);
         }
+    }
+
+    fn oublier_dossier(&mut self, dossier: &std::path::Path) {
+        self.bib.oublier_dossier(dossier);
+        self.sauver();
+        self.notifier(format!(
+            "{} ne sera plus rescanné. Ses jeux restent dans la bibliothèque.",
+            dossier.display()
+        ));
     }
 
     fn basculer_barre(&mut self) {

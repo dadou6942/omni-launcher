@@ -50,8 +50,16 @@ impl App {
         if self.scan.is_some() {
             return;
         }
-        self.bib.config.dernier_dossier_scan = Some(dossier.clone());
+        self.bib.retenir_dossier(&dossier);
         self.sauver();
+        self.scanner_dossiers(vec![dossier], ctx);
+    }
+
+    /// Parcourt des dossiers dans un fil, sans rien changer à ceux retenus.
+    pub(super) fn scanner_dossiers(&mut self, dossiers: Vec<PathBuf>, ctx: &egui::Context) {
+        if self.scan.is_some() {
+            return;
+        }
         self.scan_ignores.clear();
 
         let existants = self.bib.cles_exes();
@@ -63,8 +71,8 @@ impl App {
         std::thread::spawn(move || {
             let tx_prog = tx.clone();
             let ctx_prog = ctx.clone();
-            let resultat = scan::scanner(
-                &dossier,
+            let resultat = scan::scanner_tous(
+                &dossiers,
                 |p| existants.contains(&cle_chemin(p)),
                 |fait, total, nom| {
                     let _ = tx_prog.send(MsgScan::Progression {
@@ -99,18 +107,30 @@ impl App {
                     scan.total = total;
                     scan.nom = nom;
                 }
-                MsgScan::Fini(c) => fini = Some(c),
+                MsgScan::Fini(bilan) => fini = Some(bilan),
             }
         }
-        if let Some(candidats) = fini {
+        if let Some(bilan) = fini {
             let annule = scan.annule.load(Ordering::Relaxed);
             self.scan = None;
             if annule {
                 self.notifier("Scan annulé.");
             } else {
-                self.presenter_scan(candidats);
+                self.presenter_scan(bilan.candidats);
+                self.signaler_absents(&bilan.absents);
             }
         }
+    }
+
+    /// Un disque débranché ne doit pas passer pour un dossier sans nouveauté.
+    fn signaler_absents(&mut self, absents: &[PathBuf]) {
+        if absents.is_empty() {
+            return;
+        }
+        let noms: Vec<String> = absents.iter().map(|d| d.display().to_string()).collect();
+        let dossiers =
+            crate::texte::mot(noms.len(), "Dossier introuvable", "Dossiers introuvables");
+        self.notifier_erreur(format!("{dossiers}\u{a0}: {}.", noms.join(", ")));
     }
 
     /// Ouvre la revue s'il y a du nouveau. Sinon un message le dit, et mène aux
@@ -124,9 +144,9 @@ impl App {
         }
         let (jeux, ignores): (Vec<_>, Vec<_>) = candidats.into_iter().partition(|c| c.doublon);
         let texte = if jeux.is_empty() {
-            "Aucun nouveau jeu trouvé dans ce dossier."
+            "Aucun nouveau jeu trouvé."
         } else {
-            "Tous les jeux de ce dossier sont déjà dans la bibliothèque."
+            "Tous les jeux trouvés sont déjà dans la bibliothèque."
         };
         if ignores.is_empty() {
             self.notifier(texte);
@@ -263,5 +283,33 @@ mod tests {
         let revue = app.revue.as_ref().expect("toujours consultable");
         assert_eq!(revue.candidats[0].nom, "second");
         assert!(!revue.candidats[0].coche);
+    }
+
+    #[test]
+    fn rescanner_parcourt_tous_les_dossiers_et_dit_ceux_qui_manquent() {
+        let mut app = app_de_test("rescanner_tous", config_de_reference());
+        let ctx = egui::Context::default();
+        let present = app.bib.dossiers.racine.join("jeux");
+        std::fs::create_dir_all(present.join("Neuf")).unwrap();
+        std::fs::write(present.join("Neuf").join("Neuf.exe"), "x").unwrap();
+        app.bib.retenir_dossier(&present);
+        app.bib
+            .retenir_dossier(std::path::Path::new("Z:/debranche"));
+        app.executer(Action::Rescanner, &ctx);
+        let debut = Instant::now();
+        while app.scan.is_some() {
+            assert!(debut.elapsed() < Duration::from_secs(10), "trop long");
+            app.suivre_scan();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let revue = app.revue.as_ref().expect("un nouveau jeu est proposé");
+        assert_eq!(revue.candidats[0].nom, "Neuf");
+        let message = &app.notification.as_ref().expect("message").texte;
+        assert!(message.contains("Z:/debranche"), "{message}");
+        assert_eq!(
+            app.bib.dossiers_de_jeux().len(),
+            2,
+            "le disque peut revenir"
+        );
     }
 }

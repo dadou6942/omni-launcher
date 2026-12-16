@@ -94,7 +94,8 @@
   • | 4 jeux | Dont 2 favoris | -
   + | Ajouter un jeu | Choisir un exécutable | Ouvrir(Fichiers(Ajouter, None))
   🗁 | Scanner un dossier |  | Ouvrir(Fichiers(Scanner, None))
-  🔄 | Rescanner le dernier dossier | Aucun dossier scanné | Rescanner
+  🔄 | Rescanner les dossiers de jeux | Aucun dossier scanné | Rescanner
+  🗁 | Dossiers de jeux | 0 dossier | Ouvrir(DossiersDeJeux)
   🎲 | Lancer un jeu au hasard | Parmi tous les jeux | JeuAuHasard
   ☰ | Trier par | Nom | Ouvrir(Tri)
   ☰ | Taille des tuiles | 140 px | Ouvrir(TaillesTuile)
@@ -102,6 +103,8 @@
   ● | Fermer le launcher à la fin de la partie | En mode bureau uniquement | Reglage(FermerFin)
   ✔ | Vérifier les jeux introuvables |  | VerifierIntrouvables
   🗑 | Retirer les jeux introuvables |  | RetirerIntrouvables
+[DossiersDeJeux : Dossiers de jeux]
+  • | Aucun dossier scanné |  | -
 [Apparence : Apparence]
   🖼 | Thème | Omni | Ouvrir(Themes)
   ● | Couleur d'accent |  | Ouvrir(Accents)

@@ -637,9 +637,9 @@ impl Bibliotheque {
             proteges.extend(DOSSIERS_DU_PROFIL.iter().map(|d| profil.join(d)));
         }
         proteges.extend(platform::dossiers_connus());
-        if let Some(d) = &self.config.dernier_dossier_scan {
-            proteges.push(d.clone());
-            proteges.push(scan::resoudre_racine(d));
+        for d in self.dossiers_de_jeux() {
+            proteges.push(scan::resoudre_racine(&d));
+            proteges.push(d);
         }
         // Un dossier protégé peut lui-même être une jonction : on protège aussi
         // l'endroit où il mène.

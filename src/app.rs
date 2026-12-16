@@ -108,6 +108,8 @@ enum Action {
     Ajouter,
     Scanner,
     Rescanner,
+    /// Ne plus parcourir ce dossier avec « Rescanner ».
+    OublierDossier(PathBuf),
     /// Montre les exécutables que le dernier scan a écartés.
     VoirIgnores,
     BasculerPleinEcran,
@@ -216,7 +218,7 @@ enum MsgScan {
         total: usize,
         nom: String,
     },
-    Fini(Vec<Candidat>),
+    Fini(scan::Bilan),
 }
 
 struct ScanEnCours {

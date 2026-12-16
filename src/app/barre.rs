@@ -270,13 +270,17 @@ impl App {
                 {
                     actions.push(Action::BasculerPleinEcran);
                 }
-                let dernier = self.bib.config.dernier_dossier_scan.as_deref();
-                let infobulle = match dernier {
-                    Some(d) => format!("Rescanner {}\u{a0}: ajoute les nouveaux jeux", d.display()),
-                    None => "Aucun dossier scanné pour l'instant".to_string(),
-                };
+                let dossiers = self.bib.dossiers_de_jeux();
+                let noms: Vec<String> = dossiers.iter().map(|d| d.display().to_string()).collect();
+                let infobulle = format!(
+                    "Rescanner {}\u{a0}: ajoute les nouveaux jeux",
+                    noms.join(", ")
+                );
                 if ui
-                    .add_enabled(self.scan.is_none() && dernier.is_some(), bouton_rond("🔄"))
+                    .add_enabled(
+                        self.scan.is_none() && !dossiers.is_empty(),
+                        bouton_rond("🔄"),
+                    )
                     .on_hover_text(infobulle)
                     .on_disabled_hover_text("Aucun dossier scanné pour l'instant")
                     .clicked()

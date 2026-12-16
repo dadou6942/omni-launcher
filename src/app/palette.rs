@@ -78,7 +78,7 @@ impl App {
         let mut e = vec![
             entree("Ajouter un jeu", "Ctrl+N", Action::Ajouter),
             entree("Scanner un dossier", "Ctrl+O", Action::Scanner),
-            entree("Rescanner le dernier dossier", "", Action::Rescanner),
+            entree("Rescanner les dossiers de jeux", "", Action::Rescanner),
             entree("Lancer un jeu au hasard", "", Action::JeuAuHasard),
             entree(
                 "Aller à : Bibliothèque",
@@ -142,6 +142,10 @@ impl App {
             let libelle = "Voir les fichiers ignorés du dernier scan";
             e.push(entree(libelle, "", Action::VoirIgnores));
         }
+        e.extend(self.bib.dossiers_de_jeux().into_iter().map(|d| {
+            let libelle = format!("Oublier le dossier de jeux : {}", d.display());
+            entree(libelle, "", Action::OublierDossier(d))
+        }));
         e.extend(self.retraits_annulables().map(|noms| {
             entree(
                 format!("Annuler le retrait : {noms}"),

@@ -4,6 +4,7 @@
 //! les exécutables parasites (désinstalleurs, redistribuables, crash
 //! reporters…) sont écartés.
 
+use crate::config::cle_chemin;
 use crate::journal;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -425,6 +426,44 @@ pub fn scanner(
             .map(candidat_ignore),
     );
     resultats
+}
+
+/// Résultat du scan de plusieurs dossiers.
+#[derive(Debug, Default)]
+pub struct Bilan {
+    pub candidats: Vec<Candidat>,
+    /// Dossiers introuvables : disque débranché, dossier déplacé.
+    pub absents: Vec<PathBuf>,
+}
+
+/// Scanne plusieurs dossiers à la suite. Un exécutable commun à deux d'entre
+/// eux n'est proposé qu'une fois.
+pub fn scanner_tous(
+    racines: &[PathBuf],
+    deja_present: impl Fn(&Path) -> bool,
+    mut progression: impl FnMut(usize, usize, &str),
+    annule: &AtomicBool,
+) -> Bilan {
+    /// Part de la progression totale qui revient à chaque dossier.
+    const PART: usize = 1000;
+    let mut vus = HashSet::new();
+    let mut bilan = Bilan::default();
+    for (i, racine) in racines.iter().enumerate() {
+        if !racine.is_dir() {
+            bilan.absents.push(racine.clone());
+            continue;
+        }
+        let avancer = |fait: usize, total: usize, nom: &str| {
+            let part = fait * PART / total.max(1);
+            progression(i * PART + part, racines.len() * PART, nom);
+        };
+        let trouves = scanner(racine, &deja_present, avancer, annule);
+        let nouveaux = trouves
+            .into_iter()
+            .filter(|c| vus.insert(cle_chemin(&c.exe)));
+        bilan.candidats.extend(nouveaux);
+    }
+    bilan
 }
 
 fn nom_depuis_exe(exe: &Path) -> String {
@@ -978,6 +1017,40 @@ mod tests {
         let trouves = scanner(&d, |p| p == choisi, |_, _, _| {}, &AtomicBool::new(false));
         assert_eq!(trouves.len(), 2);
         assert!(trouves.iter().all(|c| !c.coche), "{trouves:?}");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn plusieurs_dossiers_se_scannent_ensemble() {
+        let d = std::env::temp_dir().join(format!("omni_scan_plusieurs_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        for (disque, jeu) in [("ssd", "Hades"), ("hdd", "Portal")] {
+            std::fs::create_dir_all(d.join(disque).join(jeu)).unwrap();
+            let exe = d.join(disque).join(jeu).join(format!("{jeu}.exe"));
+            std::fs::write(exe, "x").unwrap();
+        }
+        // Le premier dossier est donné deux fois, le troisième est débranché.
+        let racines = [
+            d.join("ssd"),
+            d.join("absent"),
+            d.join("hdd"),
+            d.join("ssd"),
+        ];
+        let mut avancees = Vec::new();
+        let bilan = scanner_tous(
+            &racines,
+            |_| false,
+            |fait, total, _| avancees.push(fait as f32 / total as f32),
+            &AtomicBool::new(false),
+        );
+        let noms: Vec<&str> = bilan.candidats.iter().map(|c| c.nom.as_str()).collect();
+        assert_eq!(noms, ["Hades", "Portal"]);
+        assert_eq!(bilan.absents, [d.join("absent")]);
+        assert!(
+            avancees.is_sorted(),
+            "la barre ne recule jamais : {avancees:?}"
+        );
+        assert_eq!(avancees.last(), Some(&1.0));
         let _ = std::fs::remove_dir_all(d);
     }
 }

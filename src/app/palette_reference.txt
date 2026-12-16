@@ -1,7 +1,7 @@
 [sans saisie]
   Ajouter un jeu | Ctrl+N | Ajouter
   Scanner un dossier | Ctrl+O | Scanner
-  Rescanner le dernier dossier |  | Rescanner
+  Rescanner les dossiers de jeux |  | Rescanner
   Lancer un jeu au hasard |  | JeuAuHasard
   Aller à : Bibliothèque |  | AllerSection(Tout)
   Aller à : Récents |  | AllerSection(Recents)

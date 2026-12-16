@@ -51,6 +51,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Retirer un jeu : la confirmation liste ce qui sera effacé (temps de jeu, notes, tags, images) et le retrait s'annule, par le bouton du message, par `Ctrl+Z`, par la palette ou dans Paramètres, Bibliothèque en plein écran. Les images ne partent qu'au retrait suivant ou à la fermeture.
 - « Changer l'exécutable » sur chaque jeu (clic droit, menu XMB, palette) : le temps de jeu, les tags et les notes sont gardés.
 - Plein écran : les gâchettes basses (LT / RT, L2 / R2) ou Page préc. / suiv. sautent de lettre en lettre, ou d'une page quand la liste n'est pas triée par nom. Q et E changent toujours de catégorie.
+- « Rescanner » parcourt tous les dossiers de jeux déjà scannés, sur plusieurs disques. Paramètres, Bibliothèque les liste et permet d'en oublier un. Un dossier introuvable est signalé.
 
 ### Interne
 

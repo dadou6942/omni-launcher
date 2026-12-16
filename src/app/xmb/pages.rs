@@ -51,6 +51,7 @@ pub(super) enum Page {
     ImagesJeu(u64),
     Tri,
     Bibliotheque,
+    DossiersDeJeux,
     Apparence,
     Themes,
     Accents,
@@ -432,6 +433,7 @@ impl App {
             })
             .collect(),
             Page::Bibliotheque => self.elements_bibliotheque(),
+            Page::DossiersDeJeux => self.elements_dossiers_de_jeux(),
             Page::Apparence => vec![
                 page(
                     "🖼",
@@ -590,6 +592,7 @@ impl App {
             Page::ImagesJeu(id) => format!("{}\u{a0}: images", nom(id)),
             Page::Tri => "Trier par".to_string(),
             Page::Bibliotheque => "Bibliothèque".to_string(),
+            Page::DossiersDeJeux => "Dossiers de jeux".to_string(),
             Page::Apparence => "Apparence".to_string(),
             Page::Themes => "Thème".to_string(),
             Page::Accents => "Couleur d'accent".to_string(),
@@ -688,6 +691,7 @@ mod tests {
             Page::ImagesJeu(1),
             Page::Tri,
             Page::Bibliotheque,
+            Page::DossiersDeJeux,
             Page::Apparence,
             Page::Themes,
             Page::Accents,

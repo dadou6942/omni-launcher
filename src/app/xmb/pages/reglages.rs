@@ -3,13 +3,33 @@
 use super::*;
 
 impl App {
+    /// Dossiers parcourus par « Rescanner » ; valider en oublie un.
+    pub(super) fn elements_dossiers_de_jeux(&self) -> Vec<Element> {
+        let dossiers = self.bib.dossiers_de_jeux();
+        if dossiers.is_empty() {
+            return vec![info("Aucun dossier scanné", "")];
+        }
+        dossiers
+            .into_iter()
+            .map(|d| {
+                action(
+                    "➖",
+                    format!("Oublier {}", d.display()),
+                    "Il ne sera plus rescanné, ses jeux restent dans la bibliothèque",
+                    Action::OublierDossier(d),
+                )
+            })
+            .collect()
+    }
+
     pub(super) fn elements_bibliotheque(&self) -> Vec<Element> {
         let c = &self.bib.config;
-        let dernier = c
-            .dernier_dossier_scan
-            .as_ref()
-            .map(|d| d.display().to_string())
-            .unwrap_or_else(|| "Aucun dossier scanné".to_string());
+        let dossiers = self.bib.dossiers_de_jeux();
+        let noms: Vec<String> = dossiers.iter().map(|d| d.display().to_string()).collect();
+        let liste = match noms.is_empty() {
+            true => "Aucun dossier scanné".to_string(),
+            false => noms.join(", "),
+        };
         let favoris = c.jeux.iter().filter(|j| j.favori).count();
         let mut e = vec![info(
             crate::texte::nb_jeux(c.jeux.len()),
@@ -49,9 +69,15 @@ impl App {
             ),
             action(
                 "🔄",
-                "Rescanner le dernier dossier",
-                dernier,
+                "Rescanner les dossiers de jeux",
+                liste,
                 Action::Rescanner,
+            ),
+            page(
+                "🗁",
+                "Dossiers de jeux",
+                &crate::texte::compte(dossiers.len(), "dossier", "dossiers"),
+                Page::DossiersDeJeux,
             ),
             action(
                 "🎲",
