@@ -18,6 +18,8 @@ Optimisation interne. Les fonctionnalités, l'interface et le format de `config.
 - Un `config.json` présent mais illisible (verrouillé, mal encodé) n'est plus remplacé par une bibliothèque vide.
 - « Supprimer du disque » : si la mise à la corbeille échoue, le jeu reste dans la bibliothèque.
 - Une erreur d'enregistrement n'est plus recouverte par le message qui suit.
+- En plein écran XMB, les commandes de la palette « tags », « statut et notes », « arguments », « jaquette et bannière » et « renommer un tag » mènent à la page ou au clavier virtuel du menu. Elles ouvraient une page vide ou une fenêtre invisible qui bloquait la palette.
+- En plein écran, la taille d'interface « Automatique » n'oscille plus entre plusieurs valeurs sur un écran 1440p.
 
 ### Ajouté
 

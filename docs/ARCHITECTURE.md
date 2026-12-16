@@ -39,6 +39,7 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 | `tv.rs` | Plein écran en grille, et aiguillage des commandes vers le style choisi |
 | `xmb.rs` | Plein écran XMB : état, navigation, cadence d'affichage |
 | `xmb/dessin.rs`, `xmb/effets.rs` | Dessin du menu, effets des éléments |
+| `xmb/fenetres.rs` | Fenêtres du bureau transposées en pages ou saisies du menu |
 | `xmb/mouvement.rs`, `xmb/glyphes_boutons.rs`, `xmb/tests.rs` | Ressort de défilement et placement du carrousel, glyphes des boutons, tests |
 | `xmb/pages.rs`, `xmb/pages/` | Contenu des pages : types, puis `jeu`, `reglages`, `modales` |
 | `xmb/clavier.rs`, `xmb/fichiers.rs`, `xmb/fond.rs` | Clavier virtuel, navigateur de dossiers, vagues |

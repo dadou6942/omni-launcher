@@ -59,7 +59,7 @@ impl App {
             Action::EditerArguments(id) => self.editer_arguments(id),
             Action::EditerTags(id) => self.editer_tags(id),
             Action::EditerNotes(id) => self.editer_notes(id),
-            Action::EditerVisuels(id) => self.ouvrir_visuels(id),
+            Action::EditerVisuels(id) => self.editer_visuels(id),
             Action::DemanderRetrait(id) => self.dialogue = Some(Dialogue::Retirer(id)),
             Action::DemanderSuppression(id) => self.demander_suppression(id),
         }

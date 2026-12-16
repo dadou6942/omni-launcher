@@ -361,3 +361,84 @@ fn principaux_sans_doublons() {
         [true, false, false]
     );
 }
+
+/// Une application en plein écran XMB, après une commande de la palette.
+fn xmb_apres_palette(nom: &str, action: Action) -> App {
+    use crate::app::essais::{app_de_test, config_de_reference};
+    let mut app = app_de_test(nom, config_de_reference());
+    app.mode_tv = true;
+    app.executer(action, &egui::Context::default());
+    app.synchroniser_xmb();
+    app
+}
+
+fn page_courante(app: &App) -> Option<Page> {
+    app.xmb.pile.last().map(|n| n.page.clone())
+}
+
+#[test]
+fn la_palette_ouvre_les_tags_d_un_jeu_sur_leur_page() {
+    let app = xmb_apres_palette("xmb_palette_tags", Action::EditerTags(1));
+    assert_eq!(page_courante(&app), Some(Page::TagsJeu(1)));
+    assert!(app.dialogue.is_none());
+}
+
+#[test]
+fn la_palette_mene_au_statut_et_aux_notes_dans_les_options_du_jeu() {
+    let mut app = xmb_apres_palette("xmb_palette_notes", Action::EditerNotes(1));
+    assert_eq!(page_courante(&app), Some(Page::OptionsJeu(1)));
+    let focus = app.xmb.focus_courant();
+    assert_eq!(app.elements_courants()[focus].titre, "Statut");
+    assert!(app.dialogue.is_none());
+}
+
+#[test]
+fn la_palette_ouvre_le_clavier_sur_les_arguments_actuels() {
+    let mut app = xmb_apres_palette("xmb_palette_arguments", Action::EditerArguments(1));
+    assert!(app.dialogue.is_none());
+    let clavier = app.xmb.clavier.take().expect("clavier ouvert");
+    assert_eq!(clavier.saisie, Saisie::Arguments(1));
+    assert_eq!(clavier.texte, "-fenetre");
+    // Le jeu reste derrière : la nouvelle valeur se lit après validation.
+    assert_eq!(page_courante(&app), Some(Page::OptionsJeu(1)));
+}
+
+#[test]
+fn la_palette_renomme_un_tag_au_clavier_virtuel() {
+    let mut app = xmb_apres_palette(
+        "xmb_palette_renommer_tag",
+        Action::RenommerTagPartout("Coop".into()),
+    );
+    assert!(app.dialogue.is_none());
+    let clavier = app.xmb.clavier.take().expect("clavier ouvert");
+    assert_eq!(clavier.texte, "Coop");
+    app.appliquer_saisie(clavier.saisie, "Duo".into(), &egui::Context::default());
+    assert!(
+        app.bib
+            .config
+            .tags()
+            .iter()
+            .any(|(t, n)| t == "Duo" && *n == 2)
+    );
+    // La page du tag, qui portait l'ancien nom, est refermée.
+    assert_eq!(page_courante(&app), None);
+}
+
+#[test]
+fn la_palette_ouvre_les_images_d_un_jeu_sur_leur_page() {
+    let app = xmb_apres_palette("xmb_palette_images", Action::EditerVisuels(1));
+    assert_eq!(page_courante(&app), Some(Page::ImagesJeu(1)));
+    assert!(app.edition_visuels.is_some());
+}
+
+#[test]
+fn une_edition_d_images_sans_page_ne_bloque_pas_le_menu() {
+    use crate::app::essais::{app_de_test, config_de_reference};
+    let mut app = app_de_test("xmb_images_orphelines", config_de_reference());
+    // Fenêtre ouverte au bureau, puis passage en plein écran : rien ne la dessine.
+    app.executer(Action::EditerVisuels(1), &egui::Context::default());
+    app.mode_tv = true;
+    app.synchroniser_xmb();
+    assert!(app.edition_visuels.is_none());
+    assert!(app.interface_libre());
+}

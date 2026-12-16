@@ -4,6 +4,7 @@
 mod clavier;
 mod dessin;
 mod effets;
+mod fenetres;
 mod fichiers;
 mod fond;
 mod glyphes_boutons;
@@ -317,6 +318,7 @@ impl App {
 
     /// Les confirmations et la revue d'un scan deviennent des pages du menu.
     fn synchroniser_xmb(&mut self) {
+        self.transposer_fenetres();
         let avant = self.xmb.pile.last().map(|n| n.page.clone());
         self.xmb
             .synchroniser(self.dialogue.is_some(), self.revue.is_some());

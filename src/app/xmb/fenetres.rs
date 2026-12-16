@@ -1,0 +1,71 @@
+//! Fenêtres du bureau transposées en pages du menu. La palette `Ctrl+K`, ou un
+//! passage en plein écran, peut ouvrir une fenêtre que le menu ne dessine pas :
+//! elle est ici remplacée par la page ou la saisie équivalente.
+
+use super::*;
+
+impl App {
+    /// Remplace les boîtes d'édition du bureau par leur équivalent du menu, et
+    /// ferme une édition d'images qu'aucune page ne montre plus.
+    pub(super) fn transposer_fenetres(&mut self) {
+        match self.dialogue.take() {
+            Some(Dialogue::Tags { id, .. }) => self.ouvrir_page_menu(Page::TagsJeu(id)),
+            Some(Dialogue::Notes { id, .. }) => {
+                self.ouvrir_options_sur(id, |e| matches!(e, Effet::Ouvrir(Page::StatutJeu(_))));
+            }
+            Some(Dialogue::Arguments { id, texte }) => {
+                self.ouvrir_options_sur(id, |e| {
+                    matches!(e, Effet::Saisir(_, _, Saisie::Arguments(_)))
+                });
+                self.ouvrir_saisie("Arguments de lancement", texte, Saisie::Arguments(id));
+            }
+            Some(Dialogue::RenommerTag { ancien, texte }) => {
+                self.ouvrir_page_menu(Page::OptionsTag(ancien.clone()));
+                self.ouvrir_saisie("Renommer le tag", texte, Saisie::RenommerTag(ancien));
+            }
+            autre => self.dialogue = autre,
+        }
+        self.fermer_images_sans_page();
+    }
+
+    /// « Jaquette et bannière » : la fenêtre au bureau, la page en plein écran XMB.
+    pub(in crate::app) fn editer_visuels(&mut self, id: u64) {
+        self.ouvrir_visuels(id);
+        if self.mode_tv && self.style_xmb() && self.edition_visuels.is_some() {
+            self.ouvrir_page_menu(Page::ImagesJeu(id));
+        }
+    }
+
+    fn ouvrir_page_menu(&mut self, page: Page) {
+        self.xmb.clavier = None;
+        self.xmb.oublier_fichiers();
+        self.xmb.ouvrir(page);
+    }
+
+    fn ouvrir_saisie(&mut self, titre: &str, initial: String, saisie: Saisie) {
+        self.xmb.clavier = Some(Clavier::nouveau(titre, initial, saisie));
+    }
+
+    /// Ouvre les options d'un jeu, le focus sur la première ligne voulue.
+    fn ouvrir_options_sur(&mut self, id: u64, voulu: impl Fn(&Effet) -> bool) {
+        let focus = self
+            .elements_page(&Page::OptionsJeu(id))
+            .iter()
+            .position(|e| voulu(&e.effet))
+            .unwrap_or(0);
+        self.ouvrir_page_menu(Page::OptionsJeu(id));
+        self.xmb.definir_focus(focus);
+    }
+
+    /// Une recherche en cours garde l'édition ouverte jusqu'à sa réponse.
+    fn fermer_images_sans_page(&mut self) {
+        let montree = self
+            .xmb
+            .pile
+            .iter()
+            .any(|n| matches!(n.page, Page::ImagesJeu(_)));
+        if !montree && !self.edition_visuels.as_ref().is_some_and(|e| e.occupe()) {
+            self.edition_visuels = None;
+        }
+    }
+}
