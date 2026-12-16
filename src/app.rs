@@ -302,6 +302,9 @@ pub struct App {
     edition_visuels: Option<visuels::EditionVisuels>,
     lot_visuels: Option<visuels::LotVisuels>,
     maj: mises_a_jour::EtatMaj,
+    /// Zoom d'egui avec lequel la taille d'écran de l'image courante a été
+    /// mesurée : celui de l'image précédente, `None` à la première.
+    zoom_mesure: Option<f32>,
 }
 
 impl App {
@@ -421,6 +424,7 @@ impl App {
             xmb: xmb::EtatXmb::default(),
             cle_sgdb,
             edition_visuels: None,
+            zoom_mesure: None,
             lot_visuels: None,
             maj: mises_a_jour::EtatMaj::Inconnu,
         }

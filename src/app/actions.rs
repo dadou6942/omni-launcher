@@ -122,19 +122,18 @@ impl App {
         if !self.mode_tv {
             return 1.0;
         }
-        let ppp = ctx.pixels_per_point();
-        let hauteur = ctx.input(|i| {
-            let v = i.viewport();
-            v.monitor_size
-                .zip(v.native_pixels_per_point)
-                .map(|(ecran, natif)| ecran.y * ppp / natif)
-        });
+        // egui mesure l'écran avant d'appliquer un nouveau zoom : multiplier par
+        // celui de la mesure, et non par le zoom courant, qui ferait osciller.
+        let zoom = self.zoom_mesure.unwrap_or_else(|| ctx.zoom_factor());
+        let hauteur = ctx.input(|i| i.viewport().monitor_size.map(|ecran| ecran.y * zoom));
         hauteur.map_or(1.0, Echelle::facteur_auto)
     }
 
     /// À chaque image : ne touche au zoom d'egui que s'il doit changer.
-    pub(super) fn appliquer_echelle(&self, ctx: &egui::Context) {
+    pub(super) fn appliquer_echelle(&mut self, ctx: &egui::Context) {
         let voulu = self.facteur_echelle(ctx);
+        // La prochaine taille d'écran sera mesurée avec le zoom de cette image.
+        self.zoom_mesure = Some(ctx.zoom_factor());
         if (ctx.zoom_factor() - voulu).abs() > 0.01 {
             ctx.set_zoom_factor(voulu);
         }

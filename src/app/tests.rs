@@ -615,3 +615,30 @@ fn la_migration_des_dossiers_de_collection_ne_bloque_pas_le_demarrage() {
     );
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn l_echelle_automatique_se_stabilise_sur_la_taille_de_l_ecran() {
+    for (physique, attendu) in [(1080.0_f32, 1.0), (1440.0, 1.25), (2160.0, 2.0)] {
+        let ctx = egui::Context::default();
+        let mut app = app_de_test("echelle_stable", config_de_reference());
+        app.mode_tv = true;
+        let mut suite = Vec::new();
+        for _ in 0..8 {
+            // Comme egui-winit : la taille de l'écran est divisée par le zoom du moment.
+            let mut entree = egui::RawInput::default();
+            let vue = entree.viewports.entry(egui::ViewportId::ROOT).or_default();
+            vue.native_pixels_per_point = Some(1.0);
+            vue.monitor_size = Some(egui::vec2(2560.0, physique) / ctx.zoom_factor());
+            ctx.run_ui(entree, |_| app.appliquer_echelle(&ctx))
+                .textures_delta
+                .clear();
+            suite.push(ctx.zoom_factor());
+        }
+        // La première image décide, la deuxième applique : ensuite rien ne bouge.
+        assert_eq!(
+            suite[2..],
+            [attendu; 6],
+            "écran de {physique} px : {suite:?}"
+        );
+    }
+}
