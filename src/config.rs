@@ -347,6 +347,7 @@ pub struct Config {
     pub version: u32,
     pub taille_tuile: f32,
     /// À la fin d'une partie : fermer le launcher (sinon il réapparaît).
+    #[serde(default = "fermeture_d_origine")]
     pub fermer_apres_lancement: bool,
     pub tri: Tri,
     pub affichage: Affichage,
@@ -390,6 +391,12 @@ pub enum Theme {
     Clair,
 }
 
+/// Un fichier qui ne dit rien de ce réglage vient d'une version où le launcher
+/// se fermait toujours après une partie.
+fn fermeture_d_origine() -> bool {
+    true
+}
+
 /// Numéro de format écrit dans un `config.json`, sans lire le reste : une
 /// variante inconnue d'une version plus récente ne doit pas faire échouer la lecture.
 fn version_du_fichier(texte: &str) -> Option<u32> {
@@ -427,7 +434,7 @@ impl Default for Config {
         Self {
             version: VERSION_CONFIG,
             taille_tuile: 140.0,
-            fermer_apres_lancement: true,
+            fermer_apres_lancement: false,
             tri: Tri::Nom,
             affichage: Affichage::Grille,
             afficher_recents: true,
@@ -888,6 +895,7 @@ mod tests {
         jeu.notes = "note".into();
         jeu.jaquette = Some("1_jaquette_5.png".into());
         Config {
+            fermer_apres_lancement: true,
             tri: Tri::TempsDeJeu,
             affichage: Affichage::Jaquettes,
             glyphes: Glyphes::PlayStation,
@@ -1127,6 +1135,14 @@ mod tests {
             JSON_DE_REFERENCE
         );
         assert!(!relu.dossiers_a_reparer);
+    }
+
+    #[test]
+    fn le_launcher_reste_ouvert_apres_une_partie_sur_une_nouvelle_installation() {
+        assert!(!Config::default().fermer_apres_lancement);
+        // Une installation existante garde son comportement, même si son
+        // fichier ne dit rien de ce réglage.
+        assert!(Config::depuis_json("{}").unwrap().fermer_apres_lancement);
     }
 
     #[test]
