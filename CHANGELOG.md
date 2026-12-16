@@ -23,6 +23,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Menu XMB, bibliothèque vide : le curseur démarre sur « Ajouter un jeu ».
 - Menu XMB d'un jeu : chaque ligne montre sa valeur (statut, notes, tags, images, arguments). « Trier la bibliothèque » n'y figure plus ; le tri reste dans Paramètres, Bibliothèque.
 - Menu XMB : choisir un fichier ou un dossier commence dans le dernier dossier utilisé. Retour remonte de dossier en dossier jusqu'aux lecteurs.
+- Statuts : l'infobulle d'un jeu nomme toujours sa pastille, et « À jouer » n'a plus la même couleur que « Aucun statut ».
 
 ### Corrigé
 

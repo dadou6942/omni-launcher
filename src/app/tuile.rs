@@ -334,13 +334,7 @@ pub(super) fn resume_jeu(jeu: &Jeu) -> String {
 }
 
 pub(super) fn couleur_statut(statut: Statut) -> Color32 {
-    let p = theme::p();
-    match statut {
-        Statut::Aucun | Statut::AJouer => p.fg_muted,
-        Statut::EnCours => p.accent,
-        Statut::Termine => p.termine,
-        Statut::Abandonne => p.danger,
-    }
+    theme::p().statut(statut)
 }
 
 /// Pastille de couleur sur une tuile, si le jeu a un statut.
@@ -369,13 +363,17 @@ pub(super) fn apercu_notes(notes: &str) -> String {
 pub(super) fn infobulle_jeu(ui: &mut egui::Ui, jeu: &Jeu) {
     let p = theme::p();
     ui.label(RichText::new(resume_jeu(jeu)).small());
-    if jeu.statut != Statut::Aucun {
-        ui.label(
-            RichText::new(jeu.statut.libelle())
-                .small()
-                .color(couleur_statut(jeu.statut)),
-        );
-    }
+    // La pastille de la tuile, avec son nom : elle sert de légende.
+    let pastille = if jeu.statut == Statut::Aucun {
+        "○"
+    } else {
+        "●"
+    };
+    ui.label(
+        RichText::new(format!("{pastille} {}", jeu.statut.libelle()))
+            .small()
+            .color(couleur_statut(jeu.statut)),
+    );
     if !jeu.tags.is_empty() {
         ui.label(RichText::new(format!("🏷 {}", jeu.tags.join(", "))).small());
     }

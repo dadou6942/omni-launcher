@@ -4,7 +4,7 @@
 //! La palette active est globale : l'interface la relit à chaque image via
 //! [`p`], ce qui permet de changer de thème à la volée.
 
-use crate::config::Theme;
+use crate::config::{Statut, Theme};
 use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke};
 use std::sync::{Arc, RwLock};
 
@@ -112,6 +112,18 @@ impl Palette {
     /// Couleur de texte lisible sur un fond de couleur d'accent.
     pub fn sur_accent(&self) -> Color32 {
         texte_sur(self.accent)
+    }
+
+    /// Couleur d'un statut. « Aucun » est le seul en gris : « À jouer », un vrai
+    /// choix, ne doit pas se confondre avec lui.
+    pub fn statut(&self, statut: Statut) -> Color32 {
+        match statut {
+            Statut::Aucun => self.fg_muted,
+            Statut::AJouer => self.fg,
+            Statut::EnCours => self.accent,
+            Statut::Termine => self.termine,
+            Statut::Abandonne => self.danger,
+        }
     }
 }
 
@@ -516,6 +528,18 @@ mod tests {
                     "thème {} : « Terminé » sur {nom_fond} = {c:.2}",
                     nom(t)
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn chaque_statut_a_sa_couleur() {
+        for t in TOUS {
+            let p = palette_de(t);
+            for (i, a) in Statut::TOUS.into_iter().enumerate() {
+                for b in Statut::TOUS.into_iter().skip(i + 1) {
+                    assert_ne!(p.statut(a), p.statut(b), "{} : {a:?}, {b:?}", nom(t));
+                }
             }
         }
     }
