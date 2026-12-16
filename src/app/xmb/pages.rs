@@ -246,13 +246,14 @@ impl App {
             .collect()
     }
 
-    fn sans_jeu(texte: &str) -> Vec<Element> {
+    /// Bibliothèque vide. La première ligne est une action : le curseur y
+    /// démarre, et la barre d'aide annonce « Valider ».
+    fn sans_jeu(constat: &str) -> Vec<Element> {
         vec![
-            info(texte, ""),
             page(
                 "+",
                 "Ajouter un jeu",
-                "Choisir un exécutable",
+                &format!("{constat}\u{a0}: choisir un exécutable"),
                 Page::Fichiers(But::Ajouter, None),
             ),
             page(
@@ -747,9 +748,16 @@ mod tests {
     fn bibliotheque_vide_et_recherche_sans_resultat() {
         let mut app = app_de_test("pages_vide", Config::default());
         let titres = |e: Vec<Element>| e.into_iter().map(|e| e.titre).collect::<Vec<_>>();
-        assert_eq!(
-            titres(app.elements_categorie(Categorie::Jeux))[0],
-            "Aucun jeu dans la bibliothèque"
+        let premiere = app.elements_categorie(Categorie::Jeux).remove(0);
+        assert_eq!(premiere.titre, "Ajouter un jeu");
+        assert!(
+            premiere
+                .detail
+                .starts_with("Aucun jeu dans la bibliothèque")
+        );
+        assert!(
+            matches!(premiere.effet, Effet::Ouvrir(_)),
+            "le curseur démarre sur une ligne qui agit"
         );
         assert_eq!(
             titres(app.elements_categorie(Categorie::Collections)),
