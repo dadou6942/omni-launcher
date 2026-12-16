@@ -92,6 +92,9 @@ thread_local! {
     static CALCULS_FILTRES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// Rangées franchies par un saut quand la grille n'est pas triée par nom.
+const RANGEES_PAR_SAUT: usize = 3;
+
 impl App {
     fn filtres_tv(&self) -> Vec<FiltreTv> {
         #[cfg(test)]
@@ -170,9 +173,9 @@ impl App {
             (Key::R, Commande::Recherche),
             (Key::P, Commande::Parametres),
             (Key::Q, Commande::FiltrePrecedent),
-            (Key::PageUp, Commande::FiltrePrecedent),
+            (Key::PageUp, Commande::SautPrecedent),
             (Key::E, Commande::FiltreSuivant),
-            (Key::PageDown, Commande::FiltreSuivant),
+            (Key::PageDown, Commande::SautSuivant),
         ];
         // Les touches tapées dans un champ (nom corrigé dans la revue du scan)
         // lui reviennent toutes, sauf Échap.
@@ -259,10 +262,28 @@ impl App {
                 self.tv.selection = self.ids_tv().first().copied();
                 self.tv.defiler = true;
             }
+            Commande::SautPrecedent | Commande::SautSuivant => {
+                let cible = self.saut_en_grille(&ids, i, c == Commande::SautSuivant);
+                self.tv.selection = ids.get(cible).copied();
+                self.tv.defiler = true;
+            }
             Commande::Parametres => self.ouvrir_menu_grille(Categorie::Parametres),
             Commande::Retour => self.basculer_mode_tv(ctx),
             Commande::Recherche | Commande::BasculerPleinEcran => {}
         }
+    }
+
+    /// Jeu à viser après un saut, par lettre si la grille est triée par nom.
+    fn saut_en_grille(&self, ids: &[u64], position: usize, avant: bool) -> usize {
+        if self.bib.config.tri != Tri::Nom {
+            let pas = self.tv.colonnes.max(1) * RANGEES_PAR_SAUT;
+            return saut::par_page(position, ids.len(), pas, avant);
+        }
+        let noms: Vec<&str> = ids
+            .iter()
+            .map(|&id| self.bib.jeu(id).map_or("", |j| j.nom.as_str()))
+            .collect();
+        saut::par_lettre(&noms, position, avant)
     }
 
     /// Ouvre le menu XMB par-dessus la grille, sans toucher au style choisi.
@@ -401,7 +422,11 @@ impl App {
         let noms = crate::manette::noms_boutons(self.famille_glyphes());
         let mut aides = Vec::new();
         if self.tv.selection.is_some() {
-            aides.extend([(noms.valider, "Lancer"), (noms.options, "Favori")]);
+            aides.extend([
+                (noms.valider, "Lancer"),
+                (noms.options, "Favori"),
+                (noms.sauts, "Sauter"),
+            ]);
         }
         aides.extend([(noms.menu, "Menu"), (noms.retour, "Quitter le plein écran")]);
         aides

@@ -10,7 +10,7 @@ pub(super) enum Bouton {
     Y,
     Gachettes,
     Start,
-    Direction,
+    Sauts,
 }
 
 /// Dessine le glyphe d'un bouton et renvoie sa largeur.
@@ -35,8 +35,7 @@ pub(super) fn glyphe(
         largeur
     };
     match (famille, b) {
-        (None, Bouton::Direction) => texte_pilule("Flèches"),
-        (Some(_), Bouton::Direction) => texte_pilule("Stick"),
+        (_, Bouton::Sauts) => texte_pilule(crate::manette::noms_boutons(famille).sauts),
         (None, Bouton::A) => texte_pilule("Entrée"),
         (None, Bouton::B) => texte_pilule("Échap"),
         (None, Bouton::X) => texte_pilule("R"),

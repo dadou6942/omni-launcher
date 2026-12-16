@@ -180,7 +180,7 @@ impl Clavier {
                 self.majuscule = !self.majuscule;
             }
             Commande::Parametres => return IssueClavier::Valider,
-            Commande::BasculerPleinEcran => {}
+            Commande::SautPrecedent | Commande::SautSuivant | Commande::BasculerPleinEcran => {}
         }
         IssueClavier::Continuer
     }

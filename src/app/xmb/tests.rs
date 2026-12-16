@@ -1,6 +1,7 @@
 //! Tests de ce module, sortis du fichier principal pour le garder sous le plafond de lignes.
 
 use super::*;
+use crate::app::essais::{app_de_test, config_de_reference};
 
 fn element(visuel: Visuel) -> Element {
     Element {
@@ -68,7 +69,6 @@ fn le_fond_s_immobilise_apres_une_minute_sans_entree_et_repart_a_la_moindre() {
 
 #[test]
 fn le_menu_s_ouvre_sur_le_dernier_jeu_lance() {
-    use crate::app::essais::{app_de_test, config_de_reference};
     let mut app = app_de_test("xmb_ouverture_dernier", config_de_reference());
     let ctx = egui::Context::default();
     let dernier = app.bib.config.recents(1).first().copied();
@@ -94,7 +94,6 @@ fn ligne_choisie(app: &mut App) -> String {
 
 #[test]
 fn une_confirmation_demarre_sur_annuler() {
-    use crate::app::essais::{app_de_test, config_de_reference};
     let mut app = app_de_test("xmb_focus_confirmation", config_de_reference());
     app.mode_tv = true;
     for dialogue in [
@@ -123,7 +122,6 @@ fn une_confirmation_demarre_sur_annuler() {
 
 #[test]
 fn un_jeu_introuvable_propose_d_abord_de_le_localiser() {
-    use crate::app::essais::{app_de_test, config_de_reference};
     let mut app = app_de_test("xmb_focus_introuvable", config_de_reference());
     app.mode_tv = true;
     app.dialogue = Some(Dialogue::Introuvable(1));
@@ -133,7 +131,6 @@ fn un_jeu_introuvable_propose_d_abord_de_le_localiser() {
 
 #[test]
 fn b_sur_la_revue_mene_d_abord_a_annuler_puis_annule() {
-    use crate::app::essais::{app_de_test, config_de_reference};
     let mut app = app_de_test("xmb_revue_retour", config_de_reference());
     app.mode_tv = true;
     app.revue = Some(Revue {
@@ -158,7 +155,6 @@ fn b_sur_la_revue_mene_d_abord_a_annuler_puis_annule() {
 
 #[test]
 fn les_reperes_de_position_suivent_les_listes_qu_ils_decrivent() {
-    use crate::app::essais::{app_de_test, config_de_reference};
     assert_eq!(CATEGORIES[INDEX_PARAMETRES], Categorie::Parametres);
 
     let mut app = app_de_test("xmb_reperes", config_de_reference());
@@ -184,7 +180,6 @@ fn les_reperes_de_position_suivent_les_listes_qu_ils_decrivent() {
 
 #[test]
 fn la_recherche_est_ignoree_pendant_une_confirmation() {
-    use crate::app::essais::{app_de_test, config_de_reference};
     let mut app = app_de_test("xmb_recherche_bloquee", config_de_reference());
     app.mode_tv = true;
     app.dialogue = Some(Dialogue::Retirer(1));
@@ -195,7 +190,6 @@ fn la_recherche_est_ignoree_pendant_une_confirmation() {
 
 #[test]
 fn une_nouvelle_recherche_ne_double_pas_la_page() {
-    use crate::app::essais::{app_de_test, config_de_reference};
     let mut app = app_de_test("xmb_recherche_unique", config_de_reference());
     app.mode_tv = true;
     let ctx = egui::Context::default();
@@ -383,7 +377,6 @@ fn principaux_sans_doublons() {
 
 /// Une application en plein écran XMB, après une commande de la palette.
 fn xmb_apres_palette(nom: &str, action: Action) -> App {
-    use crate::app::essais::{app_de_test, config_de_reference};
     let mut app = app_de_test(nom, config_de_reference());
     app.mode_tv = true;
     app.executer(action, &egui::Context::default());
@@ -461,7 +454,6 @@ fn la_palette_ouvre_les_images_d_un_jeu_sur_leur_page() {
 
 #[test]
 fn une_edition_d_images_sans_page_ne_bloque_pas_le_menu() {
-    use crate::app::essais::{app_de_test, config_de_reference};
     let mut app = app_de_test("xmb_images_orphelines", config_de_reference());
     // Fenêtre ouverte au bureau, puis passage en plein écran : rien ne la dessine.
     app.executer(Action::EditerVisuels(1), &egui::Context::default());
@@ -555,7 +547,6 @@ fn aide(app: &mut App) -> Vec<&'static str> {
 
 #[test]
 fn retour_a_la_racine_propose_de_quitter() {
-    use crate::app::essais::{app_de_test, config_de_reference};
     let ctx = egui::Context::default();
     let mut app = app_de_test("xmb_quitter", config_de_reference());
     app.mode_tv = true;
@@ -578,7 +569,6 @@ fn retour_a_la_racine_propose_de_quitter() {
 
 #[test]
 fn changer_l_executable_se_fait_depuis_le_menu_d_un_jeu() {
-    use crate::app::essais::{app_de_test, config_de_reference};
     let mut app = app_de_test("xmb_changer_exe", config_de_reference());
     let options = app.elements_page(&Page::OptionsJeu(1));
     let ligne = options.iter().find(|e| e.titre == "Changer l'exécutable");
@@ -627,4 +617,29 @@ fn le_menu_demande_avant_de_remplacer_les_images() {
     app.synchroniser_xmb();
     assert_eq!(page_courante(&app), Some(Page::ImagesJeu(1)));
     assert!(app.edition_visuels.is_some());
+}
+
+#[test]
+fn les_gachettes_basses_sautent_de_lettre_en_lettre() {
+    let mut config = config_de_reference();
+    config.tri = Tri::Nom;
+    let mut app = app_de_test("xmb_sauts", config);
+    app.mode_tv = true;
+    let noms: Vec<String> = app
+        .elements_courants()
+        .into_iter()
+        .map(|e| e.titre)
+        .collect();
+    let refs: Vec<&str> = noms.iter().map(String::as_str).collect();
+    let attendu = saut::par_lettre(&refs, 0, true);
+    let ctx = egui::Context::default();
+    app.commande_xmb(Commande::SautSuivant, &ctx, &mut Vec::new());
+    assert_eq!(app.xmb.position(), (0, attendu));
+    assert_ne!(attendu, 0);
+    app.commande_xmb(Commande::SautPrecedent, &ctx, &mut Vec::new());
+    assert_eq!(app.xmb.position(), (0, 0));
+    // Hors d'un tri par nom, un saut franchit une page.
+    app.bib.config.tri = Tri::TempsDeJeu;
+    app.commande_xmb(Commande::SautSuivant, &ctx, &mut Vec::new());
+    assert_eq!(app.xmb.position(), (0, noms.len() - 1));
 }

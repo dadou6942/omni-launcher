@@ -18,6 +18,7 @@ mod palette;
 mod parametres;
 mod retraits;
 mod revue;
+mod saut;
 mod statistiques;
 mod tuile;
 mod tv;

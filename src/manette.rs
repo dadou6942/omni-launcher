@@ -31,6 +31,10 @@ pub enum Commande {
     FiltrePrecedent,
     /// RB / R1
     FiltreSuivant,
+    /// LT / L2
+    SautPrecedent,
+    /// RT / R2
+    SautSuivant,
     /// Start / Menu / Options
     Parametres,
     /// F11 : ne vient que du clavier et des boutons de l'interface.
@@ -60,19 +64,22 @@ pub struct NomsBoutons {
     pub retour: &'static str,
     pub options: &'static str,
     pub menu: &'static str,
+    /// Les deux gâchettes basses, qui sautent dans une longue liste.
+    pub sauts: &'static str,
 }
 
 pub fn noms_boutons(famille: Option<FamilleManette>) -> NomsBoutons {
-    let (valider, retour, options, menu) = match famille {
-        None => ("Entrée", "Échap", "F", "P"),
-        Some(FamilleManette::Xbox) => ("A", "B", "Y", "Menu"),
-        Some(FamilleManette::PlayStation) => ("Croix", "Rond", "Triangle", "Options"),
+    let (valider, retour, options, menu, sauts) = match famille {
+        None => ("Entrée", "Échap", "F", "P", "Page préc. / suiv."),
+        Some(FamilleManette::Xbox) => ("A", "B", "Y", "Menu", "LT / RT"),
+        Some(FamilleManette::PlayStation) => ("Croix", "Rond", "Triangle", "Options", "L2 / R2"),
     };
     NomsBoutons {
         valider,
         retour,
         options,
         menu,
+        sauts,
     }
 }
 
@@ -208,6 +215,8 @@ fn bouton(b: Button) -> Option<Commande> {
         Button::West => Commande::Recherche,
         Button::LeftTrigger => Commande::FiltrePrecedent,
         Button::RightTrigger => Commande::FiltreSuivant,
+        Button::LeftTrigger2 => Commande::SautPrecedent,
+        Button::RightTrigger2 => Commande::SautSuivant,
         Button::Start => Commande::Parametres,
         _ => return None,
     })
@@ -296,6 +305,8 @@ mod tests {
         assert_eq!(bouton(Button::West), Some(Commande::Recherche));
         assert_eq!(bouton(Button::LeftTrigger), Some(Commande::FiltrePrecedent));
         assert_eq!(bouton(Button::RightTrigger), Some(Commande::FiltreSuivant));
+        assert_eq!(bouton(Button::LeftTrigger2), Some(Commande::SautPrecedent));
+        assert_eq!(bouton(Button::RightTrigger2), Some(Commande::SautSuivant));
         assert_eq!(bouton(Button::Start), Some(Commande::Parametres));
         assert_eq!(bouton(Button::Select), None);
     }

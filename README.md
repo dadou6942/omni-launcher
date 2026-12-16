@@ -97,6 +97,7 @@ Le style en grille ne propose que le lancement d'un jeu, les favoris, les filtre
 | Options du jeu | Y | Triangle | `F` |
 | Recherche | X | Carré | `R` |
 | Changer de catégorie | LB / RB | L1 / R1 | `Q` / `E` |
+| Sauter à la lettre suivante | LT / RT | L2 / R2 | `Page préc.` / `Page suiv.` |
 | Paramètres | Menu | Options | `P` |
 
 Sur le clavier virtuel : le bouton de validation tape la touche, Recherche efface, Options ajoute un espace, les gâchettes passent en majuscule, Paramètres valide et Retour annule.

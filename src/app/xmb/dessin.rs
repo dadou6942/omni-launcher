@@ -348,7 +348,7 @@ impl App {
         aides.push((Bouton::B, retour));
         aides.push((Bouton::Gachettes, "Catégories"));
         if est_jeu {
-            aides.push((Bouton::Direction, "Défiler"));
+            aides.push((Bouton::Sauts, "Sauter"));
         }
         aides.push((Bouton::Start, "Paramètres"));
         aides

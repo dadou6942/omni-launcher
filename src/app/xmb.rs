@@ -46,6 +46,9 @@ const INDEX_PARAMETRES: usize = {
 /// Position de « Annuler » parmi les actions de la revue (la dernière).
 const INDEX_ANNULER_REVUE: usize = ACTIONS_REVUE - 1;
 
+/// Éléments franchis par un saut dans une liste qui n'est pas triée par nom.
+const ELEMENTS_PAR_SAUT: usize = 10;
+
 const ECART_CATEGORIES: f32 = 170.0;
 const HAUTEUR_ELEMENT: f32 = 76.0;
 /// Raideur du défilement : un appui s'installe en un peu plus de 200 ms.
@@ -188,6 +191,16 @@ impl EtatXmb {
         match self.pile.last_mut() {
             Some(n) => n.focus = focus,
             None => self.focus[self.categorie] = focus,
+        }
+    }
+
+    /// Rapproche la position affichée d'une cible lointaine : parcourir tout le
+    /// chemin chargerait les images de chaque jeu survolé.
+    fn approcher(&mut self, cible: usize) {
+        const TRAJET_MAX: f32 = 3.0;
+        let ecart = self.pos_liste.pos - cible as f32;
+        if ecart.abs() > TRAJET_MAX {
+            self.pos_liste = Lisseur::a(cible as f32 + TRAJET_MAX * ecart.signum());
         }
     }
 
@@ -539,6 +552,9 @@ impl App {
                 ));
                 self.son(Son::Validation);
             }
+            Commande::SautPrecedent | Commande::SautSuivant => {
+                self.sauter(&elements, focus, c == Commande::SautSuivant);
+            }
             Commande::Parametres => {
                 self.sortir_pages();
                 self.xmb.categorie = INDEX_PARAMETRES;
@@ -546,6 +562,25 @@ impl App {
             }
             Commande::BasculerPleinEcran => {}
         }
+    }
+
+    /// Saute à une autre lettre dans des jeux triés par nom, sinon d'une page.
+    fn sauter(&mut self, elements: &[Element], focus: usize, avant: bool) {
+        let recents =
+            self.xmb.pile.is_empty() && CATEGORIES[self.xmb.categorie] == Categorie::Recents;
+        let par_nom = self.bib.config.tri == Tri::Nom && !recents && est_carrousel(elements);
+        let cible = if par_nom {
+            let noms: Vec<&str> = elements.iter().map(|e| e.titre.as_str()).collect();
+            saut::par_lettre(&noms, focus, avant)
+        } else {
+            saut::par_page(focus, elements.len(), ELEMENTS_PAR_SAUT, avant)
+        };
+        if cible == focus {
+            return;
+        }
+        self.xmb.definir_focus(cible);
+        self.xmb.approcher(cible);
+        self.son(Son::Deplacement);
     }
 
     fn ouvrir_options(&mut self, elements: &[Element], focus: usize) {

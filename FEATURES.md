@@ -196,7 +196,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - [x] Fond en vagues lié au thème, désactivable
 - [~] Le fond s'immobilise après une minute sans entrée (clavier, souris, manette) et repart à la première
 - [x] Horloge et barre d'aide des boutons
-- [~] Mapping : A lancer, B retour, Y options, X recherche, LB/RB catégories, Start paramètres
+- [~] Mapping : A lancer, B retour, Y options, X recherche, LB/RB catégories, LT/RT saut de lettre en lettre (ou de page en page hors du tri par nom), Start paramètres
 - [x] Clavier virtuel
 - [~] Clavier virtuel : touche « 123 » pour les chiffres et symboles (@ # / \ : _ …), « abc » pour revenir
 - [x] Navigateur de dossiers interne pour scanner à la manette
