@@ -709,3 +709,28 @@ fn le_temps_de_jeu_se_corrige_a_la_main() {
     assert_eq!(app.bib.jeu(1).unwrap().temps_jeu, 45_000);
     assert!(app.notification.as_ref().unwrap().erreur);
 }
+
+#[test]
+fn l_ecran_vide_propose_de_restaurer_la_bibliotheque() {
+    let mut app = app_de_test("vide_restaurer", Config::default());
+    let textes = essais::textes_dessines(|ui| app.bibliotheque(ui, &mut Vec::new()));
+    assert!(
+        textes
+            .iter()
+            .any(|t| t.contains("Restaurer ma bibliothèque")),
+        "{textes:?}"
+    );
+    let sauvegarde = |date, nb_jeux| sauvegarde::InfoSauvegarde {
+        chemin: PathBuf::from(format!("{date}.json")),
+        date,
+        nb_jeux,
+    };
+    // Une sauvegarde vide ou illisible ne restaurerait rien.
+    app.sauvegardes = vec![
+        sauvegarde(3, Some(0)),
+        sauvegarde(2, None),
+        sauvegarde(1, Some(8)),
+    ];
+    let dates: Vec<u64> = app.sauvegardes_utiles().iter().map(|s| s.date).collect();
+    assert_eq!(dates, [1]);
+}

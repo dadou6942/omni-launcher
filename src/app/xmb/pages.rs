@@ -269,6 +269,12 @@ impl App {
                 "Importer tous les jeux d'un dossier",
                 Page::Fichiers(But::Scanner, None),
             ),
+            interne(
+                "↺",
+                "Restaurer ma bibliothèque",
+                "Depuis une sauvegarde ou un export",
+                Interne::OuvrirSauvegardes,
+            ),
         ]
     }
 

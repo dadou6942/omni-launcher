@@ -182,7 +182,46 @@ impl App {
                     actions.push(Action::Scanner);
                 }
             });
+            ui.add_space(theme::ESPACE_M);
+            self.lien_restaurer(ui, actions);
         });
+    }
+
+    /// Après une réinstallation : reprendre une sauvegarde, ou un export.
+    fn lien_restaurer(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        let lien = ui.link("Restaurer ma bibliothèque");
+        if lien.clicked() {
+            self.rafraichir_sauvegardes();
+        }
+        let mut choisie = None;
+        egui::Popup::menu(&lien).show(|ui| {
+            ui.set_min_width(theme::LARGEUR_MENU_JEU);
+            for s in self.sauvegardes_utiles() {
+                let jeux = crate::texte::nb_jeux(s.nb_jeux.unwrap_or_default());
+                let date = sauvegarde::libelle_date(s.date);
+                if ui
+                    .button(format!("Sauvegarde du {date} ({jeux})"))
+                    .clicked()
+                {
+                    choisie = Some(s);
+                }
+            }
+            if ui.button("Depuis un export…").clicked() {
+                actions.push(Action::Importer);
+            }
+        });
+        if let Some(s) = choisie {
+            self.dialogue = Some(Dialogue::Restaurer(s));
+        }
+    }
+
+    /// Sauvegardes qui rendraient au moins un jeu.
+    pub(super) fn sauvegardes_utiles(&self) -> Vec<InfoSauvegarde> {
+        self.sauvegardes
+            .iter()
+            .filter(|s| s.nb_jeux.is_some_and(|n| n > 0))
+            .cloned()
+            .collect()
     }
 
     pub(super) fn bibliotheque(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
