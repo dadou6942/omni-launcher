@@ -47,6 +47,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Scan : les exécutables laissés décochés à l'import ne reviennent plus cochés ; ils restent consultables dans « Fichiers ignorés ». Un jeu déjà là par un autre de ses exécutables n'est plus proposé en double.
 - Glisser-déposer : un message dit ce qui n'a pas été pris (raccourci, autre fichier, dossiers en trop) et quoi déposer à la place.
 - Entrée ne lance plus le jeu sélectionné depuis Paramètres ou Statistiques.
+- Couleur d'accent : une couleur trop pâle (ou trop sombre) pour le thème choisi est ajustée juste assez pour rester lisible.
 
 ### Ajouté
 

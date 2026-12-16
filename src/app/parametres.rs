@@ -222,8 +222,11 @@ impl App {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.label("Couleur d'accent");
-            let a = p.accent;
-            let mut couleur = [a.r(), a.g(), a.b()];
+            let affiche = [p.accent.r(), p.accent.g(), p.accent.b()];
+            // La couleur choisie, pas celle affichée : le sélecteur sauterait de
+            // l'une à l'autre pendant qu'on le fait glisser.
+            let mut couleur = self.bib.config.accent_perso.unwrap_or(affiche);
+            let ajustee = couleur != affiche;
             if egui::color_picker::color_edit_button_srgb(ui, &mut couleur).changed() {
                 self.bib.config.accent_perso = Some(couleur);
                 self.appliquer_theme(ctx);
@@ -233,6 +236,11 @@ impl App {
                 self.bib.config.accent_perso = None;
                 self.appliquer_theme(ctx);
                 self.sauver();
+            }
+            if ajustee {
+                let sens = if p.clair { "Assombrie" } else { "Éclaircie" };
+                let note = format!("{sens} pour rester lisible sur ce thème");
+                ui.label(RichText::new(note).small().color(p.fg_muted));
             }
         });
     }

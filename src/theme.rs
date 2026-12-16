@@ -301,6 +301,47 @@ pub fn texte_sur(fond: Color32) -> Color32 {
     }
 }
 
+/// Luminance relative d'une couleur sRGB (WCAG 2.1).
+fn luminance(c: Color32) -> f32 {
+    let lin = |v: u8| {
+        let v = v as f32 / 255.0;
+        if v <= 0.03928 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+}
+
+/// Rapport de contraste WCAG entre deux couleurs, de 1 à 21.
+fn contraste(a: Color32, b: Color32) -> f32 {
+    let (la, lb) = (luminance(a), luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+/// Seuil WCAG AA pour du texte courant.
+const CONTRASTE_MIN: f32 = 4.5;
+
+/// Rapproche un accent choisi à la main du noir, ou du blanc sur un thème
+/// sombre, jusqu'à ce qu'il se lise sur les fonds du thème.
+pub fn accent_lisible(accent: Color32, palette: &Palette) -> Color32 {
+    const PAS: u8 = 50;
+    let cible = if palette.clair {
+        Color32::BLACK
+    } else {
+        Color32::WHITE
+    };
+    (0..=PAS)
+        .map(|i| accent.lerp_to_gamma(cible, f32::from(i) / f32::from(PAS)))
+        .find(|&c| {
+            [palette.bg_main, palette.bg_menu]
+                .into_iter()
+                .all(|fond| contraste(c, fond) >= CONTRASTE_MIN)
+        })
+        .unwrap_or(cible)
+}
+
 /// Famille de police grasse (Segoe UI Bold si disponible).
 pub fn gras() -> FontFamily {
     FontFamily::Name("gras".into())
@@ -340,7 +381,7 @@ pub fn initialiser(ctx: &egui::Context) {
 pub fn appliquer(ctx: &egui::Context, theme: Theme, accent_perso: Option<[u8; 3]>) {
     let mut pal = palette_de(theme);
     if let Some([r, g, b]) = accent_perso {
-        pal.accent = Color32::from_rgb(r, g, b);
+        pal.accent = accent_lisible(Color32::from_rgb(r, g, b), &pal);
     }
     *PALETTE.write().unwrap_or_else(|e| e.into_inner()) = pal;
 
@@ -468,28 +509,6 @@ mod tests {
 
     use super::*;
 
-    /// Luminance relative d'une couleur sRGB (WCAG 2.1).
-    fn luminance(c: Color32) -> f32 {
-        let lin = |v: u8| {
-            let v = v as f32 / 255.0;
-            if v <= 0.03928 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
-    }
-
-    /// Rapport de contraste WCAG entre deux couleurs, de 1 à 21.
-    fn contraste(a: Color32, b: Color32) -> f32 {
-        let (la, lb) = (luminance(a), luminance(b));
-        (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
-    }
-
-    /// Seuil WCAG AA pour du texte courant.
-    const CONTRASTE_MIN: f32 = 4.5;
-
     #[test]
     fn le_texte_courant_et_attenue_est_lisible_sur_les_fonds_de_chaque_theme() {
         for t in TOUS {
@@ -542,6 +561,35 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn un_accent_choisi_reste_lisible_sur_chaque_theme() {
+        let choisis = ACCENTS.map(|(_, rgb)| rgb);
+        let extremes = [[255, 255, 255], [0, 0, 0], [0, 0, 160], [255, 255, 0]];
+        for t in TOUS {
+            let p = palette_de(t);
+            for [r, v, b] in choisis.into_iter().chain(extremes) {
+                let accent = accent_lisible(Color32::from_rgb(r, v, b), &p);
+                for fond in [p.bg_main, p.bg_menu] {
+                    let c = contraste(accent, fond);
+                    assert!(c >= CONTRASTE_MIN, "{} : {r} {v} {b} = {c:.2}", nom(t));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn un_accent_deja_lisible_ne_change_pas() {
+        let tilleul = Color32::from_rgb(0xde, 0xff, 0x9a);
+        assert_eq!(accent_lisible(tilleul, &OMNI), tilleul);
+        let ajuste = accent_lisible(tilleul, &CLAIR);
+        assert_ne!(ajuste, tilleul);
+        // Assombri, mais toujours vert.
+        assert!(
+            ajuste.g() > ajuste.r() && ajuste.r() > ajuste.b(),
+            "{ajuste:?}"
+        );
     }
 
     #[test]
