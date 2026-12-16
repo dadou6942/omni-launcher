@@ -557,3 +557,34 @@ fn un_reglage_du_bureau_change_depuis_le_plein_ecran_le_dit() {
         assert!(n.texte.contains("au bureau"), "{}", n.texte);
     }
 }
+
+/// Libellés de l'aide affichée en bas pour la ligne sous le curseur.
+fn aide(app: &mut App) -> Vec<&'static str> {
+    let focus = app.xmb.focus_courant();
+    let elements = app.elements_courants();
+    let aides = app.aides(elements.get(focus));
+    aides.into_iter().map(|(_, texte)| texte).collect()
+}
+
+#[test]
+fn retour_a_la_racine_propose_de_quitter() {
+    use crate::app::essais::{app_de_test, config_de_reference};
+    let ctx = egui::Context::default();
+    let mut app = app_de_test("xmb_quitter", config_de_reference());
+    app.mode_tv = true;
+    assert!(aide(&mut app).contains(&"Quitter"));
+
+    app.commande_xmb(Commande::Retour, &ctx, &mut Vec::new());
+    assert_eq!(page_courante(&app), Some(Page::Quitter));
+    assert_eq!(ligne_choisie(&mut app), "Revenir au mode bureau");
+    assert!(aide(&mut app).contains(&"Retour"));
+    assert!(app.mode_tv, "rien n'est quitté sans confirmation");
+
+    // Un second Retour change d'avis.
+    app.commande_xmb(Commande::Retour, &ctx, &mut Vec::new());
+    assert_eq!(page_courante(&app), None);
+
+    app.commande_xmb(Commande::Retour, &ctx, &mut Vec::new());
+    app.commande_xmb(Commande::Valider, &ctx, &mut Vec::new());
+    assert!(!app.mode_tv, "retour au bureau");
+}

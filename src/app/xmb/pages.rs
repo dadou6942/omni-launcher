@@ -70,6 +70,8 @@ pub(super) enum Page {
     Fichiers(But, Option<PathBuf>),
     Revue,
     Dialogue,
+    /// Ouverte par Retour à la racine du menu.
+    Quitter,
 }
 
 /// Texte à saisir au clavier virtuel.
@@ -567,6 +569,7 @@ impl App {
             Page::Fichiers(but, dossier) => self.elements_fichiers(but, dossier.as_deref()),
             Page::Revue => self.elements_revue(),
             Page::Dialogue => self.elements_dialogue(),
+            Page::Quitter => self.elements_categorie(Categorie::Quitter),
         }
     }
 
@@ -604,6 +607,7 @@ impl App {
             Page::Fichiers(_, None) => "Choisir un lecteur".to_string(),
             Page::Revue => "Jeux trouvés".to_string(),
             Page::Dialogue => "Confirmation".to_string(),
+            Page::Quitter => "Quitter\u{a0}?".to_string(),
         }
     }
 }
@@ -699,6 +703,7 @@ mod tests {
             Page::Astuces,
             Page::Revue,
             Page::Dialogue,
+            Page::Quitter,
         ];
         for p in &pages {
             let titre = format!("{p:?} : {}", app.titre_page_xmb(p));

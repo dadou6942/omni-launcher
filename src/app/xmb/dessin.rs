@@ -306,6 +306,41 @@ impl App {
         }
     }
 
+    /// Boutons utiles à cet instant, avec ce qu'ils font.
+    pub(super) fn aides(&self, e: Option<&Element>) -> Vec<(Bouton, &'static str)> {
+        if self.xmb.clavier.is_some() {
+            return vec![
+                (Bouton::A, "Taper"),
+                (Bouton::X, "Effacer"),
+                (Bouton::Y, "Espace"),
+                (Bouton::Gachettes, "Majuscule"),
+                (Bouton::Start, "Valider"),
+                (Bouton::B, "Annuler"),
+            ];
+        }
+        if self.scan.is_some() || self.lot_en_cours() {
+            return vec![(Bouton::B, "Annuler")];
+        }
+        let est_jeu = matches!(e.map(|e| e.visuel), Some(Visuel::Jeu(_)));
+        let actif = e.is_some_and(|e| !matches!(e.effet, Effet::Aucun));
+        let a_la_racine = self.xmb.pile.is_empty();
+        let mut aides = Vec::new();
+        if actif {
+            aides.push((Bouton::A, if est_jeu { "Lancer" } else { "Valider" }));
+        }
+        if est_jeu {
+            aides.push((Bouton::Y, "Options"));
+        }
+        aides.push((Bouton::X, "Recherche"));
+        aides.push((Bouton::B, if a_la_racine { "Quitter" } else { "Retour" }));
+        aides.push((Bouton::Gachettes, "Catégories"));
+        if est_jeu {
+            aides.push((Bouton::Direction, "Défiler"));
+        }
+        aides.push((Bouton::Start, "Paramètres"));
+        aides
+    }
+
     pub(super) fn dessiner_aide(
         &self,
         peintre: &egui::Painter,
@@ -314,41 +349,9 @@ impl App {
     ) {
         let p = theme::p();
         let famille = self.famille_glyphes();
-        let mut aides: Vec<(Bouton, &str)> = Vec::new();
-        if self.xmb.clavier.is_some() {
-            aides.extend([
-                (Bouton::A, "Taper"),
-                (Bouton::X, "Effacer"),
-                (Bouton::Y, "Espace"),
-                (Bouton::Gachettes, "Majuscule"),
-                (Bouton::Start, "Valider"),
-                (Bouton::B, "Annuler"),
-            ]);
-        } else if self.scan.is_some() || self.lot_en_cours() {
-            aides.push((Bouton::B, "Annuler"));
-        } else {
-            let est_jeu = matches!(e.map(|e| e.visuel), Some(Visuel::Jeu(_)));
-            let actif = e.is_some_and(|e| !matches!(e.effet, Effet::Aucun));
-            if actif {
-                aides.push((Bouton::A, if est_jeu { "Lancer" } else { "Valider" }));
-            }
-            if est_jeu {
-                aides.push((Bouton::Y, "Options"));
-            }
-            aides.push((Bouton::X, "Recherche"));
-            if !self.xmb.pile.is_empty() {
-                aides.push((Bouton::B, "Retour"));
-            }
-            aides.push((Bouton::Gachettes, "Catégories"));
-            if est_jeu {
-                aides.push((Bouton::Direction, "Défiler"));
-            }
-            aides.push((Bouton::Start, "Paramètres"));
-        }
-
         let y = zone.bottom() - HAUTEUR_BARRE_AIDE / 2.0;
         let mut x = zone.left() + theme::ESPACE_XXL + 13.0;
-        for (b, texte) in aides {
+        for (b, texte) in self.aides(e) {
             let largeur = glyphe(peintre, egui::pos2(x, y), b, famille);
             let t = peintre.text(
                 egui::pos2(x + largeur - 13.0 + theme::ESPACE_S, y),

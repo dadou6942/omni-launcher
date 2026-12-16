@@ -514,8 +514,10 @@ impl App {
             Commande::Retour => {
                 if a_pile {
                     self.fermer_page();
-                    self.son(Son::Retour);
+                } else {
+                    self.xmb.ouvrir(Page::Quitter);
                 }
+                self.son(Son::Retour);
             }
             Commande::Options => self.ouvrir_options(&elements, focus),
             // Une recherche par-dessus une confirmation ou une revue serait

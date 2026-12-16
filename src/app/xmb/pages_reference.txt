@@ -199,3 +199,6 @@
 
 [Dialogue : Confirmation]
   × | Annuler |  | FermerDialogue
+[Quitter : Quitter ?]
+  🏠 | Revenir au mode bureau | Quitte le plein écran | ModeBureau
+  × | Quitter Omni Launcher |  | Quitter
