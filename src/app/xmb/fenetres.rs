@@ -57,7 +57,10 @@ impl App {
         if !(self.mode_tv && self.style_xmb()) {
             return Some(action);
         }
-        let naviguer = |app: &mut Self, but| app.ouvrir_page_menu(Page::Fichiers(but, None));
+        let naviguer = |app: &mut Self, but| {
+            app.xmb.clavier = None;
+            app.ouvrir_navigateur(but);
+        };
         match action {
             Action::AllerSection(section) => self.aller_a_la_section(section),
             Action::Ouvrir(Vue::Bibliotheque) => self.aller_a(Categorie::Jeux, None),

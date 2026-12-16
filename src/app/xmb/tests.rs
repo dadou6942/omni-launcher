@@ -705,3 +705,57 @@ fn importer_sans_rien_cocher_garde_la_revue() {
         Effet::Interne(Interne::ImporterRevue)
     ));
 }
+
+/// Dossier de chaque page du navigateur de fichiers, du fond au sommet.
+fn dossiers_ouverts(app: &App) -> Vec<Option<PathBuf>> {
+    app.xmb
+        .pile
+        .iter()
+        .filter_map(|n| match &n.page {
+            Page::Fichiers(_, dossier) => Some(dossier.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[cfg(windows)]
+#[test]
+fn le_navigateur_rouvre_le_dernier_dossier_et_retour_remonte() {
+    let ctx = egui::Context::default();
+    let chemins = |liste: &[&str]| -> Vec<Option<PathBuf>> {
+        std::iter::once(None)
+            .chain(liste.iter().map(|d| Some(PathBuf::from(d))))
+            .collect()
+    };
+    let mut app = app_de_test("xmb_dernier_dossier", config_de_reference());
+    app.mode_tv = true;
+    let ouvrir = |app: &mut App, but: But| {
+        app.sortir_pages();
+        app.appliquer_effet(Effet::Ouvrir(Page::Fichiers(but, None)), &ctx, &mut vec![]);
+        dossiers_ouverts(app)
+    };
+    app.bib.config.dernier_dossier_scan = None;
+    assert_eq!(ouvrir(&mut app, But::Ajouter), chemins(&[]), "les lecteurs");
+
+    // Le bureau a déjà scanné un dossier : on y revient.
+    app.bib.config.dernier_dossier_scan = Some("D:\\Jeux".into());
+    let jeux = chemins(&["D:\\", "D:\\Jeux"]);
+    assert_eq!(ouvrir(&mut app, But::Scanner), jeux);
+    app.fermer_page();
+    assert_eq!(dossiers_ouverts(&app), chemins(&["D:\\"]));
+
+    // Une image choisie ailleurs n'emmène pas les jeux dans ce dossier.
+    app.retenir_dossier(&But::Icone(1), Path::new("C:\\Images\\a.png"));
+    assert_eq!(ouvrir(&mut app, But::Ajouter), jeux);
+    let images = chemins(&["C:\\", "C:\\Images"]);
+    assert_eq!(ouvrir(&mut app, But::Icone(1)), images);
+
+    // Changer l'exécutable d'un jeu présent commence dans son dossier.
+    let jeu = app.bib.config.jeu_mut(1).unwrap();
+    jeu.exe = "E:\\Hades\\Hades.exe".into();
+    app.bib.manquants.clear();
+    let hades = chemins(&["E:\\", "E:\\Hades"]);
+    assert_eq!(ouvrir(&mut app, But::Localiser(1)), hades);
+    app.bib.manquants.insert(1);
+    assert_eq!(ouvrir(&mut app, But::Localiser(1)), jeux);
+}

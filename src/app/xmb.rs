@@ -20,6 +20,7 @@ use fichiers::EntreeFichier;
 use glyphes_boutons::{Bouton, glyphe};
 use mouvement::*;
 use pages::{ACTIONS_REVUE, But, Effet, Element, Interne, Page, Saisie, Visuel};
+use std::collections::HashMap;
 use std::path::Path;
 
 const CATEGORIES: [Categorie; 6] = [
@@ -121,6 +122,9 @@ pub(super) struct EtatXmb {
     focus_voulu: Option<u64>,
     /// Dernier dossier lu, pour ne pas relire le disque à chaque image.
     fichiers: Option<(Option<PathBuf>, Arc<Vec<EntreeFichier>>)>,
+    /// Dernier dossier utilisé pour chaque sorte de fichiers (leurs extensions),
+    /// le temps de la session.
+    derniers_dossiers: HashMap<&'static [&'static str], PathBuf>,
     /// Lecture d'un dossier en cours dans un fil : un lecteur réseau absent
     /// ne doit pas geler l'interface.
     lecture_fichiers: Option<(Option<PathBuf>, Receiver<Vec<EntreeFichier>>)>,

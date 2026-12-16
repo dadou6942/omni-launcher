@@ -24,7 +24,7 @@ pub(super) enum But {
 }
 
 impl But {
-    fn extensions(&self) -> &'static [&'static str] {
+    pub(super) fn extensions(&self) -> &'static [&'static str] {
         match self {
             But::Ajouter | But::Localiser(_) => &["exe"],
             But::Icone(_) => &["png", "jpg", "jpeg", "ico", "bmp", "webp"],
@@ -34,7 +34,7 @@ impl But {
         }
     }
 
-    fn cherche_un_dossier(&self) -> bool {
+    pub(super) fn cherche_un_dossier(&self) -> bool {
         matches!(self, But::Scanner | But::Exporter)
     }
 }

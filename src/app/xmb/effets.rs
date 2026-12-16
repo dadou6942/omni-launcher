@@ -14,6 +14,10 @@ impl App {
             Effet::Aucun => {}
             Effet::Action(a) => actions.push(a),
             Effet::Ouvrir(page) => {
+                if let Page::Fichiers(but, None) = page {
+                    self.ouvrir_navigateur(but);
+                    return;
+                }
                 if let Page::ImagesJeu(id) = page {
                     self.ouvrir_visuels(id);
                 }
@@ -44,6 +48,7 @@ impl App {
 
     pub(super) fn appliquer_selection(&mut self, but: But, chemin: PathBuf, ctx: &egui::Context) {
         self.fermer_fichiers();
+        self.retenir_dossier(&but, &chemin);
         match but {
             But::Ajouter => self.ajouter_exes(vec![chemin]),
             But::Scanner => self.lancer_scan(chemin, ctx),
@@ -184,6 +189,55 @@ impl App {
     pub(in crate::app) fn demander_restauration(&mut self, index: usize) {
         if let Some(s) = self.sauvegardes.get(index).cloned() {
             self.dialogue = Some(Dialogue::Restaurer(s));
+        }
+    }
+
+    /// Ouvre le navigateur de fichiers sur le dernier dossier utilisé. Chaque
+    /// dossier parent a sa page : Retour remonte, jusqu'à la liste des lecteurs.
+    pub(super) fn ouvrir_navigateur(&mut self, but: But) {
+        let depart = self.dossier_de_depart(&but);
+        self.xmb.oublier_fichiers();
+        self.xmb.ouvrir(Page::Fichiers(but.clone(), None));
+        let mut parents: Vec<&Path> = depart
+            .iter()
+            .flat_map(|d| d.ancestors())
+            .filter(|d| !d.as_os_str().is_empty())
+            .collect();
+        parents.reverse();
+        for d in parents {
+            self.xmb
+                .ouvrir(Page::Fichiers(but.clone(), Some(d.to_path_buf())));
+        }
+    }
+
+    /// Dossier du jeu à changer s'il est là, sinon le dernier utilisé pour
+    /// cette sorte de fichiers. Le disque n'est pas interrogé : un dossier
+    /// disparu s'ouvre vide, et Retour remonte.
+    fn dossier_de_depart(&self, but: &But) -> Option<PathBuf> {
+        if let But::Localiser(id) = but
+            && !self.bib.manquants.contains(id)
+        {
+            let exe = &self.bib.jeu(*id)?.exe;
+            return exe.parent().map(Path::to_path_buf);
+        }
+        let retenu = self.xmb.derniers_dossiers.get(but.extensions()).cloned();
+        let pour_des_jeux = matches!(but, But::Ajouter | But::Scanner | But::Localiser(_));
+        retenu.or_else(|| {
+            let scanne = self.bib.config.dernier_dossier_scan.clone();
+            scanne.filter(|_| pour_des_jeux)
+        })
+    }
+
+    pub(super) fn retenir_dossier(&mut self, but: &But, choisi: &Path) {
+        let dossier = if but.cherche_un_dossier() {
+            Some(choisi)
+        } else {
+            choisi.parent()
+        };
+        if let Some(d) = dossier {
+            self.xmb
+                .derniers_dossiers
+                .insert(but.extensions(), d.to_path_buf());
         }
     }
 
