@@ -3,6 +3,7 @@
 //! mêmes fonctions.
 
 mod retrait;
+mod scans;
 
 pub use retrait::{Retrait, resume_pertes};
 

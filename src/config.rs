@@ -368,6 +368,10 @@ pub struct Config {
     /// Passe en plein écran quand une manette est branchée.
     pub bascule_manette: bool,
     pub dernier_dossier_scan: Option<PathBuf>,
+    /// Exécutables laissés décochés à l'import d'un scan (n'apparaît dans le
+    /// fichier que s'il y en a).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fichiers_ecartes: Vec<PathBuf>,
     pub theme: Theme,
     /// Couleur d'accent choisie par l'utilisateur, à la place de celle du thème.
     pub accent_perso: Option<[u8; 3]>,
@@ -448,6 +452,7 @@ impl Default for Config {
             demarrer_plein_ecran: false,
             bascule_manette: false,
             dernier_dossier_scan: None,
+            fichiers_ecartes: Vec::new(),
             theme: Theme::Omni,
             accent_perso: None,
             prochain_id: 1,
@@ -619,6 +624,7 @@ impl Config {
     fn a_un_chemin_non_utf8(&self) -> bool {
         let invalide = |p: &Path| p.to_str().is_none();
         self.dernier_dossier_scan.as_deref().is_some_and(invalide)
+            || self.fichiers_ecartes.iter().any(|p| invalide(p))
             || self
                 .jeux
                 .iter()
@@ -646,6 +652,7 @@ impl Config {
             j.cible_suppression = j.cible_suppression.as_deref().map(converti);
         }
         copie.dernier_dossier_scan = copie.dernier_dossier_scan.as_deref().map(converti);
+        copie.fichiers_ecartes = copie.fichiers_ecartes.iter().map(|p| converti(p)).collect();
         copie
     }
 
@@ -926,6 +933,22 @@ mod tests {
         assert_eq!(Config::depuis_json(&json).unwrap().echelle, Echelle::Pct150);
         // Un fichier d'avant ce réglage reste lisible.
         assert_eq!(Config::depuis_json("{}").unwrap().echelle, Echelle::Auto);
+    }
+
+    #[test]
+    fn les_fichiers_ecartes_ne_s_ecrivent_que_s_il_y_en_a() {
+        let json = serde_json::to_string(&Config::default()).unwrap();
+        assert!(!json.contains("fichiers_ecartes"), "{json}");
+        let c = Config {
+            fichiers_ecartes: vec!["D:/Jeux/a.exe".into()],
+            ..Config::default()
+        };
+        let json = serde_json::to_string(&c).unwrap();
+        let relue = Config::depuis_json(&json).unwrap();
+        assert_eq!(relue.fichiers_ecartes, c.fichiers_ecartes);
+        // Un fichier d'avant ce réglage reste lisible.
+        let ancienne = Config::depuis_json("{}").unwrap();
+        assert!(ancienne.fichiers_ecartes.is_empty());
     }
 
     #[test]

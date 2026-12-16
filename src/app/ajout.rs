@@ -114,15 +114,17 @@ impl App {
     }
 
     /// Ouvre la revue s'il y a du nouveau. Sinon un message le dit, et mène aux
-    /// fichiers que le filtre a écartés : un jeu s'y cache peut-être.
+    /// fichiers que le filtre ou l'utilisateur a écartés : un jeu s'y cache
+    /// peut-être.
     fn presenter_scan(&mut self, candidats: Vec<Candidat>) {
-        if candidats.iter().any(|c| !c.doublon && !c.ignore) {
+        let candidats = self.bib.reconnaitre_ecartes(candidats);
+        if candidats.iter().any(|c| c.coche) {
             self.revue = Some(Revue { candidats });
             return;
         }
-        let (ignores, jeux): (Vec<_>, Vec<_>) = candidats.into_iter().partition(|c| c.ignore);
+        let (jeux, ignores): (Vec<_>, Vec<_>) = candidats.into_iter().partition(|c| c.doublon);
         let texte = if jeux.is_empty() {
-            "Aucun jeu trouvé dans ce dossier."
+            "Aucun nouveau jeu trouvé dans ce dossier."
         } else {
             "Tous les jeux de ce dossier sont déjà dans la bibliothèque."
         };
@@ -147,6 +149,7 @@ impl App {
     /// Importe les jeux cochés, puis récupère d'elle-même jaquette et
     /// bannière des nouveaux venus si une clé SteamGridDB est enregistrée.
     pub(super) fn importer_revue(&mut self, candidats: Vec<Candidat>, ctx: &egui::Context) {
+        self.bib.retenir_choix(&candidats);
         let ajoutes = self.bib.importer_candidats(candidats);
         self.sauver();
         let images = self.completer_images_de(&ajoutes, ctx);
@@ -235,5 +238,30 @@ mod tests {
         scan::cocher_tout(&mut revue.candidats, true);
         let coches: Vec<bool> = revue.candidats.iter().map(|c| c.coche).collect();
         assert_eq!(coches, [true, false]);
+    }
+
+    #[test]
+    fn ce_qui_est_decoche_a_l_import_ne_revient_pas_au_scan_suivant() {
+        let mut app = app_de_test("scan_ecartes", config_de_reference());
+        let ctx = egui::Context::default();
+        let mut second = candidat("second", false, false);
+        second.coche = false;
+        app.importer_revue(vec![candidat("premier", false, false), second], &ctx);
+        let relue = Config::charger(&app.bib.dossiers.config);
+        assert_eq!(
+            relue.fichiers_ecartes.len(),
+            1,
+            "gardé après un redémarrage"
+        );
+
+        app.presenter_scan(vec![
+            candidat("premier", true, false),
+            candidat("second", false, false),
+        ]);
+        assert!(app.revue.is_none(), "rien de neuf");
+        app.voir_ignores();
+        let revue = app.revue.as_ref().expect("toujours consultable");
+        assert_eq!(revue.candidats[0].nom, "second");
+        assert!(!revue.candidats[0].coche);
     }
 }

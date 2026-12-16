@@ -82,8 +82,9 @@ fn lignes(ui: &mut egui::Ui, candidats: &mut [Candidat]) {
     egui::CollapsingHeader::new(format!("{} ({ignores})", scan::GROUPE_IGNORES))
         .default_open(ignores == candidats.len())
         .show(ui, |ui| {
-            let explication = "Désinstalleurs et outils, d'après leur nom. \
-                               Cochez ceux qui sont des jeux.";
+            let explication = "Désinstalleurs et outils, d'après leur nom, et fichiers \
+                               laissés décochés la dernière fois. Cochez ceux qui sont \
+                               des jeux.";
             ui.label(RichText::new(explication).color(theme::p().fg_muted));
             let ignores = candidats.iter_mut().enumerate().filter(|(_, c)| c.ignore);
             for (i, c) in ignores {

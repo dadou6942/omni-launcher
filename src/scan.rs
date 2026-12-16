@@ -576,7 +576,8 @@ fn ajouter_jeu(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default(),
     );
-    let plusieurs = exes.len() > 1;
+    // Un autre exécutable de ce jeu a été choisi : ne pas proposer celui-ci.
+    let deja_la = exes.iter().any(|(exe, _)| deja_present(exe));
     for (rang, (exe, _)) in exes.into_iter().enumerate() {
         let doublon = deja_present(&exe);
         let nom = if rang == 0 {
@@ -588,7 +589,7 @@ fn ajouter_jeu(
             exe,
             nom,
             cible_suppression: dossier_jeu.to_path_buf(),
-            coche: !doublon && (rang == 0 || !plusieurs),
+            coche: !deja_la && rang == 0,
             groupe: nom_jeu.clone(),
             doublon,
             ignore: false,
@@ -963,5 +964,20 @@ mod tests {
             base.join("steamapps/common")
         );
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn un_jeu_deja_la_par_un_autre_executable_n_est_pas_recoche() {
+        let d = std::env::temp_dir().join(format!("omni_scan_autre_exe_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("Hades")).unwrap();
+        for exe in ["Hades.exe", "HadesVK.exe"] {
+            std::fs::write(d.join("Hades").join(exe), "x").unwrap();
+        }
+        let choisi = d.join("Hades").join("HadesVK.exe");
+        let trouves = scanner(&d, |p| p == choisi, |_, _, _| {}, &AtomicBool::new(false));
+        assert_eq!(trouves.len(), 2);
+        assert!(trouves.iter().all(|c| !c.coche), "{trouves:?}");
+        let _ = std::fs::remove_dir_all(d);
     }
 }
