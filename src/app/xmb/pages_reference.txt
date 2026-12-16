@@ -192,14 +192,14 @@
   • | Jeux jamais lancés | 2 | -
 [Astuces : Astuces]
   • | Lancer un jeu | Double-clic ou Entrée au bureau, bouton A en plein écran | -
-  • | Options d'un jeu | Clic droit au bureau, bouton d'options en plein écran | -
-  • | Recherche | Ctrl+F au bureau, bouton de recherche avec le clavier virtuel en plein écran | -
+  • | Options d'un jeu | Clic droit au bureau, bouton d'options au menu XMB. Dans la Grille, il met en favori | -
+  • | Recherche | Ctrl+F au bureau, bouton de recherche au menu XMB. Depuis la Grille, ouvrez le menu | -
   • | Palette de commandes | Ctrl+K ouvre toutes les actions, au bureau comme en plein écran | -
-  • | Affichage | Le menu à côté du tri passe des icônes aux jaquettes ou à la liste | -
-  • | Catégories | En plein écran, gâchettes hautes ou gauche et droite pour en changer | -
+  • | Affichage | Au bureau, le menu à côté du tri passe des icônes aux jaquettes ou à la liste | -
+  • | Catégories | En plein écran, les gâchettes hautes en changent, ou de filtre dans la Grille | -
   • | Plein écran | F11 ou le bouton Start de la manette ouvre le mode plein écran | -
   • | Ajouter des jeux | Glissez-déposez des .exe ou un dossier de jeux dans la fenêtre | -
-  • | Suppression | Le dossier du jeu part à la corbeille : c'est récupérable | -
+  • | Suppression | Le dossier du jeu, ou le seul .exe d'un jeu ajouté à la main, part à la corbeille | -
 [Revue : Jeux trouvés]
 
 [Dialogue : Confirmation]

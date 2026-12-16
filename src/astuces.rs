@@ -10,11 +10,11 @@ pub const ASTUCES: [(&str, &str); 9] = [
     ),
     (
         "Options d'un jeu",
-        "Clic droit au bureau, bouton d'options en plein écran",
+        "Clic droit au bureau, bouton d'options au menu XMB. Dans la Grille, il met en favori",
     ),
     (
         "Recherche",
-        "Ctrl+F au bureau, bouton de recherche avec le clavier virtuel en plein écran",
+        "Ctrl+F au bureau, bouton de recherche au menu XMB. Depuis la Grille, ouvrez le menu",
     ),
     (
         "Palette de commandes",
@@ -22,11 +22,11 @@ pub const ASTUCES: [(&str, &str); 9] = [
     ),
     (
         "Affichage",
-        "Le menu à côté du tri passe des icônes aux jaquettes ou à la liste",
+        "Au bureau, le menu à côté du tri passe des icônes aux jaquettes ou à la liste",
     ),
     (
         "Catégories",
-        "En plein écran, gâchettes hautes ou gauche et droite pour en changer",
+        "En plein écran, les gâchettes hautes en changent, ou de filtre dans la Grille",
     ),
     (
         "Plein écran",
@@ -38,7 +38,7 @@ pub const ASTUCES: [(&str, &str); 9] = [
     ),
     (
         "Suppression",
-        "Le dossier du jeu part à la corbeille\u{a0}: c'est récupérable",
+        "Le dossier du jeu, ou le seul .exe d'un jeu ajouté à la main, part à la corbeille",
     ),
 ];
 
@@ -54,5 +54,9 @@ mod tests {
         titres.dedup();
         assert_eq!(titres.len(), ASTUCES.len(), "titres distincts");
         assert!(ASTUCES.iter().any(|(_, d)| d.contains("Ctrl+K")));
+        // Le menu XMB montre le détail sur une seule ligne.
+        for (titre, detail) in ASTUCES {
+            assert!(detail.chars().count() <= 90, "{titre} : trop long");
+        }
     }
 }

@@ -35,14 +35,14 @@ Prises sur une bibliothèque fictive, avec la skill `tester-interface`.
 ## Fonctionnalités
 
 - **Mode bureau** : barre latérale repliable, recherche toujours visible, palette de commandes `Ctrl+K`, panneau de détail du jeu.
-- **Plein écran à la manette** : carrousel de jaquettes, catégories, clavier virtuel, navigateur de dossiers, boutons Xbox ou PlayStation selon la manette. Un style en grille est aussi proposé : il se limite au lancement, aux favoris et aux filtres.
+- **Plein écran à la manette** : carrousel de jaquettes, catégories, clavier virtuel, navigateur de dossiers, boutons Xbox ou PlayStation selon la manette. Un style en grille est aussi proposé : lancement, favoris et filtres, avec le menu complet à un bouton.
 - **Scan de dossier** : propose les exécutables trouvés, pré-coche le plus probable, écarte désinstalleurs et redistribuables, reconnaît les bibliothèques Steam (`steamapps\common`) et les dossiers qui regroupent plusieurs jeux.
 - **Trois vues** : icônes, jaquettes ou liste détaillée. Tri par nom, dernier lancement, date d'ajout ou temps de jeu.
 - **Organisation** : favoris, tags (qui servent de collections), statut et notes par jeu, recherche sur le nom et les tags.
 - **Jaquettes et bannières** : téléchargées depuis [SteamGridDB](https://www.steamgriddb.com) avec votre clé d'API, ou choisies parmi vos images.
 - **Temps de jeu** : mesuré automatiquement, avec statistiques (total, 7 jours, activité des 14 derniers jours, jeux les plus joués, temps par tag).
-- **Sauvegardes** : une copie par jour (10 conservées), restauration, export et import.
-- **Suppression sécurisée** : le dossier du jeu part à la corbeille, avec des garde-fous.
+- **Sauvegardes** : une copie par jour (10 conservées), restauration, export et import, images comprises.
+- **Suppression sécurisée** : le jeu part à la corbeille, avec des garde-fous.
 - **Apparence** : 7 thèmes, couleur d'accent libre, taille des tuiles réglable.
 - **Mises à jour** : le launcher signale une nouvelle version publiée. Il ne télécharge et n'installe rien de lui-même.
 
@@ -86,7 +86,7 @@ Pour mettre à jour, remplacez l'ancien exécutable sans toucher au dossier `don
 
 Le style par défaut (XMB) se pilote entièrement à la manette, paramètres, scan et saisie de texte compris. La catégorie **Quitter** ramène au mode bureau ou ferme le launcher.
 
-Le style en grille ne propose que le lancement d'un jeu, les favoris, les filtres et le retour au bureau : pour le reste (paramètres, scan, options d'un jeu), repassez au style XMB ou au mode bureau.
+Le style en grille sert à lancer un jeu, à le mettre en favori et à filtrer. Le bouton Menu y ouvre le menu XMB pour le reste (paramètres, scan, recherche, options d'un jeu), et Retour ramène à la grille.
 
 | Action | Xbox | PlayStation | Clavier |
 |---|---|---|---|
@@ -94,11 +94,11 @@ Le style en grille ne propose que le lancement d'un jeu, les favoris, les filtre
 | Parcourir un menu | Haut / bas | Haut / bas | Flèches haut et bas |
 | Lancer ou valider | A | Croix | `Entrée` |
 | Retour | B | Rond | `Échap` |
-| Options du jeu | Y | Triangle | `F` |
-| Recherche | X | Carré | `R` |
-| Changer de catégorie | LB / RB | L1 / R1 | `Q` / `E` |
+| Options du jeu (favori dans la grille) | Y | Triangle | `F` |
+| Recherche (menu XMB) | X | Carré | `R` |
+| Changer de catégorie ou de filtre | LB / RB | L1 / R1 | `Q` / `E` |
 | Sauter à la lettre suivante | LT / RT | L2 / R2 | `Page préc.` / `Page suiv.` |
-| Paramètres | Menu | Options | `P` |
+| Paramètres (menu XMB depuis la grille) | Menu | Options | `P` |
 
 Sur le clavier virtuel : le bouton de validation tape la touche, Recherche efface, Options ajoute un espace, les gâchettes passent en majuscule, Paramètres valide et Retour annule.
 
@@ -114,7 +114,7 @@ Au lancement, le launcher se réduit et repère les processus dont l'exécutable
 
 ### Suppression
 
-« Supprimer le jeu du disque » envoie le dossier du jeu à la corbeille. La suppression est refusée pour un dossier racine, le dossier utilisateur, `Program Files`, le dossier scanné lui-même ou un dossier partagé par plusieurs jeux.
+« Supprimer le jeu du disque » envoie à la corbeille le dossier du jeu s'il vient d'un scan, ou le seul `.exe` s'il a été ajouté à la main. La suppression est refusée pour un dossier racine, le dossier utilisateur, `Program Files`, le dossier scanné lui-même ou un dossier partagé par plusieurs jeux.
 
 ## Données
 

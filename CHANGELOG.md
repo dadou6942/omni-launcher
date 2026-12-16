@@ -48,6 +48,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Glisser-déposer : un message dit ce qui n'a pas été pris (raccourci, autre fichier, dossiers en trop) et quoi déposer à la place.
 - Entrée ne lance plus le jeu sélectionné depuis Paramètres ou Statistiques.
 - Couleur d'accent : une couleur trop pâle (ou trop sombre) pour le thème choisi est ajustée juste assez pour rester lisible.
+- Astuces et README : options, recherche et catégories décrites telles qu'elles sont dans la Grille, et ce qui part vraiment à la corbeille.
 
 ### Ajouté
 
