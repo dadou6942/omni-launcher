@@ -20,6 +20,11 @@ impl App {
                     marquer_statut(peintre, marque, jeu.statut);
                 }
             }
+            Visuel::Vignette(id) => {
+                let edition = self.edition_visuels.as_ref();
+                let vignette = edition.and_then(|e| e.vignette(id));
+                vignettes::peindre_vignette(peintre, zone, vignette);
+            }
             Visuel::Glyphe(g) => {
                 peintre.text(
                     zone.center(),

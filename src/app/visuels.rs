@@ -1,6 +1,7 @@
 //! Jaquettes et bannières : boîte de dialogue d'un jeu, récupération groupée
 //! depuis SteamGridDB et réglage de la clé d'API.
 
+use super::vignettes::{self, Vignettes};
 use super::*;
 use crate::steamgriddb::{self, ResultatJeu, Telecharges};
 
@@ -40,6 +41,7 @@ pub(super) struct EditionVisuels {
     id: u64,
     recherche: String,
     resultats: Vec<ResultatJeu>,
+    vignettes: Vignettes,
     tache: Option<Receiver<MsgEdition>>,
     erreur: Option<String>,
 }
@@ -140,6 +142,10 @@ impl EditionVisuels {
         &self.resultats
     }
 
+    pub(super) fn vignette(&self, id_sgdb: u64) -> Option<&egui::TextureHandle> {
+        self.vignettes.de(id_sgdb)
+    }
+
     pub(super) fn definir_recherche(&mut self, texte: String) {
         self.recherche = texte;
     }
@@ -167,6 +173,7 @@ impl App {
                 id,
                 recherche: nom,
                 resultats: Vec::new(),
+                vignettes: Vignettes::default(),
                 tache: None,
                 erreur: None,
             });
@@ -254,10 +261,11 @@ impl App {
         e.tache = Some(rx);
     }
 
-    pub(super) fn suivre_visuels(&mut self) {
+    pub(super) fn suivre_visuels(&mut self, ctx: &egui::Context) {
         let Some(e) = &mut self.edition_visuels else {
             return;
         };
+        e.vignettes.suivre(ctx);
         let Some(rx) = &e.tache else { return };
         let message = match rx.try_recv() {
             Ok(m) => m,
@@ -274,6 +282,7 @@ impl App {
                 if r.is_empty() {
                     e.erreur = Some("Aucun jeu trouvé sur SteamGridDB.".into());
                 }
+                e.vignettes = Vignettes::charger(self.cle_sgdb.clone(), &r, ctx);
                 e.resultats = r;
             }
             MsgEdition::Resultats(Err(m)) | MsgEdition::Images(Err(m)) => e.erreur = Some(m),
@@ -639,10 +648,8 @@ fn recherche_steamgriddb(ui: &mut egui::Ui, e: &mut EditionVisuels, choix: &mut 
     if !e.resultats.is_empty() {
         ui.label(RichText::new("Choisissez le bon jeu\u{a0}:").color(p.fg_muted));
     }
-    for r in &e.resultats {
-        if ui.add_enabled(!occupe, egui::Button::new(&r.nom)).clicked() {
-            *choix = Some(Choix::Telecharger(r.id));
-        }
+    if let Some(id) = vignettes::cartes_resultats(ui, &e.resultats, &e.vignettes, !occupe) {
+        *choix = Some(Choix::Telecharger(id));
     }
 }
 

@@ -53,7 +53,7 @@ impl App {
         let focus = self.xmb.focus_courant();
         match self.elements_courants().get(focus)?.visuel {
             Visuel::Jeu(id) => Some(id),
-            Visuel::Glyphe(_) => None,
+            Visuel::Vignette(_) | Visuel::Glyphe(_) => None,
         }
     }
 

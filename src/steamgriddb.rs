@@ -14,6 +14,7 @@ use std::path::Path;
 const API: &str = "https://www.steamgriddb.com/api/v2";
 pub const PAGE_CLE_API: &str = "https://www.steamgriddb.com/profile/preferences/api";
 const TAILLE_IMAGE_MAX: u64 = 30 * 1024 * 1024;
+const TAILLE_VIGNETTE_MAX: u64 = 5 * 1024 * 1024;
 /// Combien de jeux proposer après une recherche.
 const RESULTATS_MAX: usize = 8;
 
@@ -21,6 +22,19 @@ const RESULTATS_MAX: usize = 8;
 pub struct ResultatJeu {
     pub id: u64,
     pub nom: String,
+    /// Année de sortie, quand SteamGridDB la connaît : elle départage les
+    /// rééditions d'un même jeu.
+    pub annee: Option<i32>,
+}
+
+impl ResultatJeu {
+    /// « Portal (2007) ».
+    pub fn libelle(&self) -> String {
+        match self.annee {
+            Some(annee) => format!("{} ({annee})", self.nom),
+            None => self.nom.clone(),
+        }
+    }
 }
 
 /// Noms des fichiers créés dans le dossier `jaquettes/`.
@@ -40,11 +54,33 @@ struct Enveloppe<T> {
 struct JeuBrut {
     id: u64,
     name: String,
+    /// En secondes depuis 1970. Lue sans exiger de type : une surprise ici ne
+    /// doit pas faire échouer la recherche.
+    #[serde(default)]
+    release_date: serde_json::Value,
+}
+
+impl JeuBrut {
+    fn annee(&self) -> Option<i32> {
+        let sortie = chrono::DateTime::from_timestamp(self.release_date.as_i64()?, 0)?;
+        Some(chrono::Datelike::year(&sortie))
+    }
 }
 
 #[derive(Deserialize)]
 struct ImageBrute {
     url: String,
+    /// La même image en petit.
+    thumb: Option<String>,
+}
+
+impl ImageBrute {
+    /// Adresse à utiliser pour un aperçu : la petite image, ou à défaut la grande.
+    fn apercu(self) -> String {
+        self.thumb
+            .filter(|petite| url_autorisee(petite))
+            .unwrap_or(self.url)
+    }
 }
 
 pub fn lire_cle(d: &Dossiers) -> String {
@@ -98,20 +134,17 @@ fn analyser_recherche(json: &str) -> Result<Vec<ResultatJeu>, String> {
         .take(RESULTATS_MAX)
         .map(|j| ResultatJeu {
             id: j.id,
+            annee: j.annee(),
             nom: j.name,
         })
         .collect())
 }
 
 /// Première image servie par SteamGridDB (l'API les trie par score).
-fn premiere_image(json: &str) -> Result<Option<String>, String> {
+fn premiere_image(json: &str) -> Result<Option<ImageBrute>, String> {
     let reponse: Enveloppe<ImageBrute> = serde_json::from_str(json)
         .map_err(|e| format!("Réponse de SteamGridDB illisible : {e}"))?;
-    Ok(reponse
-        .data
-        .into_iter()
-        .map(|i| i.url)
-        .find(|u| url_autorisee(u)))
+    Ok(reponse.data.into_iter().find(|i| url_autorisee(&i.url)))
 }
 
 /// Seules les images en HTTPS venant de SteamGridDB sont téléchargées.
@@ -147,6 +180,19 @@ fn url_images(genre: Genre, id_sgdb: u64) -> Option<String> {
     }
 }
 
+/// Aperçu de la jaquette qu'un jeu SteamGridDB recevrait, en octets.
+pub fn vignette(cle: &str, id_sgdb: u64) -> Result<Option<Vec<u8>>, String> {
+    let Some(api) = url_images(Genre::Jaquette, id_sgdb) else {
+        return Ok(None);
+    };
+    let Some(json) = appel_api(&api, cle)? else {
+        return Ok(None);
+    };
+    premiere_image(&json)?
+        .map(|image| reseau::telecharger(&image.apercu(), TAILLE_VIGNETTE_MAX))
+        .transpose()
+}
+
 fn telecharger_genre(
     cle: &str,
     id_sgdb: u64,
@@ -160,10 +206,10 @@ fn telecharger_genre(
     let Some(json) = appel_api(&api, cle)? else {
         return Ok(None);
     };
-    let Some(url) = premiere_image(&json)? else {
+    let Some(image) = premiere_image(&json)? else {
         return Ok(None);
     };
-    let octets = reseau::telecharger(&url, TAILLE_IMAGE_MAX)?;
+    let octets = reseau::telecharger(&image.url, TAILLE_IMAGE_MAX)?;
     enregistrer_image(&octets, id_jeu, genre, dossier).map(Some)
 }
 
@@ -276,24 +322,49 @@ mod tests {
         assert_eq!(encoder_segment("Été"), "%C3%89t%C3%A9");
     }
 
+    fn resultat(id: u64, nom: &str, annee: Option<i32>) -> ResultatJeu {
+        ResultatJeu {
+            id,
+            nom: nom.into(),
+            annee,
+        }
+    }
+
+    #[test]
+    fn l_apercu_montre_l_image_qui_sera_telechargee() {
+        let json = r#"{"data":[
+            {"url":"http://cdn2.steamgriddb.com/a.png","thumb":"https://cdn2.steamgriddb.com/t/a.jpg"},
+            {"url":"https://cdn2.steamgriddb.com/b.png","thumb":"https://cdn2.steamgriddb.com/t/b.jpg"},
+            {"url":"https://cdn2.steamgriddb.com/c.png"}]}"#;
+        let image = premiere_image(json).unwrap().unwrap();
+        assert_eq!(image.url, "https://cdn2.steamgriddb.com/b.png");
+        assert_eq!(image.apercu(), "https://cdn2.steamgriddb.com/t/b.jpg");
+        // Sans petite image, ou si elle vient d'ailleurs : la grande.
+        for thumb in ["null", r#""https://pirate.test/t.jpg""#] {
+            let json = format!(
+                r#"{{"data":[{{"url":"https://cdn2.steamgriddb.com/c.png","thumb":{thumb}}}]}}"#
+            );
+            let image = premiere_image(&json).unwrap().unwrap();
+            assert_eq!(image.apercu(), "https://cdn2.steamgriddb.com/c.png");
+        }
+    }
+
     #[test]
     fn analyse_les_resultats_de_recherche() {
         let json = r#"{"success":true,"data":[
-            {"id":12,"name":"Portal","types":["steam"],"verified":true},
-            {"id":13,"name":"Portal 2","types":["steam"],"verified":true}]}"#;
+            {"id":12,"name":"Portal","release_date":1192000000,"types":["steam"]},
+            {"id":13,"name":"Portal 2","release_date":null,"verified":true},
+            {"id":14,"name":"Portail","release_date":"bientôt"}]}"#;
         assert_eq!(
             analyser_recherche(json).unwrap(),
             vec![
-                ResultatJeu {
-                    id: 12,
-                    nom: "Portal".into()
-                },
-                ResultatJeu {
-                    id: 13,
-                    nom: "Portal 2".into()
-                },
+                resultat(12, "Portal", Some(2007)),
+                resultat(13, "Portal 2", None),
+                resultat(14, "Portail", None),
             ]
         );
+        assert_eq!(resultat(1, "Portal", Some(2007)).libelle(), "Portal (2007)");
+        assert_eq!(resultat(1, "Portal", None).libelle(), "Portal");
         assert!(
             analyser_recherche(r#"{"success":true,"data":[]}"#)
                 .unwrap()
@@ -309,10 +380,10 @@ mod tests {
             {"url":"https://steamgriddb.com.piege.test/b.png"},
             {"url":"https://cdn2.steamgriddb.com/c.png"}]}"#;
         assert_eq!(
-            premiere_image(json).unwrap().as_deref(),
+            premiere_image(json).unwrap().map(|i| i.url).as_deref(),
             Some("https://cdn2.steamgriddb.com/c.png")
         );
-        assert_eq!(premiere_image(r#"{"data":[]}"#).unwrap(), None);
+        assert!(premiere_image(r#"{"data":[]}"#).unwrap().is_none());
     }
 
     #[test]

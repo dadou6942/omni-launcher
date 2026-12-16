@@ -22,6 +22,7 @@ mod saut;
 mod statistiques;
 mod tuile;
 mod tv;
+mod vignettes;
 mod visuels;
 mod xmb;
 
@@ -610,7 +611,7 @@ impl eframe::App for App {
         self.icones.recevoir(&ctx);
         self.suivre_scan();
         self.suivre_suppressions();
-        self.suivre_visuels();
+        self.suivre_visuels(&ctx);
         self.suivre_lot();
         self.suivre_maj();
         self.proposer_introuvable_suivant();

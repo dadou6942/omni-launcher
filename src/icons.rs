@@ -522,6 +522,20 @@ fn decoder_image(chemin: &Path, max: (u32, u32)) -> Option<egui::ColorImage> {
     Some(vers_color_image(image.to_rgba8()))
 }
 
+/// Décode une image reçue du réseau, réduite pour tenir dans `max`.
+pub fn decoder_octets(octets: &[u8], max: (u32, u32)) -> Option<egui::ColorImage> {
+    const SOURCE: &str = "une image téléchargée";
+    sans_panique(Path::new(SOURCE), || {
+        let mut lecteur = image::ImageReader::new(std::io::Cursor::new(octets))
+            .with_guessed_format()
+            .ok()?;
+        lecteur.limits(limites_image());
+        let lecture = lecteur.decode().map_err(|e| format!("{SOURCE} : {e}"));
+        let image = journal::noter("Lecture d'une image", lecture).ok()?;
+        Some(vers_color_image(reduire(image, max).to_rgba8()))
+    })
+}
+
 fn lire_image(chemin: &Path) -> Option<image::DynamicImage> {
     let mut lecteur = image::ImageReader::open(chemin)
         .ok()?

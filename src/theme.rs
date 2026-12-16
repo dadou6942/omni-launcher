@@ -74,6 +74,11 @@ pub const TAILLE_MIN_FENETRE: [f32; 2] = [640.0, 420.0];
 
 /// Largeurs des fenêtres et des champs, en points.
 pub const LARGEUR_DIALOGUE: f32 = 480.0;
+/// Jaquettes proposées par SteamGridDB, et la carte qui porte chacune.
+pub const LARGEUR_VIGNETTE: f32 = 72.0;
+pub const LARGEUR_CARTE_RESULTAT: f32 = 118.0;
+/// Part de la hauteur de la fenêtre laissée aux résultats avant de défiler.
+pub const PART_RESULTATS: f32 = 0.35;
 /// Fenêtres de progression (scan, récupération des images).
 pub const LARGEUR_PROGRESSION: f32 = 420.0;
 pub const LARGEUR_CHAMP_LONG: f32 = 440.0;

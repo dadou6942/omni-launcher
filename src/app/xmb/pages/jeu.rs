@@ -189,12 +189,19 @@ impl App {
                 e.push(info(m.to_string(), ""));
             }
             e.extend(edition.resultats().iter().map(|r| {
-                interne(
+                let telecharger = interne(
                     "⬇",
-                    r.nom.clone(),
+                    r.libelle(),
                     "Télécharger les images",
                     Interne::Telecharger(r.id),
-                )
+                );
+                match edition.vignette(r.id) {
+                    Some(_) => Element {
+                        visuel: Visuel::Vignette(r.id),
+                        ..telecharger
+                    },
+                    None => telecharger,
+                }
             }));
         }
         for (genre, libelle, actuel) in [
