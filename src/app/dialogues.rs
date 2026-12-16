@@ -222,7 +222,7 @@ fn dialogue_introuvable(ui: &mut egui::Ui, bibliotheque: &Config, id: &mut u64, 
             egui::Button::new(RichText::new("Localiser l'exécutable…").color(p.sur_accent()))
                 .fill(p.accent);
         if ui.add(localiser).clicked() {
-            issue.action = Some(Box::new(move |app, _| app.relocaliser(id)));
+            issue.action = Some(Box::new(move |app, _| app.choisir_autre_exe(id)));
         }
         if ui.button("Retirer du launcher").clicked() {
             issue.action = Some(Box::new(move |app, _| app.retirer(id)));

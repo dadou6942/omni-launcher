@@ -76,6 +76,7 @@ impl App {
             Action::Exporter => naviguer(self, But::Exporter),
             Action::Importer => naviguer(self, But::Importer),
             Action::ChangerIcone(id) => naviguer(self, But::Icone(id)),
+            Action::ChangerExe(id) => naviguer(self, But::Localiser(id)),
             autre => return Some(autre),
         }
         None

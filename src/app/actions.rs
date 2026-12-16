@@ -57,6 +57,7 @@ impl App {
             Action::Quitter => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Action::Lancer(id) => self.lancer(id, ctx),
             Action::BasculerFavori(id) => self.basculer_favori(id),
+            Action::ChangerExe(id) => self.choisir_autre_exe(id),
             Action::DebuterRenommage(id) => self.debuter_renommage(id),
             Action::Renommer(id, nom) => self.renommer(id, &nom),
             Action::ChangerIcone(id) => self.changer_icone(id),
@@ -626,10 +627,15 @@ impl App {
     }
 
     /// Permet de pointer vers le nouvel emplacement d'un jeu déplacé.
-    pub(super) fn relocaliser(&mut self, id: u64) {
+    /// Demande un autre exécutable pour ce jeu, à partir de son dossier actuel.
+    pub(super) fn choisir_autre_exe(&mut self, id: u64) {
+        let Some(dossier) = self.bib.jeu(id).and_then(|j| j.exe.parent()) else {
+            return;
+        };
         let Some(fichier) = rfd::FileDialog::new()
-            .set_title("Nouvel emplacement de l'exécutable")
+            .set_title("Exécutable du jeu")
             .add_filter("Exécutables", &["exe"])
+            .set_directory(dossier)
             .pick_file()
         else {
             return;
@@ -638,8 +644,19 @@ impl App {
     }
 
     pub(super) fn adopter_exe(&mut self, id: u64, fichier: PathBuf) {
-        self.bib.relocaliser(id, fichier);
-        self.icones.invalider(id);
-        self.sauver();
+        let nom = fichier.file_name().unwrap_or_default();
+        let nom = nom.to_string_lossy().into_owned();
+        match self.bib.changer_exe(id, fichier) {
+            Ok(()) => {
+                self.icones.invalider(id);
+                self.sauver();
+                self.notifier(format!("Exécutable du jeu\u{a0}: {nom}"));
+            }
+            Err(autre) => {
+                self.notifier_erreur(format!(
+                    "{nom} est déjà l'exécutable de «\u{a0}{autre}\u{a0}»."
+                ));
+            }
+        }
     }
 }

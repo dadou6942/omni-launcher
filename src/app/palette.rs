@@ -383,6 +383,11 @@ impl App {
                 Action::EditerArguments(id),
             ),
             entree(
+                format!("{nom} : changer l'exécutable"),
+                "",
+                Action::ChangerExe(id),
+            ),
+            entree(
                 format!("{nom} : retirer du launcher"),
                 "",
                 Action::DemanderRetrait(id),

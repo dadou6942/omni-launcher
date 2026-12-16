@@ -415,6 +415,7 @@ pub(super) fn entrees_modifier(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<A
         "⚙  Arguments de lancement…",
         Action::EditerArguments(id),
     );
+    entree(ui, "🗁  Changer l'exécutable…", Action::ChangerExe(id));
 }
 
 pub(super) fn menu_jeu(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) {

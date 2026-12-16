@@ -7,6 +7,7 @@ impl App {
         let Some(j) = self.bib.jeu(id) else {
             return vec![info("Jeu introuvable", "")];
         };
+        let fichier = j.exe.file_name().unwrap_or_default().to_string_lossy();
         let mut e = vec![
             action("▶", "Lancer", "", Action::Lancer(id)),
             action(
@@ -52,6 +53,12 @@ impl App {
                 j.arguments.clone(),
                 j.arguments.clone(),
                 Saisie::Arguments(id),
+            ),
+            page(
+                "🗁",
+                "Changer l'exécutable",
+                &fichier,
+                Page::Fichiers(But::Localiser(id), None),
             ),
             action(
                 "🗁",

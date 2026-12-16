@@ -383,12 +383,22 @@ impl Bibliotheque {
         }
     }
 
-    pub fn relocaliser(&mut self, id: u64, exe: PathBuf) {
+    /// Fait pointer un jeu vers un autre exécutable, en gardant tout le reste.
+    /// Refusé, avec le nom du jeu concerné, si un autre jeu l'utilise déjà.
+    pub fn changer_exe(&mut self, id: u64, exe: PathBuf) -> Result<(), String> {
+        let cle = cle_chemin(&exe);
+        let autre = |j: &&Jeu| j.id != id && cle_chemin(&j.exe) == cle;
+        if let Some(j) = self.config.jeux.iter().find(autre) {
+            return Err(j.nom.clone());
+        }
         if let Some(j) = self.config.jeu_mut(id) {
+            // Le dossier à supprimer ne vaut que si l'exécutable y est encore.
+            let dossier = j.cible_suppression.take();
+            j.cible_suppression = dossier.filter(|d| exe.starts_with(d));
             j.exe = exe;
-            j.cible_suppression = None;
         }
         self.verifier_manquants();
+        Ok(())
     }
 
     /// Adopte une nouvelle icône et supprime l'ancienne.
@@ -726,6 +736,42 @@ mod tests {
             config.jeux.push(j);
         }
         Bibliotheque::nouvelle(Dossiers::depuis_racine(dir), config)
+    }
+
+    #[test]
+    fn changer_l_executable_garde_le_jeu_et_refuse_celui_d_un_autre() {
+        let mut b = bib_test(
+            "changer_exe",
+            &[
+                ("Premier", Statut::EnCours, true, Some(5)),
+                ("Second", Statut::Aucun, false, None),
+            ],
+        );
+        let dossier = PathBuf::from("C:/absent");
+        b.config.jeux[0].cible_suppression = Some(dossier.clone());
+        b.config.jeux[0].temps_jeu = 3600;
+        let id = b.config.jeux[0].id;
+
+        assert_eq!(
+            b.changer_exe(id, PathBuf::from("C:\\ABSENT\\1.exe")),
+            Err("Second".to_string()),
+            "déjà l'exécutable d'un autre jeu"
+        );
+        assert_eq!(b.config.jeux[0].exe, PathBuf::from("C:/absent/0.exe"));
+
+        // Dans le même dossier, la cible de suppression reste juste.
+        let voisin = PathBuf::from("C:/absent/bin/jeu.exe");
+        assert_eq!(b.changer_exe(id, voisin.clone()), Ok(()));
+        let j = &b.config.jeux[0];
+        assert_eq!(
+            (&j.exe, j.temps_jeu, j.statut),
+            (&voisin, 3600, Statut::EnCours)
+        );
+        assert_eq!(j.cible_suppression, Some(dossier));
+
+        // Ailleurs, elle désignerait l'ancien dossier : on l'oublie.
+        assert_eq!(b.changer_exe(id, PathBuf::from("D:/jeu.exe")), Ok(()));
+        assert_eq!(b.config.jeux[0].cible_suppression, None);
     }
 
     #[test]

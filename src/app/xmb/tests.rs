@@ -588,3 +588,30 @@ fn retour_a_la_racine_propose_de_quitter() {
     app.commande_xmb(Commande::Valider, &ctx, &mut Vec::new());
     assert!(!app.mode_tv, "retour au bureau");
 }
+
+#[test]
+fn changer_l_executable_se_fait_depuis_le_menu_d_un_jeu() {
+    use crate::app::essais::{app_de_test, config_de_reference};
+    let mut app = app_de_test("xmb_changer_exe", config_de_reference());
+    let options = app.elements_page(&Page::OptionsJeu(1));
+    let ligne = options.iter().find(|e| e.titre == "Changer l'exécutable");
+    assert!(matches!(
+        &ligne.expect("ligne absente").effet,
+        Effet::Ouvrir(Page::Fichiers(But::Localiser(1), _))
+    ));
+
+    // Depuis la palette, la même page s'ouvre.
+    let mut app = xmb_apres_palette("xmb_changer_exe_palette", Action::ChangerExe(1));
+    assert!(matches!(
+        page_courante(&app),
+        Some(Page::Fichiers(But::Localiser(1), _))
+    ));
+    let ctx = egui::Context::default();
+    app.appliquer_selection(But::Localiser(1), PathBuf::from("C:/absent/neuf.exe"), &ctx);
+    assert_eq!(
+        app.bib.jeu(1).unwrap().exe,
+        PathBuf::from("C:/absent/neuf.exe")
+    );
+    let message = &app.notification.as_ref().expect("un message").texte;
+    assert!(message.contains("neuf.exe"), "{message}");
+}

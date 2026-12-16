@@ -143,6 +143,8 @@ enum Action {
     Lancer(u64),
     BasculerFavori(u64),
     DebuterRenommage(u64),
+    /// Choisir un autre exécutable pour un jeu.
+    ChangerExe(u64),
     Renommer(u64, String),
     ChangerIcone(u64),
     RetablirIcone(u64),
