@@ -47,13 +47,13 @@ impl App {
             return Vec::new();
         };
         let n = revue.candidats.iter().filter(|c| c.coche).count();
+        let (effet, detail) = match n {
+            0 => (Effet::Aucun, "Cochez au moins un jeu"),
+            _ => (Effet::Interne(Interne::ImporterRevue), ""),
+        };
+        let importer = format!("Importer {}", crate::texte::nb_jeux(n));
         let actions: [Element; ACTIONS_REVUE] = [
-            interne(
-                "✔",
-                format!("Importer {}", crate::texte::nb_jeux(n)),
-                "",
-                Interne::ImporterRevue,
-            ),
+            el("✔", importer, detail, effet),
             interne("●", "Tout cocher", "", Interne::ToutCocher(true)),
             interne("○", "Tout décocher", "", Interne::ToutCocher(false)),
             interne("●", "Uniquement les principaux", "", Interne::Principaux),

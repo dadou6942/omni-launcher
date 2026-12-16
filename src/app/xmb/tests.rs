@@ -684,3 +684,24 @@ fn la_revue_distingue_deux_executables_du_meme_jeu() {
     assert!(renommer(&mut app, ACTIONS_REVUE));
     assert!(!renommer(&mut app, 0));
 }
+
+#[test]
+fn importer_sans_rien_cocher_garde_la_revue() {
+    let mut app = app_en_revue("xmb_revue_vide");
+    let ctx = egui::Context::default();
+    app.appliquer_interne(Interne::ToutCocher(false), &ctx);
+    app.xmb.definir_focus(0);
+    app.commande_xmb(Commande::Valider, &ctx, &mut Vec::new());
+    assert!(app.revue.is_some(), "les noms corrigés ne sont pas perdus");
+    let importer = app.elements_courants().remove(0);
+    assert!(matches!(importer.effet, Effet::Aucun));
+    assert_eq!(importer.detail, "Cochez au moins un jeu");
+
+    app.appliquer_interne(Interne::ToutCocher(true), &ctx);
+    let importer = app.elements_courants().remove(0);
+    assert_eq!(importer.titre, "Importer 2 jeux");
+    assert!(matches!(
+        importer.effet,
+        Effet::Interne(Interne::ImporterRevue)
+    ));
+}

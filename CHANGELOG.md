@@ -41,6 +41,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - La recherche ignore les accents partout, comme la palette : « pokemon » trouve « Pokémon ».
 - Plein écran : une erreur qui reste affichée se ferme avec A ou B (Entrée ou Échap).
 - Revue d'un scan au menu XMB : chaque ligne montre le nom du fichier, et la barre d'aide annonce « Renommer ».
+- Revue d'un scan au menu XMB : « Importer » n'agit plus quand rien n'est coché.
 
 ### Ajouté
 
