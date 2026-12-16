@@ -61,13 +61,14 @@ impl App {
         ];
         let mut e = Vec::from(actions);
         e.extend(revue.candidats.iter().enumerate().map(|(i, c)| {
-            let detail = if c.doublon {
-                "Déjà dans la bibliothèque".to_string()
+            let origine = if c.doublon {
+                "Déjà dans la bibliothèque"
             } else if c.ignore {
-                format!("Ignoré par le scan  ·  {}", c.fichier())
+                "Ignoré par le scan"
             } else {
-                format!("{}  ·  Options pour renommer", c.groupe)
+                c.groupe.as_str()
             };
+            let detail = format!("{origine}  ·  {}", c.fichier());
             let effet = if c.doublon {
                 Effet::Aucun
             } else {

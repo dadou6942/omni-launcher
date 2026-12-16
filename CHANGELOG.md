@@ -40,6 +40,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Un jeu marqué « Introuvable » perd cette marque dès qu'on le lance et que son exécutable est de retour.
 - La recherche ignore les accents partout, comme la palette : « pokemon » trouve « Pokémon ».
 - Plein écran : une erreur qui reste affichée se ferme avec A ou B (Entrée ou Échap).
+- Revue d'un scan au menu XMB : chaque ligne montre le nom du fichier, et la barre d'aide annonce « Renommer ».
 
 ### Ajouté
 

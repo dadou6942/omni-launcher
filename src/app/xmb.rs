@@ -189,7 +189,10 @@ impl EtatXmb {
     /// Pages dont chaque ligne montre son détail, pas seulement celle visée :
     /// on les ouvre pour lire des valeurs.
     fn details_partout(&self) -> bool {
-        matches!(self.pile.last().map(|n| &n.page), Some(Page::OptionsJeu(_)))
+        matches!(
+            self.pile.last().map(|n| &n.page),
+            Some(Page::OptionsJeu(_) | Page::Revue)
+        )
     }
 
     fn definir_focus(&mut self, focus: usize) {
@@ -569,6 +572,17 @@ impl App {
         }
     }
 
+    /// Jeu trouvé visé dans la revue d'un scan (son rang et son nom), si on
+    /// peut le renommer.
+    fn candidat_a_renommer(&self, focus: usize) -> Option<(usize, String)> {
+        if self.xmb.pile.last().map(|n| &n.page) != Some(&Page::Revue) {
+            return None;
+        }
+        let i = focus.checked_sub(ACTIONS_REVUE)?;
+        let c = self.revue.as_ref()?.candidats.get(i)?;
+        (!c.doublon).then(|| (i, c.nom.clone()))
+    }
+
     /// Saute à une autre lettre dans des jeux triés par nom, sinon d'une page.
     fn sauter(&mut self, elements: &[Element], focus: usize, avant: bool) {
         let recents =
@@ -591,11 +605,7 @@ impl App {
     fn ouvrir_options(&mut self, elements: &[Element], focus: usize) {
         let page = self.xmb.pile.last().map(|n| n.page.clone());
         if page == Some(Page::Revue) {
-            if let Some(i) = focus.checked_sub(ACTIONS_REVUE)
-                && let Some(c) = self.revue.as_ref().and_then(|r| r.candidats.get(i))
-                && !c.doublon
-            {
-                let nom = c.nom.clone();
+            if let Some((i, nom)) = self.candidat_a_renommer(focus) {
                 self.xmb.clavier =
                     Some(Clavier::nouveau("Nom du jeu", nom, Saisie::NomCandidat(i)));
             }

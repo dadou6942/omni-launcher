@@ -338,6 +338,8 @@ impl App {
         }
         if est_jeu {
             aides.push((Bouton::Y, "Options"));
+        } else if self.candidat_a_renommer(self.xmb.focus_courant()).is_some() {
+            aides.push((Bouton::Y, "Renommer"));
         }
         aides.push((Bouton::X, "Recherche"));
         let retour = match a_la_racine {

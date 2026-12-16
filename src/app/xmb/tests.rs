@@ -643,3 +643,44 @@ fn les_gachettes_basses_sautent_de_lettre_en_lettre() {
     app.commande_xmb(Commande::SautSuivant, &ctx, &mut Vec::new());
     assert_eq!(app.xmb.position(), (0, noms.len() - 1));
 }
+
+/// Deux exécutables du même jeu, trouvés par un scan.
+fn app_en_revue(nom: &str) -> App {
+    let mut app = app_de_test(nom, config_de_reference());
+    app.mode_tv = true;
+    let candidat = |fichier: &str, coche: bool| scan::Candidat {
+        exe: PathBuf::from(format!("D:/Jeux/Hades/{fichier}")),
+        nom: "Hades".into(),
+        groupe: "Hades".into(),
+        cible_suppression: PathBuf::from("D:/Jeux/Hades"),
+        coche,
+        doublon: false,
+        ignore: false,
+    };
+    app.revue = Some(Revue {
+        candidats: vec![candidat("Hades.exe", true), candidat("HadesVK.exe", false)],
+    });
+    app.synchroniser_xmb();
+    app
+}
+
+#[test]
+fn la_revue_distingue_deux_executables_du_meme_jeu() {
+    let mut app = app_en_revue("xmb_revue_fichiers");
+    let details: Vec<String> = app.elements_courants()[ACTIONS_REVUE..]
+        .iter()
+        .map(|e| e.detail.clone())
+        .collect();
+    assert!(details[0].contains("Hades.exe"), "{details:?}");
+    assert!(details[1].contains("HadesVK.exe"), "{details:?}");
+    assert!(app.xmb.details_partout(), "lisible sans viser la ligne");
+
+    // Renommer est annoncé par la barre d'aide, sur les jeux seulement.
+    let renommer = |app: &mut App, focus: usize| {
+        app.xmb.definir_focus(focus);
+        let e = app.elements_courants()[focus].clone();
+        app.aides(Some(&e)).iter().any(|(_, t)| *t == "Renommer")
+    };
+    assert!(renommer(&mut app, ACTIONS_REVUE));
+    assert!(!renommer(&mut app, 0));
+}
