@@ -148,6 +148,8 @@ enum Action {
     EditerNotes(u64),
     EditerVisuels(u64),
     DemanderRetrait(u64),
+    /// Remet les derniers jeux retirés.
+    AnnulerRetrait,
     DemanderSuppression(u64),
 }
 
@@ -267,6 +269,9 @@ pub struct App {
     erreur_du_tour: bool,
     /// Mises à la corbeille en cours : (jeu, message de fin ou d'échec).
     suppressions: Vec<Receiver<(u64, Result<String, String>)>>,
+    /// Derniers jeux retirés, encore annulables : leurs images ne partent
+    /// qu'au retrait suivant ou à la fermeture.
+    retraits: Vec<bibliotheque::Retrait>,
     parties: Vec<PartieEnCours>,
     reduire_a: Option<Instant>,
     /// La taille de fenêtre mémorisée a été vérifiée au premier affichage.
@@ -396,6 +401,7 @@ impl App {
             notification: None,
             erreur_du_tour: false,
             suppressions: Vec::new(),
+            retraits: Vec::new(),
             parties: Vec::new(),
             reduire_a: None,
             fenetre_verifiee: false,
@@ -617,6 +623,7 @@ impl eframe::App for App {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.enregistrer_parties_en_cours();
+        self.oublier_retraits();
         if self.lot_visuels.is_some() {
             // Un lot en cours a déjà modifié des jeux : ne pas les perdre.
             self.annuler_lot();

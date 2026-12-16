@@ -11,14 +11,22 @@ impl App {
             .map(|d| d.display().to_string())
             .unwrap_or_else(|| "Aucun dossier scanné".to_string());
         let favoris = c.jeux.iter().filter(|j| j.favori).count();
-        vec![
-            info(
-                crate::texte::nb_jeux(c.jeux.len()),
-                format!(
-                    "Dont {}",
-                    crate::texte::compte(favoris, "favori", "favoris")
-                ),
+        let mut e = vec![info(
+            crate::texte::nb_jeux(c.jeux.len()),
+            format!(
+                "Dont {}",
+                crate::texte::compte(favoris, "favori", "favoris")
             ),
+        )];
+        e.extend(self.retraits_annulables().map(|noms| {
+            action(
+                "↺",
+                "Annuler le dernier retrait",
+                noms,
+                Action::AnnulerRetrait,
+            )
+        }));
+        e.extend([
             page(
                 "+",
                 "Ajouter un jeu",
@@ -74,7 +82,8 @@ impl App {
                 "",
                 Action::RetirerIntrouvables,
             ),
-        ]
+        ]);
+        e
     }
 
     pub(super) fn elements_accents(&self) -> Vec<Element> {

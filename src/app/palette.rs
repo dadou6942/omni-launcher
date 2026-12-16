@@ -15,6 +15,7 @@ pub(super) const RACCOURCIS: &[(&str, &str)] = &[
     ("Ctrl+N", "Ajouter un jeu"),
     ("Ctrl+O", "Scanner un dossier"),
     ("Ctrl+B", "Replier la barre latérale"),
+    ("Ctrl+Z", "Annuler le dernier retrait d'un jeu"),
     ("F1", "Afficher cette aide"),
     ("F11", "Mode plein écran"),
 ];
@@ -130,6 +131,13 @@ impl App {
             entree("Vérifier les mises à jour", "", Action::VerifierMaj),
             entree("Quitter", "", Action::Quitter),
         ];
+        e.extend(self.retraits_annulables().map(|noms| {
+            entree(
+                format!("Annuler le retrait : {noms}"),
+                "Ctrl+Z",
+                Action::AnnulerRetrait,
+            )
+        }));
         for a in [Affichage::Grille, Affichage::Jaquettes, Affichage::Liste] {
             let libelle = format!("Vue : {}", libelle_affichage(a));
             e.push(entree(libelle, "", Action::ChangerAffichage(a)));

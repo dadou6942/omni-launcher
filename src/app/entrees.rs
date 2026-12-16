@@ -70,6 +70,10 @@ impl App {
                         actions.push(action);
                     }
                 }
+                // Dans un champ de texte, Ctrl+Z annule la frappe.
+                if !saisie && i.key_pressed(Key::Z) {
+                    actions.push(Action::AnnulerRetrait);
+                }
             } else if i.key_pressed(Key::F1) {
                 actions.push(Action::Aide);
             } else if !saisie {
@@ -112,10 +116,11 @@ impl App {
     }
 
     pub(super) fn raccourcis_clavier(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
-        let (ctrl_f, ctrl_k, f11, deposes) = ctx.input(|i| {
+        let (ctrl_f, ctrl_k, ctrl_z, f11, deposes) = ctx.input(|i| {
             (
                 i.modifiers.command && i.key_pressed(Key::F),
                 i.modifiers.command && i.key_pressed(Key::K),
+                i.modifiers.command && i.key_pressed(Key::Z),
                 Self::appui_sans_repetition(i, Key::F11),
                 i.raw
                     .dropped_files
@@ -137,6 +142,8 @@ impl App {
         } else if ctrl_k && self.interface_libre() {
             // Un clavier branché sur un PC de salon ouvre la palette comme au bureau.
             actions.push(Action::Palette);
+        } else if ctrl_z && self.interface_libre() && !self.saisie_xmb() {
+            actions.push(Action::AnnulerRetrait);
         }
         if !deposes.is_empty() {
             self.deposer(deposes, ctx);

@@ -3,6 +3,8 @@
 use super::*;
 
 pub(super) const DUREE_NOTIF: Duration = Duration::from_secs(4);
+/// Un message qui propose une action reste le temps de la choisir.
+const DUREE_NOTIF_BOUTON: Duration = Duration::from_secs(8);
 
 pub(super) struct Notification {
     pub(super) texte: String,
@@ -11,11 +13,21 @@ pub(super) struct Notification {
     /// après lesquelles l'utilisateur doit agir (bibliothèque non enregistrée).
     pub(super) persistante: bool,
     pub(super) depuis: Instant,
+    /// Bouton proposé à côté du message : son libellé et ce qu'il déclenche.
+    pub(super) bouton: Option<(&'static str, Action)>,
 }
 
 impl Notification {
     pub(super) fn expiree(&self) -> bool {
-        !self.persistante && self.depuis.elapsed() > DUREE_NOTIF
+        !self.persistante && self.depuis.elapsed() > self.duree()
+    }
+
+    fn duree(&self) -> Duration {
+        if self.bouton.is_some() {
+            DUREE_NOTIF_BOUTON
+        } else {
+            DUREE_NOTIF
+        }
     }
 }
 
@@ -33,7 +45,24 @@ impl App {
             erreur: false,
             persistante: false,
             depuis: Instant::now(),
+            bouton: None,
         });
+    }
+
+    /// Information accompagnée d'un bouton, par exemple pour revenir en arrière.
+    pub(super) fn notifier_avec_bouton(
+        &mut self,
+        texte: impl Into<String>,
+        libelle: &'static str,
+        action: Action,
+    ) {
+        if self.erreur_du_tour || self.notification_persistante() {
+            return;
+        }
+        self.notifier(texte);
+        if let Some(n) = &mut self.notification {
+            n.bouton = Some((libelle, action));
+        }
     }
 
     pub(super) fn notification_persistante(&self) -> bool {
@@ -52,6 +81,7 @@ impl App {
             erreur: true,
             persistante: false,
             depuis: Instant::now(),
+            bouton: None,
         });
     }
 
@@ -65,6 +95,7 @@ impl App {
             erreur: true,
             persistante: true,
             depuis: Instant::now(),
+            bouton: None,
         });
     }
 
@@ -78,6 +109,7 @@ impl App {
             erreur,
             persistante: false,
             depuis: Instant::now(),
+            bouton: None,
         });
     }
 
@@ -89,16 +121,17 @@ impl App {
             return;
         }
         if !n.persistante {
-            ctx.request_repaint_after(DUREE_NOTIF.saturating_sub(n.depuis.elapsed()));
+            ctx.request_repaint_after(n.duree().saturating_sub(n.depuis.elapsed()));
         }
         let mut fermer = false;
+        let mut action = None;
 
         let panneau_bas = self.tv.hauteur_bas;
         let marge = marge_basse_notification(self.mode_tv, self.style_xmb(), panneau_bas);
         egui::Area::new(egui::Id::unique("notification"))
             .anchor(Align2::CENTER_BOTTOM, [0.0, -marge])
             .order(egui::Order::Foreground)
-            .interactable(n.persistante)
+            .interactable(n.persistante || n.bouton.is_some())
             .show(ctx, |ui| {
                 egui::Frame::new()
                     .fill(p.bg_menu)
@@ -121,10 +154,18 @@ impl App {
                         if n.persistante {
                             fermer = ui.button("Fermer").clicked();
                         }
+                        if let Some((libelle, a)) = &n.bouton
+                            && ui.button(*libelle).clicked()
+                        {
+                            action = Some(a.clone());
+                        }
                     });
             });
-        if fermer {
+        if fermer || action.is_some() {
             self.notification = None;
+        }
+        if let Some(action) = action {
+            self.executer(action, ctx);
         }
     }
 }

@@ -2,6 +2,10 @@
 //! pas de l'interface : le mode bureau et le mode plein écran appellent les
 //! mêmes fonctions.
 
+mod retrait;
+
+pub use retrait::{Retrait, resume_pertes};
+
 use crate::config::{Config, Dossiers, Jeu, Statut, Tri, cle_chemin, maintenant};
 use crate::icons::Genre;
 use crate::journal;
@@ -419,20 +423,6 @@ impl Bibliotheque {
         }
     }
 
-    /// Retire un jeu de la bibliothèque et supprime ses images.
-    pub fn retirer(&mut self, id: u64) -> Option<Jeu> {
-        let pos = self.config.jeux.iter().position(|j| j.id == id)?;
-        let jeu = self.config.jeux.remove(pos);
-        if let Some(nom) = &jeu.icone_perso {
-            journal::supprimer_fichier(&self.dossiers.icones.join(nom));
-        }
-        for nom in [&jeu.jaquette, &jeu.banniere].into_iter().flatten() {
-            journal::supprimer_fichier(&self.dossiers.jaquettes.join(nom));
-        }
-        self.manquants.remove(&id);
-        Some(jeu)
-    }
-
     /// Ids des jeux dont l'exécutable a disparu.
     pub fn ids_introuvables(&self) -> Vec<u64> {
         self.jeux_introuvables().map(|j| j.id).collect()
@@ -722,7 +712,7 @@ mod tests {
     use super::*;
     use std::fs;
 
-    fn bib_test(nom: &str, jeux: &[(&str, Statut, bool, Option<u64>)]) -> Bibliotheque {
+    pub(super) fn bib_test(nom: &str, jeux: &[(&str, Statut, bool, Option<u64>)]) -> Bibliotheque {
         let dir = std::env::temp_dir().join(format!("omni_bib_{nom}_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let mut config = Config::default();
@@ -1210,17 +1200,6 @@ mod tests {
         assert_eq!(b.lancer(1, false).err(), Some(ErreurLancement::Introuvable));
         assert!(b.manquants.contains(&1));
         assert_eq!(b.lancer(99, false).err(), Some(ErreurLancement::JeuInconnu));
-    }
-
-    #[test]
-    fn retirer_supprime_les_images() {
-        let mut b = bib_test("retirer", &[("A", Statut::Aucun, false, None)]);
-        let image = b.dossiers.jaquettes.join("1_jaquette_1.png");
-        fs::write(&image, "x").unwrap();
-        b.changer_visuel(1, Genre::Jaquette, Some("1_jaquette_1.png".into()));
-        assert!(b.retirer(1).is_some());
-        assert!(!image.exists());
-        assert!(b.retirer(1).is_none());
     }
 
     #[test]

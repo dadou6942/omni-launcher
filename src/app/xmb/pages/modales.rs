@@ -78,28 +78,38 @@ impl App {
     pub(super) fn elements_dialogue(&self) -> Vec<Element> {
         let nom = |id: u64| self.bib.jeu(id).map(|j| j.nom.clone()).unwrap_or_default();
         let annuler = interne("×", "Annuler", "", Interne::FermerDialogue);
+        let question = |titre: String, detail: String, id: u64| {
+            let pertes = self.bib.jeu(id).and_then(bibliotheque::resume_pertes);
+            let mut lignes = vec![info(titre, detail)];
+            lignes.extend(pertes.map(|p| info("Seront effacés du launcher", p)));
+            lignes
+        };
         match &self.dialogue {
-            Some(Dialogue::Retirer(id)) => vec![
-                info(
+            Some(Dialogue::Retirer(id)) => {
+                let mut e = question(
                     format!("Retirer «\u{a0}{}\u{a0}»\u{a0}?", nom(*id)),
-                    "Le jeu reste installé sur votre ordinateur",
-                ),
-                interne("➖", "Retirer", "", Interne::ConfirmerRetrait(*id)),
-                annuler,
-            ],
-            Some(Dialogue::Supprimer { id, cible }) => vec![
-                info(
+                    "Le jeu reste installé sur votre ordinateur".to_string(),
+                    *id,
+                );
+                let retirer = interne("➖", "Retirer", "", Interne::ConfirmerRetrait(*id));
+                e.extend([retirer, annuler]);
+                e
+            }
+            Some(Dialogue::Supprimer { id, cible }) => {
+                let mut e = question(
                     format!("Supprimer «\u{a0}{}\u{a0}»\u{a0}?", nom(*id)),
                     format!("{} part à la corbeille", cible.display()),
-                ),
-                interne(
+                    *id,
+                );
+                let supprimer = interne(
                     "🗑",
                     "Mettre à la corbeille",
                     "",
                     Interne::ConfirmerSuppression(*id, cible.clone()),
-                ),
-                annuler,
-            ],
+                );
+                e.extend([supprimer, annuler]);
+                e
+            }
             Some(Dialogue::SuppressionRefusee { id, raison }) => vec![
                 info(
                     format!("Suppression de «\u{a0}{}\u{a0}» impossible", nom(*id)),

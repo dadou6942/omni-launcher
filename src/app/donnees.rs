@@ -99,6 +99,7 @@ impl App {
         }
         self.bib.oublier_images_absentes(&mut nouvelle);
         self.bib.config = nouvelle;
+        self.oublier_retraits();
         self.section = Section::Tout;
         self.filtre_statut = None;
         self.selection = None;

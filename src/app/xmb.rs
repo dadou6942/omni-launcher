@@ -562,6 +562,11 @@ impl App {
         }
     }
 
+    /// Le clavier virtuel attend un texte.
+    pub(super) fn saisie_xmb(&self) -> bool {
+        self.xmb.clavier.is_some()
+    }
+
     /// Touches physiques pendant que le clavier virtuel est ouvert.
     pub(super) fn clavier_physique_xmb(&mut self, ctx: &egui::Context) -> bool {
         let Some(clavier) = &mut self.xmb.clavier else {

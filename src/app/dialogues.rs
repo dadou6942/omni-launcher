@@ -79,6 +79,17 @@ fn nom(id: &u64, jeux: &[Jeu]) -> String {
         .unwrap_or_default()
 }
 
+/// Dit ce que la bibliothèque oublie avec ce jeu, s'il y a quelque chose à perdre.
+fn annoncer_pertes(ui: &mut egui::Ui, id: &u64, jeux: &[Jeu]) {
+    let pertes = jeux
+        .iter()
+        .find(|j| j.id == *id)
+        .and_then(bibliotheque::resume_pertes);
+    if let Some(pertes) = pertes {
+        ui.label(format!("Seront effacés du launcher\u{a0}: {pertes}."));
+    }
+}
+
 fn dialogue_retirer(ui: &mut egui::Ui, bibliotheque: &Config, id: &mut u64, issue: &mut Issue) {
     let p = theme::p();
     let jeux = &bibliotheque.jeux;
@@ -89,6 +100,7 @@ fn dialogue_retirer(ui: &mut egui::Ui, bibliotheque: &Config, id: &mut u64, issu
         nom(&id, jeux)
     ));
     ui.label(RichText::new("Le jeu reste installé sur votre ordinateur.").color(p.fg_muted));
+    annoncer_pertes(ui, &id, jeux);
     ui.add_space(10.0);
     ui.horizontal(|ui| {
         if ui.button("Retirer").clicked() {
@@ -135,6 +147,7 @@ fn dialogue_supprimer(
         RichText::new("Vous pourrez le restaurer depuis la corbeille de Windows.")
             .color(p.fg_muted),
     );
+    annoncer_pertes(ui, &id, jeux);
     ui.add_space(10.0);
     ui.horizontal(|ui| {
         if ui

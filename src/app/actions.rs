@@ -61,6 +61,7 @@ impl App {
             Action::EditerNotes(id) => self.editer_notes(id),
             Action::EditerVisuels(id) => self.editer_visuels(id),
             Action::DemanderRetrait(id) => self.dialogue = Some(Dialogue::Retirer(id)),
+            Action::AnnulerRetrait => self.annuler_retrait(),
             Action::DemanderSuppression(id) => self.demander_suppression(id),
         }
     }
