@@ -103,6 +103,8 @@ pub(super) enum Interne {
     ConfirmerSuppressionTag(String),
     RetirerImage(u64, Genre),
     Telecharger(u64),
+    /// Télécharge ces images-là, la question du remplacement étant réglée.
+    ConfirmerImages(u64, Vec<Genre>),
     OuvrirSauvegardes,
     OuvrirPageMaj(String),
     Restaurer(usize),

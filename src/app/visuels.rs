@@ -9,6 +9,27 @@ const ERREURS_MAX: u32 = 3;
 /// Nombre de jeux dont les images sont trouvées entre deux enregistrements.
 const ENREGISTRER_TOUS_LES: usize = 10;
 
+/// Images qu'un jeu peut avoir, dans l'ordre où elles sont présentées.
+pub(super) const IMAGES_D_UN_JEU: [Genre; 2] = [Genre::Jaquette, Genre::Banniere];
+
+/// « la jaquette », « la bannière », ou les deux.
+pub(super) fn nommer_images(genres: &[Genre]) -> &'static str {
+    match genres {
+        [Genre::Banniere] => "la bannière",
+        [_] => "la jaquette",
+        _ => "la jaquette et la bannière",
+    }
+}
+
+/// Ce que deviennent les images remplacées.
+pub(super) fn sort_des_images(definies: &[Genre]) -> &'static str {
+    if definies.len() > 1 {
+        "Les images actuelles seront supprimées"
+    } else {
+        "L'image actuelle sera supprimée"
+    }
+}
+
 enum MsgEdition {
     Resultats(Result<Vec<ResultatJeu>, String>),
     Images(Result<Telecharges, String>),
@@ -171,7 +192,48 @@ impl App {
         e.tache = Some(rx);
     }
 
-    pub(super) fn lancer_telechargement(&mut self, id_sgdb: u64, ctx: &egui::Context) {
+    /// Images que le jeu a déjà.
+    fn images_definies(&self, id: u64) -> Vec<Genre> {
+        let Some(j) = self.bib.jeu(id) else {
+            return Vec::new();
+        };
+        [
+            (Genre::Jaquette, j.jaquette.is_some()),
+            (Genre::Banniere, j.banniere.is_some()),
+        ]
+        .into_iter()
+        .filter_map(|(genre, definie)| definie.then_some(genre))
+        .collect()
+    }
+
+    /// Télécharge les images d'un résultat, après accord si le jeu en a déjà :
+    /// l'ancienne est supprimée, et elle a pu être choisie à la main.
+    pub(super) fn demander_telechargement(&mut self, id_sgdb: u64, ctx: &egui::Context) {
+        let Some(id) = self.edition_visuels.as_ref().map(|e| e.id) else {
+            return;
+        };
+        let definies = self.images_definies(id);
+        let manquantes: Vec<Genre> = IMAGES_D_UN_JEU
+            .into_iter()
+            .filter(|g| !definies.contains(g))
+            .collect();
+        if definies.is_empty() {
+            self.lancer_telechargement(id_sgdb, manquantes, ctx);
+        } else {
+            self.dialogue = Some(Dialogue::RemplacerImages {
+                id_sgdb,
+                definies,
+                manquantes,
+            });
+        }
+    }
+
+    pub(super) fn lancer_telechargement(
+        &mut self,
+        id_sgdb: u64,
+        genres: Vec<Genre>,
+        ctx: &egui::Context,
+    ) {
         let cle = self.cle_sgdb.clone();
         let dossier = self.bib.dossiers.jaquettes.clone();
         let Some(e) = &mut self.edition_visuels else {
@@ -184,7 +246,6 @@ impl App {
         let (tx, rx) = channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let genres = [Genre::Jaquette, Genre::Banniere];
             let r = steamgriddb::telecharger_visuels(&cle, id_sgdb, id, &genres, &dossier);
             let _ = tx.send(MsgEdition::Images(r));
             ctx.request_repaint();
@@ -331,7 +392,7 @@ impl App {
                 self.sauver();
             }
             Some(Choix::Rechercher) => self.lancer_recherche(ctx),
-            Some(Choix::Telecharger(id_sgdb)) => self.lancer_telechargement(id_sgdb, ctx),
+            Some(Choix::Telecharger(id_sgdb)) => self.demander_telechargement(id_sgdb, ctx),
             Some(Choix::Fermer) => self.edition_visuels = None,
             None => {}
         }
@@ -655,5 +716,42 @@ mod tests {
         eframe::App::on_exit(&mut app, None);
         let ecrit = std::fs::read_to_string(&app.bib.dossiers.config).unwrap_or_default();
         assert!(ecrit.contains("1_jaq_a.png"));
+    }
+
+    /// La question posée quand on choisit un résultat de recherche.
+    fn question(app: &App) -> Option<(Vec<Genre>, Vec<Genre>)> {
+        match &app.dialogue {
+            Some(Dialogue::RemplacerImages {
+                definies,
+                manquantes,
+                ..
+            }) => Some((definies.clone(), manquantes.clone())),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn telecharger_demande_avant_de_remplacer_une_image() {
+        let ctx = egui::Context::default();
+        let mut app = app_de_test("images_remplacer", config_de_reference());
+        let jeu = app.bib.config.jeu_mut(1).unwrap();
+        (jeu.jaquette, jeu.banniere) = (Some("a.png".into()), None);
+        app.ouvrir_visuels(1);
+        app.demander_telechargement(42, &ctx);
+        assert_eq!(
+            question(&app),
+            Some((vec![Genre::Jaquette], vec![Genre::Banniere]))
+        );
+        let edition = app.edition_visuels.as_ref().expect("fenêtre gardée");
+        assert!(!edition.occupe(), "rien n'est téléchargé avant la réponse");
+    }
+
+    #[test]
+    fn telecharger_sans_image_existante_ne_demande_rien() {
+        let mut app = app_de_test("images_vides", config_de_reference());
+        let jeu = app.bib.config.jeu_mut(1).unwrap();
+        (jeu.jaquette, jeu.banniere) = (None, None);
+        app.ouvrir_visuels(1);
+        assert_eq!(app.images_definies(1), []);
     }
 }

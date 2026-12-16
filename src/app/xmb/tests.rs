@@ -615,3 +615,29 @@ fn changer_l_executable_se_fait_depuis_le_menu_d_un_jeu() {
     let message = &app.notification.as_ref().expect("un message").texte;
     assert!(message.contains("neuf.exe"), "{message}");
 }
+
+#[test]
+fn le_menu_demande_avant_de_remplacer_les_images() {
+    let mut app = xmb_apres_palette("xmb_images_remplacer", Action::EditerVisuels(1));
+    let jeu = app.bib.config.jeu_mut(1).unwrap();
+    (jeu.jaquette, jeu.banniere) = (Some("a.png".into()), None);
+    app.appliquer_interne(Interne::Telecharger(42), &egui::Context::default());
+    app.synchroniser_xmb();
+    assert_eq!(page_courante(&app), Some(Page::Dialogue));
+    assert_eq!(ligne_choisie(&mut app), "Annuler");
+    let titres: Vec<String> = app
+        .elements_courants()
+        .into_iter()
+        .map(|e| e.titre)
+        .collect();
+    assert!(
+        titres.contains(&"Ajouter seulement la bannière".to_string()),
+        "{titres:?}"
+    );
+
+    // Renoncer ramène à la page des images, résultats compris.
+    app.fermer_page();
+    app.synchroniser_xmb();
+    assert_eq!(page_courante(&app), Some(Page::ImagesJeu(1)));
+    assert!(app.edition_visuels.is_some());
+}

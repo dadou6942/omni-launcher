@@ -74,7 +74,7 @@ impl App {
             Interne::SupprimerTag(tag) => self.dialogue = Some(Dialogue::SupprimerTag(tag)),
             Interne::ConfirmerSuppressionTag(tag) => self.confirmer_suppression_tag(&tag),
             Interne::RetirerImage(id, genre) => self.retirer_image(id, genre),
-            Interne::Telecharger(id_sgdb) => self.lancer_telechargement(id_sgdb, ctx),
+            Interne::Telecharger(id_sgdb) => self.demander_telechargement(id_sgdb, ctx),
             Interne::OuvrirSauvegardes => self.ouvrir_page_sauvegardes(),
             Interne::OuvrirPageMaj(url) => self.ouvrir_page_maj(&url),
             Interne::Restaurer(i) => self.demander_restauration(i),
@@ -110,6 +110,10 @@ impl App {
                 if let Some(Dialogue::Importer { config, .. }) = self.dialogue.take() {
                     self.importer_par_remplacement(*config, ctx);
                 }
+            }
+            Interne::ConfirmerImages(id_sgdb, genres) => {
+                self.dialogue = None;
+                self.lancer_telechargement(id_sgdb, genres, ctx);
             }
             Interne::FermerDialogue => self.dialogue = None,
             Interne::IntrouvablesPlusTard => self.reporter_introuvables(),

@@ -40,6 +40,11 @@ impl App {
                 Dialogue::Tags { id, saisie } => {
                     dialogue_tags(ui, bibliotheque, id, saisie, &mut issue)
                 }
+                Dialogue::RemplacerImages {
+                    id_sgdb,
+                    definies,
+                    manquantes,
+                } => dialogue_remplacer_images(ui, *id_sgdb, definies, manquantes, &mut issue),
                 Dialogue::Notes { id, statut, texte } => {
                     dialogue_notes(ui, bibliotheque, id, statut, texte, &mut issue)
                 }
@@ -384,6 +389,48 @@ fn dialogue_tags(
     if ui.button("Terminé").clicked() {
         issue.fermer = true;
     }
+}
+
+fn dialogue_remplacer_images(
+    ui: &mut egui::Ui,
+    id_sgdb: u64,
+    definies: &[Genre],
+    manquantes: &[Genre],
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    ui.heading("Remplacer les images");
+    ui.label(format!(
+        "Remplacer {} de ce jeu\u{a0}?",
+        visuels::nommer_images(definies)
+    ));
+    let sort = format!("{}.", visuels::sort_des_images(definies));
+    ui.label(RichText::new(sort).color(p.fg_muted));
+    ui.add_space(theme::ESPACE_M);
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("Remplacer").clicked() {
+            let genres = visuels::IMAGES_D_UN_JEU.to_vec();
+            issue.action = Some(Box::new(move |app, ctx| {
+                app.lancer_telechargement(id_sgdb, genres, ctx);
+            }));
+        }
+        if !manquantes.is_empty()
+            && ui
+                .button(format!(
+                    "Ajouter seulement {}",
+                    visuels::nommer_images(manquantes)
+                ))
+                .clicked()
+        {
+            let genres = manquantes.to_vec();
+            issue.action = Some(Box::new(move |app, ctx| {
+                app.lancer_telechargement(id_sgdb, genres, ctx);
+            }));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
 }
 
 fn dialogue_notes(

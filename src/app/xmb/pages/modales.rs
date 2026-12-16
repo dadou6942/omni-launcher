@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::app::dialogues::RISQUES_AFFICHES;
+use crate::app::visuels;
 
 /// Entrées d'action avant les jeux trouvés dans la revue d'un scan. Le tableau
 /// de `elements_revue` a cette taille : en ajouter ou en retirer une sans
@@ -173,6 +174,34 @@ impl App {
                     ),
                     annuler,
                 ]
+            }
+            Some(Dialogue::RemplacerImages {
+                id_sgdb,
+                definies,
+                manquantes,
+            }) => {
+                let mut e = vec![
+                    info(
+                        format!("Remplacer {}\u{a0}?", visuels::nommer_images(definies)),
+                        visuels::sort_des_images(definies),
+                    ),
+                    interne(
+                        "⬇",
+                        "Remplacer",
+                        "",
+                        Interne::ConfirmerImages(*id_sgdb, visuels::IMAGES_D_UN_JEU.to_vec()),
+                    ),
+                ];
+                if !manquantes.is_empty() {
+                    e.push(interne(
+                        "+",
+                        format!("Ajouter seulement {}", visuels::nommer_images(manquantes)),
+                        "",
+                        Interne::ConfirmerImages(*id_sgdb, manquantes.clone()),
+                    ));
+                }
+                e.push(annuler);
+                e
             }
             Some(Dialogue::RetirerIntrouvables { noms }) => vec![
                 info(

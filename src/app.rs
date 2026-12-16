@@ -182,6 +182,12 @@ enum Dialogue {
         id: u64,
         saisie: String,
     },
+    /// Un résultat de SteamGridDB est choisi pour un jeu qui a déjà des images.
+    RemplacerImages {
+        id_sgdb: u64,
+        definies: Vec<Genre>,
+        manquantes: Vec<Genre>,
+    },
     Notes {
         id: u64,
         statut: Statut,
@@ -528,7 +534,10 @@ impl App {
         if !(self.mode_tv && self.style_xmb()) {
             self.fenetre_revue(ctx);
             self.fenetre_dialogue(ctx);
-            self.fenetre_visuels(ctx);
+            // Une question sur les images passe devant leur fenêtre.
+            if self.dialogue.is_none() {
+                self.fenetre_visuels(ctx);
+            }
         }
     }
 
