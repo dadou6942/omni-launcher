@@ -14,8 +14,9 @@ impl App {
         let images = self.completer_images_de(&bilan.ids, ctx);
         let texte = match bilan.ids.len() {
             1 => format!(
-                "«\u{a0}{}\u{a0}» ajouté. Clic droit pour le renommer.",
-                bilan.dernier_nom
+                "«\u{a0}{}\u{a0}» ajouté.{}",
+                bilan.dernier_nom,
+                self.conseil_renommer()
             ),
             n => format!("{} ajoutés.", crate::texte::nb_jeux(n)),
         };
@@ -24,6 +25,18 @@ impl App {
         } else {
             texte
         });
+    }
+
+    /// Comment renommer un jeu, dans le mode où l'on est.
+    fn conseil_renommer(&self) -> String {
+        if !self.mode_tv {
+            return " Clic droit pour le renommer.".into();
+        }
+        if !self.style_xmb() {
+            return String::new();
+        }
+        let options = crate::manette::noms_boutons(self.famille_glyphes()).options;
+        format!(" Pour corriger son nom\u{a0}: {options}, puis Renommer.")
     }
 
     pub(super) fn choisir_exe(&mut self, ctx: &egui::Context) {
@@ -325,5 +338,23 @@ mod tests {
         assert!(app.bib.ajouter_exes(vec![exe]).ids.is_empty(), "déjà là");
         let ajout = app.bib.ajouter_exes(vec!["C:/absent/autre.exe".into()]);
         assert_eq!(ajout.ids, [id + 1]);
+    }
+
+    #[test]
+    fn le_message_d_ajout_parle_du_mode_ou_l_on_est() {
+        let mut app = app_de_test("ajout_message", config_de_reference());
+        let ctx = egui::Context::default();
+        let message = |app: &mut App, nom: &str| {
+            app.ajouter_exes(vec![format!("C:/absent/{nom}.exe").into()], &ctx);
+            app.notification.as_ref().unwrap().texte.clone()
+        };
+        assert!(message(&mut app, "un").contains("Clic droit pour le renommer"));
+        app.mode_tv = true;
+        let xmb = message(&mut app, "deux");
+        assert!(!xmb.contains("Clic droit"), "{xmb}");
+        assert!(xmb.contains("F, puis Renommer"), "clavier : {xmb}");
+        // Dans la Grille, ce bouton met en favori : pas de conseil.
+        app.bib.config.style_plein_ecran = crate::config::StylePleinEcran::Grille;
+        assert!(message(&mut app, "trois").ends_with("ajouté."));
     }
 }
