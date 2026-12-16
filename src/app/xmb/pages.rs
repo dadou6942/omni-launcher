@@ -82,6 +82,7 @@ pub(super) enum Saisie {
     Renommer(u64),
     Notes(u64),
     Arguments(u64),
+    TempsDeJeu(u64),
     NouveauTag(u64),
     RenommerTag(String),
     CleApi,

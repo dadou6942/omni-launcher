@@ -14,6 +14,40 @@ pub fn duree(secs: u64) -> String {
     }
 }
 
+/// Lit une durée tapée à la main : « 12 h 30 », « 2h05 », « 3:20 », « 45 min ».
+/// Un nombre seul est refusé : heures ou minutes, rien ne le dit.
+pub fn lire_duree(texte: &str) -> Option<u64> {
+    const HEURES_MAX: u64 = 100_000;
+    let texte: String = texte.to_lowercase().split_whitespace().collect();
+    let (heures, minutes): (u64, u64) = match texte.split_once([':', 'h']) {
+        Some((heures, reste)) => (heures.parse().ok()?, lire_minutes(reste)?),
+        None if texte == "0" => (0, 0),
+        None => {
+            let nombre = sans_unite(&texte);
+            let unite_presente = nombre.len() < texte.len();
+            (0, nombre.parse().ok().filter(|_| unite_presente)?)
+        }
+    };
+    (heures <= HEURES_MAX && minutes <= HEURES_MAX * 60).then(|| heures * 3600 + minutes * 60)
+}
+
+/// Ce qui suit les heures : rien, la fin du mot « heures », ou des minutes.
+fn lire_minutes(reste: &str) -> Option<u64> {
+    let fin_du_mot = ["eures", "eure"].iter().find_map(|f| reste.strip_prefix(f));
+    match sans_unite(fin_du_mot.unwrap_or(reste)) {
+        "" => Some(0),
+        minutes => minutes.parse().ok().filter(|m| *m < 60),
+    }
+}
+
+/// Retire l'unité « min », « mn » ou « minutes » à la fin d'un nombre.
+fn sans_unite(texte: &str) -> &str {
+    ["minutes", "minute", "min", "mn"]
+        .iter()
+        .find_map(|unite| texte.strip_suffix(unite))
+        .unwrap_or(texte)
+}
+
 /// « aujourd'hui », « hier », « il y a 3 jours »… en heure locale.
 pub fn il_y_a(ts: u64, maintenant: u64) -> String {
     let (Some(jour), Some(auj)) = (date_locale(ts), date_locale(maintenant)) else {
@@ -123,6 +157,43 @@ pub fn libelle_jour(d: NaiveDate) -> String {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn une_duree_tapee_se_lit_dans_toutes_ses_ecritures() {
+        for (texte, minutes) in [
+            ("2 h 05", 125),
+            ("2h5", 125),
+            ("12\u{a0}h", 720),
+            ("12 heures", 720),
+            ("1 h 30 min", 90),
+            ("3:20", 200),
+            ("45 min", 45),
+            ("45 MN", 45),
+            ("0", 0),
+            (" 0 min ", 0),
+        ] {
+            assert_eq!(lire_duree(texte), Some(minutes * 60), "« {texte} »");
+        }
+        for refuse in [
+            "",
+            "12",
+            "h",
+            "1 h 75",
+            "-3 h",
+            "douze",
+            "1:2:3",
+            "99999999 h",
+        ] {
+            assert_eq!(lire_duree(refuse), None, "« {refuse} »");
+        }
+    }
+
+    #[test]
+    fn une_duree_affichee_se_relit() {
+        for secs in [60, 45 * 60, 3600, 2 * 3600 + 5 * 60, 1234 * 3600] {
+            assert_eq!(lire_duree(&duree(secs)), Some(secs));
+        }
+    }
 
     #[test]
     fn des_durees_demesurees_saturent_dans_les_statistiques() {

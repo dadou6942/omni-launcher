@@ -687,3 +687,25 @@ fn fermer_des_notes_inchangees_ne_dit_rien() {
     app.fermer_dialogue();
     assert!(app.notification.is_none());
 }
+
+#[test]
+fn le_temps_de_jeu_se_corrige_a_la_main() {
+    let ctx = egui::Context::default();
+    let mut app = app_de_test("temps_corrige", config_de_reference());
+    let sessions = app.bib.jeu(1).unwrap().sessions.len();
+    app.executer(Action::EditerTemps(1), &ctx);
+    assert!(matches!(
+        &app.dialogue,
+        Some(Dialogue::TempsDeJeu { id: 1, texte }) if texte == "2 h"
+    ));
+    assert!(app.corriger_temps(1, "12 h 30"));
+    let jeu = app.bib.jeu(1).unwrap();
+    assert_eq!(jeu.temps_jeu, 45_000);
+    assert_eq!(jeu.sessions.len(), sessions, "les parties datées restent");
+    let relue = Config::charger(&app.bib.dossiers.config);
+    assert_eq!(relue.jeux[0].temps_jeu, 45_000);
+
+    assert!(!app.corriger_temps(1, "douze"));
+    assert_eq!(app.bib.jeu(1).unwrap().temps_jeu, 45_000);
+    assert!(app.notification.as_ref().unwrap().erreur);
+}

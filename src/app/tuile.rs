@@ -415,6 +415,7 @@ pub(super) fn entrees_modifier(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<A
         "⚙  Arguments de lancement…",
         Action::EditerArguments(id),
     );
+    entree(ui, "🕒  Corriger le temps de jeu…", Action::EditerTemps(id));
     entree(ui, "🗁  Changer l'exécutable…", Action::ChangerExe(id));
 }
 

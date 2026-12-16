@@ -38,6 +38,9 @@ impl App {
                 Dialogue::Arguments { id, texte } => {
                     dialogue_arguments(ui, bibliotheque, id, texte, &mut issue)
                 }
+                Dialogue::TempsDeJeu { id, texte } => {
+                    dialogue_temps(ui, bibliotheque, *id, texte, &mut issue)
+                }
                 Dialogue::Tags { id, saisie } => {
                     dialogue_tags(ui, bibliotheque, id, saisie, &mut issue)
                 }
@@ -296,6 +299,42 @@ fn dialogue_arguments(
             issue.action = Some(Box::new(move |app, _| {
                 app.bib.definir_arguments(id, &t);
                 app.sauver();
+            }));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_temps(
+    ui: &mut egui::Ui,
+    bibliotheque: &Config,
+    id: u64,
+    texte: &mut String,
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    ui.heading("Temps de jeu");
+    ui.label(
+        RichText::new(format!(
+            "Temps total de «\u{a0}{}\u{a0}», si une partie a été mal comptée",
+            nom(&id, &bibliotheque.jeux)
+        ))
+        .color(p.fg_muted),
+    );
+    let r = ui.add(egui::TextEdit::singleline(texte).desired_width(theme::LARGEUR_CHAMP_LONG));
+    let compris = stats::lire_duree(texte).is_some();
+    let aide = RichText::new(format!("Écrivez {EXEMPLES_DUREE}"));
+    ui.label(aide.color(if compris { p.fg_muted } else { p.danger }));
+    let entree = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        let enregistrer = ui.add_enabled(compris, egui::Button::new("Enregistrer"));
+        if enregistrer.clicked() || (entree && compris) {
+            let t = texte.clone();
+            issue.action = Some(Box::new(move |app, _| {
+                app.corriger_temps(id, &t);
             }));
         }
         if ui.button("Annuler").clicked() {

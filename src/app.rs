@@ -66,6 +66,8 @@ const DELAI_REDUCTION: Duration = Duration::from_millis(1200);
 const RATIO_JAQUETTE: f32 = 1.5;
 /// Longueur de l'aperçu des notes dans les infobulles.
 const APERCU_NOTES_MAX: usize = 90;
+/// Ce qu'on peut taper comme temps de jeu, pour les aides et les messages.
+const EXEMPLES_DUREE: &str = "«\u{a0}12 h 30\u{a0}» ou «\u{a0}45 min\u{a0}»";
 
 /// Action différée exécutée après la fermeture d'une boîte de dialogue.
 type ActionDialogue = Box<dyn FnOnce(&mut App, &egui::Context)>;
@@ -153,6 +155,7 @@ enum Action {
     RetablirIcone(u64),
     OuvrirEmplacement(u64),
     EditerArguments(u64),
+    EditerTemps(u64),
     EditerTags(u64),
     EditerNotes(u64),
     EditerVisuels(u64),
@@ -178,6 +181,10 @@ enum Dialogue {
         noms: Vec<String>,
     },
     Arguments {
+        id: u64,
+        texte: String,
+    },
+    TempsDeJeu {
         id: u64,
         texte: String,
     },

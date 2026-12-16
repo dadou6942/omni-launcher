@@ -367,6 +367,14 @@ impl Bibliotheque {
         }
     }
 
+    /// Corrige le temps de jeu total, quand une partie n'a pas été détectée. Les
+    /// parties datées, dont viennent les statistiques par jour, restent.
+    pub fn definir_temps(&mut self, id: u64, secondes: u64) {
+        if let Some(j) = self.config.jeu_mut(id) {
+            j.temps_jeu = secondes;
+        }
+    }
+
     pub fn definir_arguments(&mut self, id: u64, arguments: &str) {
         if let Some(j) = self.config.jeu_mut(id) {
             j.arguments = arguments.trim().to_string();

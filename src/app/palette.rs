@@ -371,6 +371,11 @@ impl App {
                 Action::EditerArguments(id),
             ),
             entree(
+                format!("{nom} : corriger le temps de jeu"),
+                "",
+                Action::EditerTemps(id),
+            ),
+            entree(
                 format!("{nom} : changer l'exécutable"),
                 "",
                 Action::ChangerExe(id),

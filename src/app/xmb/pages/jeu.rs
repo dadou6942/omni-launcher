@@ -88,6 +88,13 @@ impl App {
                 j.arguments.clone(),
                 Saisie::Arguments(id),
             ),
+            saisir(
+                "🕒",
+                "Corriger le temps de jeu",
+                stats::duree(j.temps_jeu),
+                actions::temps_a_corriger(j),
+                Saisie::TempsDeJeu(id),
+            ),
             page(
                 "🗁",
                 "Changer l'exécutable",

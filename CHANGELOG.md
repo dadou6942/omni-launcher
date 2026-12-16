@@ -54,6 +54,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - « Changer l'exécutable » sur chaque jeu (clic droit, menu XMB, palette) : le temps de jeu, les tags et les notes sont gardés.
 - Plein écran : les gâchettes basses (LT / RT, L2 / R2) ou Page préc. / suiv. sautent de lettre en lettre, ou d'une page quand la liste n'est pas triée par nom. Q et E changent toujours de catégorie.
 - « Rescanner » parcourt tous les dossiers de jeux déjà scannés, sur plusieurs disques. Paramètres, Bibliothèque les liste et permet d'en oublier un. Un dossier introuvable est signalé.
+- Temps de jeu : il se corrige à la main (fiche, clic droit, palette et options du jeu en plein écran), quand une partie a été mal comptée.
 
 ### Interne
 

@@ -759,3 +759,15 @@ fn le_navigateur_rouvre_le_dernier_dossier_et_retour_remonte() {
     app.bib.manquants.insert(1);
     assert_eq!(ouvrir(&mut app, But::Localiser(1)), jeux);
 }
+
+#[test]
+fn le_temps_de_jeu_se_corrige_au_clavier_virtuel() {
+    let mut app = xmb_apres_palette("xmb_temps", Action::EditerTemps(1));
+    assert_eq!(page_courante(&app), Some(Page::OptionsJeu(1)));
+    let clavier = app.xmb.clavier.as_ref().expect("clavier ouvert");
+    assert_eq!(clavier.saisie, Saisie::TempsDeJeu(1));
+    assert_eq!(clavier.texte, "2 h");
+    let ctx = egui::Context::default();
+    app.appliquer_saisie(Saisie::TempsDeJeu(1), "3:30".into(), &ctx);
+    assert_eq!(app.bib.jeu(1).unwrap().temps_jeu, 12_600);
+}

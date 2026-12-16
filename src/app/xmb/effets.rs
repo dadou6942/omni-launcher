@@ -292,6 +292,10 @@ impl App {
             }
             Saisie::Notes(id) => self.bib.definir_notes(id, &texte),
             Saisie::Arguments(id) => self.bib.definir_arguments(id, &texte),
+            Saisie::TempsDeJeu(id) => {
+                self.corriger_temps(id, &texte);
+                return;
+            }
             Saisie::NouveauTag(id) => {
                 if let Some(j) = self.bib.config.jeu_mut(id) {
                     j.ajouter_tag(&texte);

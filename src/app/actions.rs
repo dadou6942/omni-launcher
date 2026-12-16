@@ -65,6 +65,7 @@ impl App {
             Action::RetablirIcone(id) => self.retablir_icone(id),
             Action::OuvrirEmplacement(id) => self.ouvrir_emplacement(id),
             Action::EditerArguments(id) => self.editer_arguments(id),
+            Action::EditerTemps(id) => self.editer_temps(id),
             Action::EditerTags(id) => self.editer_tags(id),
             Action::EditerNotes(id) => self.editer_notes(id),
             Action::EditerVisuels(id) => self.editer_visuels(id),
@@ -344,6 +345,28 @@ impl App {
                 texte: j.arguments.clone(),
             });
         }
+    }
+
+    fn editer_temps(&mut self, id: u64) {
+        if let Some(j) = self.bib.jeu(id) {
+            self.dialogue = Some(Dialogue::TempsDeJeu {
+                id,
+                texte: temps_a_corriger(j),
+            });
+        }
+    }
+
+    /// Enregistre un temps de jeu tapé ; `false` s'il n'est pas compris.
+    pub(super) fn corriger_temps(&mut self, id: u64, texte: &str) -> bool {
+        let Some(secondes) = stats::lire_duree(texte) else {
+            self.notifier_erreur(format!(
+                "Durée non comprise\u{a0}: écrivez {EXEMPLES_DUREE}."
+            ));
+            return false;
+        };
+        self.bib.definir_temps(id, secondes);
+        self.sauver();
+        true
     }
 
     fn editer_tags(&mut self, id: u64) {
@@ -686,4 +709,9 @@ impl App {
             }
         }
     }
+}
+
+/// Temps de jeu proposé à la correction, écrit comme `stats::lire_duree` le lit.
+pub(super) fn temps_a_corriger(jeu: &Jeu) -> String {
+    stats::duree(jeu.temps_jeu / 60 * 60)
 }

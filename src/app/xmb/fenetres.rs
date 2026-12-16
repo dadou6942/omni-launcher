@@ -19,6 +19,12 @@ impl App {
                 });
                 self.ouvrir_saisie("Arguments de lancement", texte, Saisie::Arguments(id));
             }
+            Some(Dialogue::TempsDeJeu { id, texte }) => {
+                self.ouvrir_options_sur(id, |e| {
+                    matches!(e, Effet::Saisir(_, _, Saisie::TempsDeJeu(_)))
+                });
+                self.ouvrir_saisie("Corriger le temps de jeu", texte, Saisie::TempsDeJeu(id));
+            }
             Some(Dialogue::RenommerTag { ancien, texte }) => {
                 self.ouvrir_page_menu(Page::OptionsTag(ancien.clone()));
                 self.ouvrir_saisie("Renommer le tag", texte, Saisie::RenommerTag(ancien));
