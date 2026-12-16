@@ -200,7 +200,7 @@ impl App {
             action(
                 "🗁",
                 "Obtenir une clé",
-                "Ouvre SteamGridDB dans le navigateur",
+                "Ouvre SteamGridDB dans le navigateur\u{a0}: il faudra la souris",
                 Action::OuvrirPageCle,
             ),
             action(
@@ -246,7 +246,7 @@ impl App {
             action(
                 "🗁",
                 "Ouvrir le dossier des sauvegardes",
-                "",
+                FENETRE_WINDOWS,
                 Action::OuvrirSauvegardes,
             ),
         ];
@@ -280,7 +280,7 @@ impl App {
             EtatMaj::Disponible(p) => e.push(interne(
                 "⬆",
                 format!("Version {} disponible", p.version),
-                "Ouvre la page de téléchargement",
+                "Ouvre la page de téléchargement\u{a0}: il faudra la souris",
                 Interne::OuvrirPageMaj(p.url.clone()),
             )),
         }

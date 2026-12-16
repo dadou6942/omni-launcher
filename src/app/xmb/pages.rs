@@ -138,6 +138,9 @@ pub(super) enum Effet {
     Interne(Interne),
 }
 
+/// Détail d'une ligne dont la suite échappe à la manette.
+const FENETRE_WINDOWS: &str = "Ouvre une fenêtre Windows\u{a0}: il faudra la souris";
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Visuel {
     Jeu(u64),
@@ -550,10 +553,15 @@ impl App {
                 action(
                     "🗁",
                     "Ouvrir le dossier des données",
-                    "",
+                    FENETRE_WINDOWS,
                     Action::OuvrirDonnees,
                 ),
-                action("📄", "Ouvrir le journal", "", Action::OuvrirJournal),
+                action(
+                    "📄",
+                    "Ouvrir le journal",
+                    FENETRE_WINDOWS,
+                    Action::OuvrirJournal,
+                ),
                 action(
                     "📋",
                     "Copier le rapport de diagnostic",

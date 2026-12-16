@@ -128,7 +128,7 @@ impl App {
                 action(
                     "🗁",
                     "Ouvrir l'emplacement",
-                    "",
+                    FENETRE_WINDOWS,
                     Action::OuvrirEmplacement(*id),
                 ),
                 annuler,

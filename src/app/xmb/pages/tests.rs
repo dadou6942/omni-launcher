@@ -175,3 +175,33 @@ fn bibliotheque_vide_et_recherche_sans_resultat() {
         ["Aucun résultat pour «\u{a0}zzz\u{a0}»"]
     );
 }
+
+#[test]
+fn les_lignes_qui_ouvrent_une_fenetre_windows_le_disent() {
+    let mut app = app_de_test("pages_souris", config_de_reference());
+    let mut vues = 0;
+    for page in [
+        Page::OptionsJeu(1),
+        Page::Images,
+        Page::Donnees,
+        Page::Sauvegardes,
+    ] {
+        for e in app.elements_page(&page) {
+            let externe = matches!(
+                e.effet,
+                Effet::Action(
+                    Action::OuvrirEmplacement(_)
+                        | Action::OuvrirPageCle
+                        | Action::OuvrirDonnees
+                        | Action::OuvrirSauvegardes
+                        | Action::OuvrirJournal
+                )
+            );
+            if externe {
+                vues += 1;
+                assert!(e.detail.contains("souris"), "{} : {}", e.titre, e.detail);
+            }
+        }
+    }
+    assert_eq!(vues, 5);
+}

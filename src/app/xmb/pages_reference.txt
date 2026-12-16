@@ -55,7 +55,7 @@
   ⚙ | Arguments de lancement | -fenetre | Saisir("Arguments de lancement", "-fenetre", Arguments(1))
   🕒 | Corriger le temps de jeu | 2 h | Saisir("Corriger le temps de jeu", "2 h", TempsDeJeu(1))
   🗁 | Changer l'exécutable | cite.exe | Ouvrir(Fichiers(Localiser(1), None))
-  🗁 | Ouvrir l'emplacement | C:/absent/cite.exe | OuvrirEmplacement(1)
+  🗁 | Ouvrir l'emplacement | À la souris · C:/absent/cite.exe | OuvrirEmplacement(1)
   ➖ | Retirer du launcher | Le jeu reste installé | DemanderRetrait(1)
   🗑 | Supprimer le jeu du disque | Envoi à la corbeille | DemanderSuppression(1)
 [OptionsJeu(3) : Forêt Perdue]
@@ -70,7 +70,7 @@
   ⚙ | Arguments de lancement | Aucun | Saisir("Arguments de lancement", "", Arguments(3))
   🕒 | Corriger le temps de jeu | 0 min | Saisir("Corriger le temps de jeu", "0 min", TempsDeJeu(3))
   🗁 | Changer l'exécutable | foret.exe | Ouvrir(Fichiers(Localiser(3), None))
-  🗁 | Ouvrir l'emplacement | C:/absent/foret.exe | OuvrirEmplacement(3)
+  🗁 | Ouvrir l'emplacement | À la souris · C:/absent/foret.exe | OuvrirEmplacement(3)
   ➖ | Retirer du launcher | Le jeu reste installé | DemanderRetrait(3)
   🗑 | Supprimer le jeu du disque | Envoi à la corbeille | DemanderSuppression(3)
 [StatutJeu(1) : Cité Néon : statut]
@@ -156,7 +156,7 @@
   ○ | 200 % |  | ChangerEchelle(Pct200)
 [Images : Jaquettes et bannières]
   ✏ | Clé d'API SteamGridDB | Aucune clé | Saisir("Clé d'API SteamGridDB", "", CleApi)
-  🗁 | Obtenir une clé | Ouvre SteamGridDB dans le navigateur | OuvrirPageCle
+  🗁 | Obtenir une clé | Ouvre SteamGridDB dans le navigateur : il faudra la souris | OuvrirPageCle
   ⬇ | Récupérer les images manquantes | Prend le premier résultat de chaque jeu | RecupererImages
 [Tags : Tags]
   🏷 | Coop | 2 jeux | Ouvrir(OptionsTag("Coop"))
@@ -167,11 +167,11 @@
 [Sauvegardes : Sauvegardes]
   ⬆ | Exporter la bibliothèque | Choisir un dossier | Ouvrir(Fichiers(Exporter, None))
   ⬇ | Importer une bibliothèque | Choisir un fichier .json | Ouvrir(Fichiers(Importer, None))
-  🗁 | Ouvrir le dossier des sauvegardes |  | OuvrirSauvegardes
+  🗁 | Ouvrir le dossier des sauvegardes | Ouvre une fenêtre Windows : il faudra la souris | OuvrirSauvegardes
 [Donnees : Données]
   • | Emplacement | <donnees> | -
-  🗁 | Ouvrir le dossier des données |  | OuvrirDonnees
-  📄 | Ouvrir le journal |  | OuvrirJournal
+  🗁 | Ouvrir le dossier des données | Ouvre une fenêtre Windows : il faudra la souris | OuvrirDonnees
+  📄 | Ouvrir le journal | Ouvre une fenêtre Windows : il faudra la souris | OuvrirJournal
   📋 | Copier le rapport de diagnostic | Version et fin du journal, à joindre à un signalement | CopierRapport
   🔁 | Rejouer le dernier message |  | RejouerMessage
   🗑 | Vider le cache d'icônes |  | ViderCache

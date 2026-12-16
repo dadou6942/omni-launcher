@@ -104,7 +104,7 @@ impl App {
             action(
                 "🗁",
                 "Ouvrir l'emplacement",
-                j.exe.display().to_string(),
+                format!("À la souris · {}", j.exe.display()),
                 Action::OuvrirEmplacement(id),
             ),
             action(
