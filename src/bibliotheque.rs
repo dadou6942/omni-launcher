@@ -480,14 +480,22 @@ impl Bibliotheque {
     // Lancement
     // ------------------------------------------------------------------
 
-    /// Lance un jeu. `suivi_existant` indique qu'une partie de ce jeu est déjà
-    /// suivie : les processus actifs comptent alors comme les siens.
-    pub fn lancer(&mut self, id: u64, suivi_existant: bool) -> Result<Lancement, ErreurLancement> {
+    /// Le jeu à lancer, si son exécutable est bien là. Met à jour sa marque
+    /// « introuvable » : un disque a pu être débranché ou rebranché.
+    fn trouver_pour_lancer(&mut self, id: u64) -> Result<Jeu, ErreurLancement> {
         let jeu = self.jeu(id).cloned().ok_or(ErreurLancement::JeuInconnu)?;
         if !jeu.exe.is_file() {
             self.manquants.insert(id);
             return Err(ErreurLancement::Introuvable);
         }
+        self.manquants.remove(&id);
+        Ok(jeu)
+    }
+
+    /// Lance un jeu. `suivi_existant` indique qu'une partie de ce jeu est déjà
+    /// suivie : les processus actifs comptent alors comme les siens.
+    pub fn lancer(&mut self, id: u64, suivi_existant: bool) -> Result<Lancement, ErreurLancement> {
+        let jeu = self.trouver_pour_lancer(id)?;
         let mut cible = Cible::nouvelle(&jeu.exe, self.dossier_de_suivi(&jeu).as_deref());
         if !suivi_existant {
             cible.ignorer_existants(&platform::processus_actifs());
@@ -1246,6 +1254,18 @@ mod tests {
         assert_eq!(b.lancer(1, false).err(), Some(ErreurLancement::Introuvable));
         assert!(b.manquants.contains(&1));
         assert_eq!(b.lancer(99, false).err(), Some(ErreurLancement::JeuInconnu));
+    }
+
+    #[test]
+    fn un_jeu_retrouve_n_est_plus_marque_introuvable() {
+        let mut b = bib_test("retrouve", &[("A", Statut::Aucun, false, None)]);
+        assert!(b.manquants.contains(&1), "l'exe de test n'existe pas");
+        // Le disque est rebranché : l'exécutable est de nouveau là.
+        let exe = b.dossiers.racine.join("a.exe");
+        fs::write(&exe, "x").unwrap();
+        b.config.jeux[0].exe = exe;
+        assert!(b.trouver_pour_lancer(1).is_ok());
+        assert!(b.manquants.is_empty());
     }
 
     #[test]

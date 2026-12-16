@@ -35,6 +35,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Menu XMB : Échap ou B, hors de toute page, propose de revenir au bureau ou de quitter. L'aide en bas de l'écran l'indique.
 - Statut et notes : Échap ou un clic à côté enregistre ce qui a été tapé. « Annuler » ferme sans enregistrer.
 - Fiche d'un jeu : « aujourd'hui » et « il y a 11 mois » ne sont plus coupés.
+- Un jeu marqué « Introuvable » perd cette marque dès qu'on le lance et que son exécutable est de retour.
 
 ### Ajouté
 
