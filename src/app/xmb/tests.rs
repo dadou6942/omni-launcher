@@ -86,20 +86,49 @@ fn le_menu_s_ouvre_sur_le_dernier_jeu_lance() {
     assert_eq!(vierge.xmb.focus_voulu, None);
 }
 
+/// Titre de la ligne sous le curseur.
+fn ligne_choisie(app: &mut App) -> String {
+    let focus = app.xmb.focus_courant();
+    app.elements_courants()[focus].titre.clone()
+}
+
 #[test]
-fn une_confirmation_demarre_sur_sa_premiere_ligne_actionnable() {
+fn une_confirmation_demarre_sur_annuler() {
     use crate::app::essais::{app_de_test, config_de_reference};
     let mut app = app_de_test("xmb_focus_confirmation", config_de_reference());
     app.mode_tv = true;
-    app.dialogue = Some(Dialogue::Retirer(1));
-    app.synchroniser_xmb();
-    // Ligne 0 : « Retirer « Cité Néon » ? » (information). Ligne 1 : « Retirer ».
-    assert_eq!(app.xmb.focus_courant(), 1);
+    for dialogue in [
+        Dialogue::Retirer(1),
+        Dialogue::SupprimerTag("Coop".into()),
+        Dialogue::RetirerIntrouvables {
+            noms: vec!["Cité Néon".into()],
+        },
+        Dialogue::Supprimer {
+            id: 1,
+            cible: PathBuf::from("C:/absent/neon"),
+        },
+    ] {
+        app.dialogue = None;
+        app.synchroniser_xmb();
+        app.dialogue = Some(dialogue);
+        app.synchroniser_xmb();
+        assert_eq!(ligne_choisie(&mut app), "Annuler");
+    }
 
     // Un déplacement du joueur n'est pas écrasé à l'image suivante.
-    app.xmb.definir_focus(2);
+    app.xmb.definir_focus(1);
     app.synchroniser_xmb();
-    assert_eq!(app.xmb.focus_courant(), 2);
+    assert_eq!(app.xmb.focus_courant(), 1);
+}
+
+#[test]
+fn un_jeu_introuvable_propose_d_abord_de_le_localiser() {
+    use crate::app::essais::{app_de_test, config_de_reference};
+    let mut app = app_de_test("xmb_focus_introuvable", config_de_reference());
+    app.mode_tv = true;
+    app.dialogue = Some(Dialogue::Introuvable(1));
+    app.synchroniser_xmb();
+    assert_eq!(ligne_choisie(&mut app), "Localiser l'exécutable");
 }
 
 #[test]

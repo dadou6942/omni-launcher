@@ -2,7 +2,7 @@
 
 ## Non publié
 
-Optimisation interne. Les fonctionnalités, l'interface et le format de `config.json` ne changent pas.
+Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre 2026.
 
 ### Plus rapide
 
@@ -12,6 +12,10 @@ Optimisation interne. Les fonctionnalités, l'interface et le format de `config.
 - Grille plein écran : les jeux hors de l'écran ne sont plus copiés à chaque image.
 - Dialogues « Retirer les introuvables » et « Importer » : plus d'accès disque ni de comparaison à chaque image.
 - Retrait groupé des jeux introuvables : une seule écriture de `config.json`.
+
+### Modifié
+
+- Menu XMB : une confirmation s'ouvre sur « Annuler ». Un appui de trop ne retire et ne supprime plus rien.
 
 ### Corrigé
 

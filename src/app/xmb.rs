@@ -322,16 +322,10 @@ impl App {
         let avant = self.xmb.pile.last().map(|n| n.page.clone());
         self.xmb
             .synchroniser(self.dialogue.is_some(), self.revue.is_some());
-        // Une confirmation qui vient de s'ouvrir démarre sur sa première ligne
-        // actionnable, pas sur la ligne d'information qui pose la question.
         let apres = self.xmb.pile.last().map(|n| n.page.clone());
         if apres != avant && matches!(apres, Some(Page::Dialogue | Page::Revue)) {
-            let premier = self
-                .elements_courants()
-                .iter()
-                .position(|e| !matches!(e.effet, Effet::Aucun))
-                .unwrap_or(0);
-            self.xmb.definir_focus(premier);
+            let depart = focus_de_depart(&self.elements_courants());
+            self.xmb.definir_focus(depart);
         }
         // Un jeu retiré emporte les pages qui le concernent.
         let jeux = &self.bib;
@@ -703,6 +697,19 @@ impl App {
                 }
             });
     }
+}
+
+/// Où placer le curseur quand une confirmation s'ouvre : sur « Annuler », pour
+/// qu'un appui de trop ne supprime rien. Sans « Annuler », sur la première ligne
+/// actionnable, pas sur la ligne d'information qui pose la question.
+fn focus_de_depart(elements: &[Element]) -> usize {
+    let annuler = |e: &Element| matches!(e.effet, Effet::Interne(Interne::FermerDialogue));
+    let actionnable = |e: &Element| !matches!(e.effet, Effet::Aucun);
+    elements
+        .iter()
+        .position(annuler)
+        .or_else(|| elements.iter().position(actionnable))
+        .unwrap_or(0)
 }
 
 /// Nom d'export qui n'écrase aucun fichier du dossier.
