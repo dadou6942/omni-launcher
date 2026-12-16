@@ -37,7 +37,7 @@ impl App {
                 });
             }
             Action::SupprimerTagPartout(tag) => self.dialogue = Some(Dialogue::SupprimerTag(tag)),
-            Action::Exporter => self.exporter(),
+            Action::Exporter => self.exporter(ctx),
             Action::Importer => self.choisir_import(),
             Action::VerifierIntrouvables => self.verifier_introuvables(),
             Action::JeuAuHasard => self.lancer_au_hasard(ctx),

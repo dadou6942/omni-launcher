@@ -350,19 +350,6 @@ fn revue_et_confirmation_bloquent_le_changement_de_categorie() {
 }
 
 #[test]
-fn l_export_n_ecrase_pas_un_fichier_existant() {
-    let d = std::env::temp_dir().join(format!("omni_export_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    let premier = chemin_export_libre(&d, "2026-11-06");
-    assert!(premier.ends_with("omni_launcher_2026-11-06.json"));
-    std::fs::write(&premier, "{}").unwrap();
-    let second = chemin_export_libre(&d, "2026-11-06");
-    assert!(second.ends_with("omni_launcher_2026-11-06_2.json"));
-    let _ = std::fs::remove_dir_all(d);
-}
-
-#[test]
 fn lecture_d_une_couleur() {
     assert_eq!(analyser_couleur("ff8800"), Some([255, 136, 0]));
     assert_eq!(analyser_couleur(" #FF8800 "), Some([255, 136, 0]));

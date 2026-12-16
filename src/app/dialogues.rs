@@ -1,5 +1,6 @@
 //! Boîtes de dialogue du mode bureau.
 
+use super::donnees::ModeImport;
 use super::*;
 
 /// Ce qu'une boîte de dialogue demande pour la fin de l'image.
@@ -59,7 +60,8 @@ impl App {
                     config,
                     fichier,
                     nouveaux,
-                } => dialogue_importer(ui, config, fichier, nouveaux, &mut issue),
+                    images,
+                } => dialogue_importer(ui, config, fichier, *nouveaux, images, &mut issue),
             }
         });
         if reponse.should_close() {
@@ -570,26 +572,32 @@ fn dialogue_restaurer(ui: &mut egui::Ui, info: &mut InfoSauvegarde, issue: &mut 
 /// Nombre de jeux à risque détaillés dans la boîte d'import.
 pub(super) const RISQUES_AFFICHES: usize = 5;
 
+/// Annonce ce que deviennent les images à l'import.
+pub(super) fn sort_des_images_importees(livrees: bool) -> &'static str {
+    if livrees {
+        "Les icônes, jaquettes et bannières de ce dossier seront copiées."
+    } else {
+        "Ce fichier est seul\u{a0}: ni icônes choisies, ni jaquettes, ni bannières."
+    }
+}
+
 fn dialogue_importer(
     ui: &mut egui::Ui,
     config: &mut Box<Config>,
     fichier: &mut String,
-    nouveaux: &mut usize,
+    nouveaux: usize,
+    images: &Option<PathBuf>,
     issue: &mut Issue,
 ) {
     let p = theme::p();
     let n = config.jeux.len();
-    let nouveaux = *nouveaux;
     ui.heading("Importer une bibliothèque");
     ui.label(format!(
         "«\u{a0}{fichier}\u{a0}» contient {}, dont {nouveaux} {} de votre bibliothèque.",
         crate::texte::nb_jeux(n),
         crate::texte::mot(nouveaux, "absent", "absents")
     ));
-    ui.label(
-        RichText::new("Les icônes personnalisées ne font pas partie de l'export.")
-            .color(p.fg_muted),
-    );
+    ui.label(RichText::new(sort_des_images_importees(images.is_some())).color(p.fg_muted));
     let risques = verif_import::jeux_a_risque(config);
     if !risques.is_empty() {
         ui.add_space(6.0);
@@ -637,16 +645,18 @@ fn dialogue_importer(
             )
             .clicked()
         {
-            let c = (**config).clone();
-            issue.action = Some(Box::new(move |app, _| app.importer_par_fusion(c)));
+            let (c, images) = ((**config).clone(), images.clone());
+            issue.action = Some(Box::new(move |app, ctx| {
+                app.lancer_import(c, images, ModeImport::Fusion, ctx);
+            }));
         }
         if ui
             .button("Tout remplacer (bibliothèque et réglages)")
             .clicked()
         {
-            let c = (**config).clone();
+            let (c, images) = ((**config).clone(), images.clone());
             issue.action = Some(Box::new(move |app, ctx| {
-                app.importer_par_remplacement(c, ctx)
+                app.lancer_import(c, images, ModeImport::Remplacement, ctx);
             }));
         }
         if ui.button("Annuler").clicked() {

@@ -22,6 +22,7 @@ mod stats;
 mod steamgriddb;
 mod texte;
 mod theme;
+mod transfert;
 mod verif_import;
 
 use eframe::egui;

@@ -1,7 +1,7 @@
 //! Pages qui remplacent les fenêtres du bureau : navigateur de fichiers, revue du scan, confirmations.
 
 use super::*;
-use crate::app::dialogues::RISQUES_AFFICHES;
+use crate::app::dialogues::{RISQUES_AFFICHES, sort_des_images_importees};
 use crate::app::visuels;
 
 /// Entrées d'action avant les jeux trouvés dans la revue d'un scan. Le tableau
@@ -232,14 +232,17 @@ impl App {
                 annuler,
             ],
             Some(Dialogue::Importer {
-                config, fichier, ..
+                config,
+                fichier,
+                images,
+                ..
             }) => {
                 let mut elements = vec![info(
                     format!(
                         "«\u{a0}{fichier}\u{a0}»\u{a0}: {}",
                         crate::texte::nb_jeux(config.jeux.len())
                     ),
-                    "",
+                    sort_des_images_importees(images.is_some()),
                 )];
                 let risques = verif_import::jeux_a_risque(config);
                 if !risques.is_empty() {

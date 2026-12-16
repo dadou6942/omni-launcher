@@ -1,6 +1,7 @@
 //! Effets des éléments du menu XMB : réglages, sélection de fichiers, actions internes et saisies.
 
 use super::*;
+use crate::app::donnees::ModeImport;
 
 impl App {
     pub(super) fn appliquer_effet(
@@ -52,10 +53,7 @@ impl App {
             }
             But::Icone(id) => self.adopter_icone(id, &chemin),
             But::Image(id, genre) => self.importer_visuel(id, genre, &chemin),
-            But::Exporter => {
-                let date = chrono::Local::now().format("%Y-%m-%d").to_string();
-                self.exporter_vers(&chemin_export_libre(&chemin, &date));
-            }
+            But::Exporter => self.exporter_dans(chemin, ctx),
             But::Importer => self.lire_import(&chemin),
         }
     }
@@ -102,13 +100,13 @@ impl App {
                 self.restaurer_sauvegarde(&chemin, ctx);
             }
             Interne::ImportFusion => {
-                if let Some(Dialogue::Importer { config, .. }) = self.dialogue.take() {
-                    self.importer_par_fusion(*config);
+                if let Some(Dialogue::Importer { config, images, .. }) = self.dialogue.take() {
+                    self.lancer_import(*config, images, ModeImport::Fusion, ctx);
                 }
             }
             Interne::ImportRemplacer => {
-                if let Some(Dialogue::Importer { config, .. }) = self.dialogue.take() {
-                    self.importer_par_remplacement(*config, ctx);
+                if let Some(Dialogue::Importer { config, images, .. }) = self.dialogue.take() {
+                    self.lancer_import(*config, images, ModeImport::Remplacement, ctx);
                 }
             }
             Interne::ConfirmerImages(id_sgdb, genres) => {

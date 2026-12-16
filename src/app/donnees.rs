@@ -1,6 +1,26 @@
 //! Sauvegardes, export et import de la bibliothèque.
 
 use super::*;
+use crate::config::cle_chemin;
+use crate::transfert;
+
+/// Au plus, le temps laissé à un export pour finir quand le launcher se ferme.
+const ATTENTE_TRANSFERT: Duration = Duration::from_secs(20);
+
+/// Ce que devient la bibliothèque actuelle pendant un import.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ModeImport {
+    /// Les jeux absents s'ajoutent aux autres.
+    Fusion,
+    /// Bibliothèque et réglages sont remplacés.
+    Remplacement,
+}
+
+/// Résultat du fil d'export ou d'import.
+pub(super) enum FinTransfert {
+    Export(Result<transfert::Bilan, String>),
+    Import(Box<Config>, ModeImport),
+}
 
 impl App {
     /// Relit la liste des sauvegardes dans un fil. L'ancienne liste reste
@@ -111,29 +131,127 @@ impl App {
         self.rafraichir_sauvegardes();
     }
 
-    pub(super) fn exporter(&mut self) {
-        let nom = format!(
-            "omni_launcher_{}.json",
-            chrono::Local::now().format("%Y-%m-%d")
-        );
-        let Some(chemin) = rfd::FileDialog::new()
-            .set_title("Exporter la bibliothèque")
-            .set_file_name(nom)
-            .add_filter("Configuration Omni Launcher", &["json"])
-            .save_file()
+    pub(super) fn exporter(&mut self, ctx: &egui::Context) {
+        let Some(dossier) = rfd::FileDialog::new()
+            .set_title("Où exporter la bibliothèque\u{a0}?")
+            .pick_folder()
         else {
             return;
         };
-        self.exporter_vers(&chemin);
+        self.exporter_dans(dossier, ctx);
     }
 
-    pub(super) fn exporter_vers(&mut self, chemin: &std::path::Path) {
-        match sauvegarde::exporter(&self.bib.config, chemin) {
-            Ok(()) => self.notifier(format!(
-                "Bibliothèque exportée ({}).",
-                crate::texte::nb_jeux(self.bib.config.jeux.len())
+    /// Exporte la bibliothèque et ses images dans un nouveau dossier de
+    /// `parent`. Les copies se font dans un fil.
+    pub(super) fn exporter_dans(&mut self, parent: PathBuf, ctx: &egui::Context) {
+        let (config, donnees) = (self.bib.config.clone(), self.bib.dossiers.clone());
+        let date = chrono::Local::now().format("%Y-%m-%d").to_string();
+        self.lancer_transfert("Export en cours…", ctx, move || {
+            FinTransfert::Export(transfert::exporter(&config, &donnees, &parent, &date))
+        });
+    }
+
+    /// Importe les jeux d'un fichier. Ses images, s'il en a, sont d'abord
+    /// copiées dans un fil.
+    pub(super) fn lancer_import(
+        &mut self,
+        mut config: Config,
+        source: Option<PathBuf>,
+        mode: ModeImport,
+        ctx: &egui::Context,
+    ) {
+        let Some(source) = source else {
+            self.finir_import(config, mode, ctx);
+            return;
+        };
+        if mode == ModeImport::Fusion {
+            // Les jeux déjà là gardent leurs images : celles du fichier ne
+            // serviraient à rien.
+            let connus = self.bib.cles_exes();
+            config
+                .jeux
+                .retain(|j| !connus.contains(&cle_chemin(&j.exe)));
+        }
+        let donnees = self.bib.dossiers.clone();
+        self.lancer_transfert("Import en cours…", ctx, move || {
+            let config = transfert::recuperer_images(config, &source, &donnees);
+            FinTransfert::Import(Box::new(config), mode)
+        });
+    }
+
+    fn finir_import(&mut self, config: Config, mode: ModeImport, ctx: &egui::Context) {
+        match mode {
+            ModeImport::Fusion => self.importer_par_fusion(config),
+            ModeImport::Remplacement => self.importer_par_remplacement(config, ctx),
+        }
+    }
+
+    fn lancer_transfert(
+        &mut self,
+        annonce: &str,
+        ctx: &egui::Context,
+        travail: impl FnOnce() -> FinTransfert + Send + 'static,
+    ) {
+        if self.transfert.is_some() {
+            self.notifier("Un export ou un import est déjà en cours.");
+            return;
+        }
+        let (envoi, reception) = channel();
+        let ctx = ctx.clone();
+        let lancement = std::thread::Builder::new()
+            .name("transfert".into())
+            .spawn(move || {
+                let _ = envoi.send(travail());
+                ctx.request_repaint();
+            });
+        match journal::noter("Export ou import", lancement) {
+            Ok(_) => {
+                self.transfert = Some(reception);
+                self.notifier(annonce);
+            }
+            Err(e) => self.notifier_erreur(format!("Opération impossible\u{a0}: {e}")),
+        }
+    }
+
+    /// Prend le résultat de l'export ou de l'import en cours dès qu'il arrive.
+    pub(super) fn suivre_transfert(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.transfert else { return };
+        let fin = match rx.try_recv() {
+            Ok(fin) => fin,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.transfert = None;
+                self.notifier_erreur("L'export ou l'import s'est interrompu.");
+                return;
+            }
+        };
+        self.transfert = None;
+        match fin {
+            FinTransfert::Export(resultat) => self.annoncer_export(resultat),
+            FinTransfert::Import(config, mode) => self.finir_import(*config, mode, ctx),
+        }
+    }
+
+    fn annoncer_export(&mut self, resultat: Result<transfert::Bilan, String>) {
+        match resultat {
+            Ok(bilan) => self.notifier(format!(
+                "Bibliothèque exportée dans {}\u{a0}: {}, {}.",
+                bilan.dossier.display(),
+                crate::texte::nb_jeux(bilan.jeux),
+                crate::texte::compte(bilan.images, "image", "images")
             )),
             Err(e) => self.notifier_erreur(format!("Export impossible\u{a0}: {e}")),
+        }
+    }
+
+    /// À la fermeture : laisse un export se terminer, plutôt qu'un dossier à
+    /// moitié rempli. Un import interrompu n'a rien changé à la bibliothèque.
+    pub(super) fn attendre_transfert(&mut self) {
+        let Some(rx) = self.transfert.take() else {
+            return;
+        };
+        if let Ok(FinTransfert::Export(Err(e))) = rx.recv_timeout(ATTENTE_TRANSFERT) {
+            journal::erreur("Export", e);
         }
     }
 
@@ -167,6 +285,7 @@ impl App {
                         .file_name()
                         .map(|f| f.to_string_lossy().into_owned())
                         .unwrap_or_default(),
+                    images: transfert::dossier_d_images(chemin),
                 });
                 if !ecartes.is_empty() {
                     self.notifier(format!(
@@ -254,6 +373,55 @@ mod tests {
             Some("presente.png"),
             "image présente gardée"
         );
+    }
+
+    /// Attend la fin de l'export ou de l'import en cours.
+    fn finir_transfert(app: &mut App) {
+        let ctx = egui::Context::default();
+        let debut = Instant::now();
+        while app.transfert.is_some() {
+            assert!(debut.elapsed() < Duration::from_secs(10), "trop long");
+            app.suivre_transfert(&ctx);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn exporter_puis_importer_ramene_les_images() {
+        let ctx = egui::Context::default();
+        let mut ici = app_de_test("export_images", config_de_reference());
+        let jaquettes = ici.bib.dossiers.jaquettes.clone();
+        std::fs::write(jaquettes.join("ma_jaquette.png"), b"image").unwrap();
+        ici.bib.config.jeu_mut(1).unwrap().jaquette = Some("ma_jaquette.png".into());
+        let racine = ici.bib.dossiers.racine.clone();
+        ici.exporter_dans(racine.clone(), &ctx);
+        finir_transfert(&mut ici);
+        let message = ici.notification.as_ref().unwrap().texte.clone();
+        assert!(message.contains("1 image"), "{message}");
+
+        let dossier = std::fs::read_dir(&racine)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.display().to_string().contains("omni_launcher_"))
+            .expect("dossier exporté");
+        let mut ailleurs = app_de_test("import_images", Config::default());
+        ailleurs.lire_import(&dossier.join(transfert::FICHIER));
+        let Some(Dialogue::Importer { config, images, .. }) = ailleurs.dialogue.take() else {
+            panic!("la boîte d'import devrait être ouverte");
+        };
+        ailleurs.lancer_import(*config, images, ModeImport::Fusion, &ctx);
+        finir_transfert(&mut ailleurs);
+        let jaquettes: Vec<&str> = ailleurs
+            .bib
+            .config
+            .jeux
+            .iter()
+            .filter_map(|j| j.jaquette.as_deref())
+            .collect();
+        assert_eq!(jaquettes, ["ma_jaquette.png"]);
+        let copie = ailleurs.bib.dossiers.jaquettes.join("ma_jaquette.png");
+        assert_eq!(std::fs::read(copie).unwrap(), b"image");
     }
 
     #[test]

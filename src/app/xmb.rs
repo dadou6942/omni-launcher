@@ -721,17 +721,5 @@ fn focus_de_depart(elements: &[Element]) -> usize {
         .unwrap_or(0)
 }
 
-/// Nom d'export qui n'écrase aucun fichier du dossier.
-fn chemin_export_libre(dossier: &Path, date: &str) -> PathBuf {
-    let premier = dossier.join(format!("omni_launcher_{date}.json"));
-    if !premier.exists() {
-        return premier;
-    }
-    (2..)
-        .map(|i| dossier.join(format!("omni_launcher_{date}_{i}.json")))
-        .find(|p| !p.exists())
-        .unwrap_or(premier)
-}
-
 #[cfg(test)]
 mod tests;

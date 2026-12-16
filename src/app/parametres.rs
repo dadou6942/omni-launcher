@@ -310,10 +310,10 @@ impl App {
         );
         ui.horizontal_wrapped(|ui| {
             if ui.button("⬆  Exporter la bibliothèque…").clicked() {
-                self.exporter();
+                self.executer(Action::Exporter, ui.ctx());
             }
             if ui.button("⬇  Importer…").clicked() {
-                self.choisir_import();
+                self.executer(Action::Importer, ui.ctx());
             }
             if ui.button("🗁  Ouvrir le dossier").clicked() {
                 self.ouvrir_dossier(self.bib.dossiers.sauvegardes.clone());

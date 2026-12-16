@@ -204,6 +204,8 @@ enum Dialogue {
         fichier: String,
         /// Jeux du fichier absents de la bibliothèque, comptés à l'ouverture.
         nouveaux: usize,
+        /// Dossier des images livrées avec le fichier.
+        images: Option<PathBuf>,
     },
 }
 
@@ -298,6 +300,8 @@ pub struct App {
     sauvegardes_en_lecture: Option<Receiver<Vec<InfoSauvegarde>>>,
     /// Réparation des dossiers de collections en cours dans un fil (migration).
     reparation_en_cours: Option<Receiver<Vec<bibliotheque::Reparation>>>,
+    /// Export ou import dont les images se copient dans un fil.
+    transfert: Option<Receiver<donnees::FinTransfert>>,
     manette: Receiver<MsgManette>,
     manette_connectee: Option<(String, crate::manette::FamilleManette)>,
     commandes: Vec<Commande>,
@@ -424,6 +428,7 @@ impl App {
             sauvegardes: Vec::new(),
             sauvegardes_en_lecture: None,
             reparation_en_cours,
+            transfert: None,
             manette,
             manette_connectee: None,
             commandes: Vec::new(),
@@ -579,6 +584,7 @@ impl eframe::App for App {
         self.suivre_parties(ctx);
         self.suivre_sauvegardes(ctx);
         self.suivre_reparation(ctx);
+        self.suivre_transfert(ctx);
         self.suivre_manette(ctx);
         if self.sauvegarde_differee && !ctx.input(|i| i.pointer.any_down()) {
             self.sauver();
@@ -643,6 +649,7 @@ impl eframe::App for App {
         self.fermer_dialogue(); // Des notes en cours de saisie sont gardées.
         self.enregistrer_parties_en_cours();
         self.oublier_retraits();
+        self.attendre_transfert();
         if self.lot_visuels.is_some() {
             // Un lot en cours a déjà modifié des jeux : ne pas les perdre.
             self.annuler_lot();
