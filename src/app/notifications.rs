@@ -50,6 +50,8 @@ impl App {
     }
 
     /// Information accompagnée d'un bouton, par exemple pour revenir en arrière.
+    /// Au menu XMB, où rien ne se vise à la souris, le message dit plutôt où
+    /// trouver la même commande : la page Bibliothèque la propose.
     pub(super) fn notifier_avec_bouton(
         &mut self,
         texte: impl Into<String>,
@@ -57,6 +59,13 @@ impl App {
         action: Action,
     ) {
         if self.erreur_du_tour || self.notification_persistante() {
+            return;
+        }
+        if self.mode_tv && self.style_xmb() {
+            self.notifier(format!(
+                "{} {libelle}\u{a0}: Paramètres, Bibliothèque.",
+                texte.into()
+            ));
             return;
         }
         self.notifier(texte);

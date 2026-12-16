@@ -131,6 +131,10 @@ impl App {
             entree("Vérifier les mises à jour", "", Action::VerifierMaj),
             entree("Quitter", "", Action::Quitter),
         ];
+        if !self.scan_ignores.is_empty() {
+            let libelle = "Voir les fichiers ignorés du dernier scan";
+            e.push(entree(libelle, "", Action::VoirIgnores));
+        }
         e.extend(self.retraits_annulables().map(|noms| {
             entree(
                 format!("Annuler le retrait : {noms}"),

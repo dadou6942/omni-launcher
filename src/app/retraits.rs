@@ -41,14 +41,7 @@ impl App {
         self.oublier_retraits();
         self.retraits = retraits;
         self.sauver();
-        // Sans souris, le bouton du message ne se vise pas : on dit où aller.
-        if self.mode_tv && self.style_xmb() {
-            self.notifier(format!(
-                "{texte} Pour annuler\u{a0}: Paramètres, Bibliothèque."
-            ));
-        } else {
-            self.notifier_avec_bouton(texte, "Annuler", Action::AnnulerRetrait);
-        }
+        self.notifier_avec_bouton(texte, "Annuler", Action::AnnulerRetrait);
     }
 
     /// Remet les derniers jeux retirés, avec leurs images et leur temps de jeu.

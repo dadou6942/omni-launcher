@@ -24,6 +24,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Une erreur d'enregistrement n'est plus recouverte par le message qui suit.
 - En plein écran XMB, les commandes de la palette « tags », « statut et notes », « arguments », « jaquette et bannière » et « renommer un tag » mènent à la page ou au clavier virtuel du menu. Elles ouvraient une page vide ou une fenêtre invisible qui bloquait la palette.
 - En plein écran, la taille d'interface « Automatique » n'oscille plus entre plusieurs valeurs sur un écran 1440p.
+- Scan : un jeu dont le nom contient par hasard « unins » (RunInShadows), « elevate » ou « reporter » n'est plus écarté. Les fichiers encore ignorés sont listés à part, et on peut les importer.
 
 ### Ajouté
 

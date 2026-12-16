@@ -729,14 +729,5 @@ fn chemin_export_libre(dossier: &Path, date: &str) -> PathBuf {
         .unwrap_or(premier)
 }
 
-/// Coche le premier exécutable de chaque jeu, hors doublons.
-pub(super) fn cocher_principaux(candidats: &mut [Candidat]) {
-    let mut vus = HashSet::new();
-    for c in candidats {
-        let principal = vus.insert(c.groupe.clone()) || c.groupe == "(fichiers isolés)";
-        c.coche = principal && !c.doublon;
-    }
-}
-
 #[cfg(test)]
 mod tests;

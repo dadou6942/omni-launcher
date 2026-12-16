@@ -26,6 +26,14 @@ impl App {
                 Action::AnnulerRetrait,
             )
         }));
+        if !self.scan_ignores.is_empty() {
+            e.push(action(
+                "🔍",
+                "Voir les fichiers ignorés du dernier scan",
+                crate::texte::compte(self.scan_ignores.len(), "fichier", "fichiers"),
+                Action::VoirIgnores,
+            ));
+        }
         e.extend([
             page(
                 "+",

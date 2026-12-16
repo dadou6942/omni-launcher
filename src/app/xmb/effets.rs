@@ -187,15 +187,13 @@ impl App {
 
     fn cocher_candidats(&mut self, valeur: bool) {
         if let Some(r) = &mut self.revue {
-            r.candidats
-                .iter_mut()
-                .for_each(|c| c.coche = valeur && !c.doublon);
+            scan::cocher_tout(&mut r.candidats, valeur);
         }
     }
 
     fn cocher_candidats_principaux(&mut self) {
         if let Some(r) = &mut self.revue {
-            cocher_principaux(&mut r.candidats);
+            scan::cocher_principaux(&mut r.candidats);
         }
     }
 

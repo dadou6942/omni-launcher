@@ -17,6 +17,7 @@ mod notifications;
 mod palette;
 mod parametres;
 mod retraits;
+mod revue;
 mod statistiques;
 mod tuile;
 mod tv;
@@ -45,7 +46,6 @@ use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Key, RichText, Sense, Stroke, Vec2,
 };
 use notifications::Notification;
-use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -107,6 +107,8 @@ enum Action {
     Ajouter,
     Scanner,
     Rescanner,
+    /// Montre les exécutables que le dernier scan a écartés.
+    VoirIgnores,
     BasculerPleinEcran,
     BasculerBarre,
     Palette,
@@ -264,6 +266,8 @@ pub struct App {
     dialogue: Option<Dialogue>,
     scan: Option<ScanEnCours>,
     revue: Option<Revue>,
+    /// Fichiers écartés par le dernier scan, quand il n'a rien trouvé d'autre de neuf.
+    scan_ignores: Vec<Candidat>,
     notification: Option<Notification>,
     /// Une erreur a été notifiée pendant l'image en cours.
     erreur_du_tour: bool,
@@ -398,6 +402,7 @@ impl App {
             dialogue: None,
             scan: None,
             revue: None,
+            scan_ignores: Vec::new(),
             notification: None,
             erreur_du_tour: false,
             suppressions: Vec::new(),

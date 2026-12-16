@@ -52,6 +52,7 @@ impl App {
         }
         self.bib.config.dernier_dossier_scan = Some(dossier.clone());
         self.sauver();
+        self.scan_ignores.clear();
 
         let existants = self.bib.cles_exes();
         let (tx, rx) = channel();
@@ -106,13 +107,40 @@ impl App {
             self.scan = None;
             if annule {
                 self.notifier("Scan annulé.");
-            } else if candidats.is_empty() {
-                self.notifier("Aucun jeu trouvé dans ce dossier.");
-            } else if candidats.iter().all(|c| c.doublon) {
-                self.notifier("Tous les jeux de ce dossier sont déjà dans la bibliothèque.");
             } else {
-                self.revue = Some(Revue { candidats });
+                self.presenter_scan(candidats);
             }
+        }
+    }
+
+    /// Ouvre la revue s'il y a du nouveau. Sinon un message le dit, et mène aux
+    /// fichiers que le filtre a écartés : un jeu s'y cache peut-être.
+    fn presenter_scan(&mut self, candidats: Vec<Candidat>) {
+        if candidats.iter().any(|c| !c.doublon && !c.ignore) {
+            self.revue = Some(Revue { candidats });
+            return;
+        }
+        let (ignores, jeux): (Vec<_>, Vec<_>) = candidats.into_iter().partition(|c| c.ignore);
+        let texte = if jeux.is_empty() {
+            "Aucun jeu trouvé dans ce dossier."
+        } else {
+            "Tous les jeux de ce dossier sont déjà dans la bibliothèque."
+        };
+        if ignores.is_empty() {
+            self.notifier(texte);
+            return;
+        }
+        self.scan_ignores = ignores;
+        self.notifier_avec_bouton(texte, "Voir les fichiers ignorés", Action::VoirIgnores);
+    }
+
+    /// Ouvre la revue sur les fichiers écartés par le dernier scan.
+    pub(super) fn voir_ignores(&mut self) {
+        let candidats = std::mem::take(&mut self.scan_ignores);
+        if candidats.is_empty() {
+            self.notifier("Aucun fichier ignoré au dernier scan.");
+        } else {
+            self.revue = Some(Revue { candidats });
         }
     }
 
@@ -159,105 +187,53 @@ impl App {
             scan.annule.store(true, Ordering::Relaxed);
         }
     }
+}
 
-    pub(super) fn fenetre_revue(&mut self, ctx: &egui::Context) {
-        let Some(revue) = &mut self.revue else { return };
-        let p = theme::p();
-        let mut fermer = false;
-        let mut importer = false;
+#[cfg(test)]
+mod tests {
+    use super::super::essais::{app_de_test, config_de_reference};
+    use super::*;
 
-        egui::Modal::new(egui::Id::unique("revue")).show(ctx, |ui| {
-            ui.set_width(720.0f32.min(ctx.content_rect().width() - 60.0));
-            ui.heading("Jeux trouvés");
-            ui.label(
-                RichText::new(
-                    "L'exécutable le plus probable de chaque jeu est pré-coché. \
-                     Vous pouvez corriger les noms avant d'importer.",
-                )
-                .color(p.fg_muted),
-            );
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if ui.button("Tout cocher").clicked() {
-                    revue
-                        .candidats
-                        .iter_mut()
-                        .for_each(|c| c.coche = !c.doublon);
-                }
-                if ui.button("Tout décocher").clicked() {
-                    revue.candidats.iter_mut().for_each(|c| c.coche = false);
-                }
-                if ui.button("Uniquement les principaux").clicked() {
-                    xmb::cocher_principaux(&mut revue.candidats);
-                }
-            });
-            ui.separator();
-
-            let hauteur = (ctx.content_rect().height() - 260.0).max(160.0);
-            egui::ScrollArea::vertical()
-                .max_height(hauteur)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    let mut groupe_courant = String::new();
-                    for (i, c) in revue.candidats.iter_mut().enumerate() {
-                        if c.groupe != groupe_courant {
-                            groupe_courant = c.groupe.clone();
-                            ui.add_space(6.0);
-                            ui.label(RichText::new(&c.groupe).strong().color(p.accent));
-                        }
-                        ui.push_id(i, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.add_enabled(!c.doublon, egui::Checkbox::new(&mut c.coche, ""));
-                                ui.add_enabled(
-                                    c.coche,
-                                    egui::TextEdit::singleline(&mut c.nom).desired_width(220.0),
-                                );
-                                let rel = c
-                                    .exe
-                                    .file_name()
-                                    .map(|f| f.to_string_lossy().into_owned())
-                                    .unwrap_or_default();
-                                ui.label(RichText::new(rel).small().color(p.fg_muted))
-                                    .on_hover_text(c.exe.display().to_string());
-                                if c.doublon {
-                                    ui.label(
-                                        RichText::new("Déjà dans la bibliothèque")
-                                            .small()
-                                            .color(p.accent),
-                                    );
-                                }
-                            });
-                        });
-                    }
-                });
-
-            ui.separator();
-            let n = revue.candidats.iter().filter(|c| c.coche).count();
-            ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(
-                        n > 0,
-                        egui::Button::new(
-                            RichText::new(format!("Importer {}", crate::texte::nb_jeux(n)))
-                                .color(p.sur_accent()),
-                        )
-                        .fill(p.accent),
-                    )
-                    .clicked()
-                {
-                    importer = true;
-                }
-                if ui.button("Annuler").clicked() {
-                    fermer = true;
-                }
-            });
-        });
-
-        if importer {
-            let candidats = self.revue.take().map(|r| r.candidats).unwrap_or_default();
-            self.importer_revue(candidats, ctx);
-        } else if fermer {
-            self.revue = None;
+    fn candidat(nom: &str, doublon: bool, ignore: bool) -> Candidat {
+        Candidat {
+            exe: PathBuf::from(format!("C:/absent/{nom}.exe")),
+            nom: nom.into(),
+            cible_suppression: PathBuf::from("C:/absent"),
+            coche: !doublon && !ignore,
+            groupe: nom.into(),
+            doublon,
+            ignore,
         }
+    }
+
+    #[test]
+    fn un_rescan_sans_nouveaute_mene_aux_fichiers_ignores() {
+        let mut app = app_de_test("scan_ignores", config_de_reference());
+        app.presenter_scan(vec![
+            candidat("connu", true, false),
+            candidat("unins000", false, true),
+        ]);
+        assert!(app.revue.is_none(), "rien de neuf à importer");
+        let bouton = app.notification.as_ref().and_then(|n| n.bouton.clone());
+        let (_, action) = bouton.expect("bouton vers les fichiers ignorés");
+        app.executer(action, &egui::Context::default());
+        let revue = app.revue.as_ref().expect("revue ouverte");
+        assert_eq!(revue.candidats.len(), 1);
+        assert!(revue.candidats[0].ignore && !revue.candidats[0].coche);
+    }
+
+    #[test]
+    fn un_jeu_nouveau_ouvre_la_revue_avec_les_fichiers_ignores() {
+        let mut app = app_de_test("scan_nouveau", config_de_reference());
+        app.presenter_scan(vec![
+            candidat("neuf", false, false),
+            candidat("unins000", false, true),
+        ]);
+        let revue = app.revue.as_mut().expect("revue ouverte");
+        assert_eq!(revue.candidats.len(), 2);
+        // Aucun bouton « tout cocher » n'emporte un fichier ignoré.
+        scan::cocher_tout(&mut revue.candidats, true);
+        let coches: Vec<bool> = revue.candidats.iter().map(|c| c.coche).collect();
+        assert_eq!(coches, [true, false]);
     }
 }

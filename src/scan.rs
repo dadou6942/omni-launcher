@@ -5,7 +5,7 @@
 //! reporters…) sont écartés.
 
 use crate::journal;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use walkdir::WalkDir;
@@ -14,6 +14,8 @@ use walkdir::WalkDir;
 /// place à un dossier de collection (`collection/1234/Jeu/Jeu/jeu.exe`).
 const PROFONDEUR_MAX: usize = 8;
 const ENTREES_MAX_PAR_JEU: usize = 200_000;
+/// Groupe des exe posés directement dans le dossier scanné.
+const GROUPE_ISOLES: &str = "(fichiers isolés)";
 
 #[derive(Debug, Clone)]
 pub struct Candidat {
@@ -28,48 +30,81 @@ pub struct Candidat {
     pub groupe: String,
     /// Déjà dans la bibliothèque : signalé, jamais importé.
     pub doublon: bool,
+    /// Écarté par le filtre des utilitaires : proposé à part, jamais coché
+    /// d'office.
+    pub ignore: bool,
 }
 
-/// Mots qui, présents dans le nom d'un exe, indiquent un utilitaire.
+impl Candidat {
+    /// Nom du fichier, pour distinguer deux exécutables d'un même jeu.
+    pub fn fichier(&self) -> String {
+        let nom = self.exe.file_name().unwrap_or_default();
+        nom.to_string_lossy().into_owned()
+    }
+}
+
+/// Coche ou décoche tous les jeux proposés, hors doublons et fichiers ignorés.
+pub fn cocher_tout(candidats: &mut [Candidat], valeur: bool) {
+    for c in candidats {
+        c.coche = valeur && !c.doublon && !c.ignore;
+    }
+}
+
+/// Coche le premier exécutable de chaque jeu, hors doublons et fichiers ignorés.
+pub fn cocher_principaux(candidats: &mut [Candidat]) {
+    let mut vus = HashSet::new();
+    for c in candidats {
+        let principal = vus.insert(c.groupe.clone()) || c.groupe == GROUPE_ISOLES;
+        c.coche = principal && !c.doublon && !c.ignore;
+    }
+}
+
+/// Suites de lettres qui, n'importe où dans le nom d'un exe, désignent un
+/// utilitaire. Assez longues pour ne pas se former par hasard entre deux mots :
+/// « unins » écartait « RunInShadows ».
 const EXE_PARASITES: &[&str] = &[
-    "unins",
-    "uninst",
+    "uninstall",
     "redist",
-    "vcredist",
-    "vc_redist",
-    "dxsetup",
-    "dxwebsetup",
-    "dotnet",
-    "ndp4",
     "crashhandler",
     "crashreport",
     "crashpad",
     "crashsender",
     "crashdump",
-    "reporter",
+    "errorreport",
+    "bugreport",
     "updater",
     "cefprocess",
     "cefsharp",
     "subprocess",
     "webhelper",
     "prereq",
-    "beservice",
-    "notification",
-    "elevate",
-    "physx",
-    "oalinst",
-    "directx",
-    "cleanup",
-    "touchup",
-    "quicksfv",
-    "7z",
-    "dxdiag",
-    "vulkaninfo",
-    "unitycrashhandler",
     "zfgamebrowser",
     "sendlogs",
-    "bugreport",
 ];
+
+/// Débuts de nom qui désignent un composant ou un outil connu.
+const DEBUTS_PARASITES: &[&str] = &[
+    "uninst",
+    "vcredist",
+    "dxsetup",
+    "dxwebsetup",
+    "dxdiag",
+    "directx",
+    "dotnet",
+    "ndp4",
+    "oalinst",
+    "beservice",
+    "quicksfv",
+    "vulkaninfo",
+    "7z",
+];
+
+/// Utilitaires reconnus à leur nom complet, chiffres et séparateurs retirés :
+/// ces mots peuvent figurer dans le titre d'un jeu.
+const NOMS_PARASITES: &[&str] = &["unins", "elevate", "cleanup", "touchup", "physx"];
+
+/// Groupe des exécutables écartés, montrés à part dans la revue.
+pub const GROUPE_IGNORES: &str = "Fichiers ignorés";
 
 /// Dossiers ignorés entièrement pendant le parcours.
 const DOSSIERS_PARASITES: &[&str] = &[
@@ -124,15 +159,24 @@ const EXE_SECONDAIRES: &[&str] = &[
 
 /// Mots qui désignent un utilitaire seulement quand ils forment un mot du
 /// nom entier : « Setup.exe » ou « GameSetup.exe », pas un jeu qui les contient.
-const MOTS_PARASITES: &[&str] = &["setup", "install", "installer", "helper"];
+const MOTS_PARASITES: &[&str] = &["setup", "install", "installer", "helper", "notification"];
 
 pub fn est_exe_parasite(exe: &Path) -> bool {
     // Sans séparateurs : « crash_report_client » doit valoir « crashreportclient ».
     let stem = normaliser(&stem_minuscule(exe));
+    let sans_chiffres = stem.trim_end_matches(|c: char| c.is_ascii_digit());
     EXE_PARASITES.iter().any(|m| stem.contains(m))
+        || DEBUTS_PARASITES.iter().any(|m| stem.starts_with(m))
+        || NOMS_PARASITES.contains(&sans_chiffres)
+        || est_installeur_physx(&stem)
         || mots_du_nom(exe)
             .iter()
             .any(|m| MOTS_PARASITES.contains(&m.as_str()))
+}
+
+/// « PhysX_9.19_SystemSoftware.exe » : le pilote, pas un jeu dont le nom commence ainsi.
+fn est_installeur_physx(stem: &str) -> bool {
+    stem.starts_with("physx") && stem.contains("systemsoftware")
 }
 
 /// Mots d'un nom de fichier, coupés sur les séparateurs et sur les majuscules :
@@ -316,6 +360,7 @@ pub fn scanner(
     let mut entrees: Vec<PathBuf> = lecture.filter_map(|e| e.ok().map(|e| e.path())).collect();
     entrees.sort_by_key(|p| p.to_string_lossy().to_lowercase());
     let total = entrees.len();
+    let mut ignores: Vec<PathBuf> = Vec::new();
 
     for (i, chemin) in entrees.into_iter().enumerate() {
         if annule.load(Ordering::Relaxed) {
@@ -329,20 +374,21 @@ pub fn scanner(
 
         // Exécutable posé directement dans le dossier scanné.
         if chemin.is_file() {
-            if est_exe(&chemin) && !est_exe_parasite(&chemin) {
+            if !est_exe(&chemin) {
+                continue;
+            }
+            if est_exe_parasite(&chemin) {
+                ignores.push(chemin);
+            } else {
                 let doublon = deja_present(&chemin);
-                let stem = chemin
-                    .file_stem()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned();
                 resultats.push(Candidat {
-                    nom: embellir_nom(&stem),
+                    nom: nom_depuis_exe(&chemin),
                     cible_suppression: chemin.clone(),
                     exe: chemin,
                     coche: !doublon,
-                    groupe: "(fichiers isolés)".into(),
+                    groupe: GROUPE_ISOLES.into(),
                     doublon,
+                    ignore: false,
                 });
             }
             continue;
@@ -357,7 +403,8 @@ pub fn scanner(
         if annule.load(Ordering::Relaxed) {
             break;
         }
-        for (prefixe, exes) in regrouper(exes_du_dossier, 0) {
+        ignores.extend(exes_du_dossier.ignores);
+        for (prefixe, exes) in regrouper(exes_du_dossier.utiles, 0) {
             let dossier_jeu = chemin.join(&prefixe);
             let dossier_nom = dossier_du_nom(&chemin, &prefixe, &exes);
             ajouter_jeu(
@@ -371,14 +418,48 @@ pub fn scanner(
         }
     }
     progression(total, total, "");
+    resultats.extend(
+        ignores
+            .into_iter()
+            .filter(|exe| !deja_present(exe))
+            .map(candidat_ignore),
+    );
     resultats
 }
 
-/// Exe utiles sous `dossier`, en chemins relatifs, avec leur taille. Le
+fn nom_depuis_exe(exe: &Path) -> String {
+    embellir_nom(&exe.file_stem().unwrap_or_default().to_string_lossy())
+}
+
+/// Fichier écarté par le filtre. Sa cible de suppression est lui-même : on ne
+/// sait pas de quel jeu il dépend.
+fn candidat_ignore(exe: PathBuf) -> Candidat {
+    Candidat {
+        nom: nom_depuis_exe(&exe),
+        cible_suppression: exe.clone(),
+        exe,
+        coche: false,
+        groupe: GROUPE_IGNORES.into(),
+        doublon: false,
+        ignore: true,
+    }
+}
+
+/// Exécutables d'un dossier, en chemins relatifs pour les utiles.
+#[derive(Default)]
+struct ExesDuDossier {
+    /// Avec leur taille.
+    utiles: Vec<(PathBuf, u64)>,
+    /// Chemins complets des utilitaires écartés.
+    ignores: Vec<PathBuf>,
+}
+
+/// Exe sous `dossier`, hors dossiers de redistribuables. Le
 /// parcours s'arrête dès que `annule` est levé : un gros dossier ne retient
 /// pas l'annulation jusqu'à la fin de son exploration.
-fn lister_exes(dossier: &Path, annule: &AtomicBool) -> Vec<(PathBuf, u64)> {
-    WalkDir::new(dossier)
+fn lister_exes(dossier: &Path, annule: &AtomicBool) -> ExesDuDossier {
+    let mut exes = ExesDuDossier::default();
+    let parcours = WalkDir::new(dossier)
         .max_depth(PROFONDEUR_MAX)
         .into_iter()
         .filter_entry(|e| {
@@ -389,13 +470,16 @@ fn lister_exes(dossier: &Path, annule: &AtomicBool) -> Vec<(PathBuf, u64)> {
         .take(ENTREES_MAX_PAR_JEU)
         .take_while(|_| !annule.load(Ordering::Relaxed))
         .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_file() && est_exe(e.path()) && !est_exe_parasite(e.path()))
-        .filter_map(|e| {
+        .filter(|e| e.file_type().is_file() && est_exe(e.path()));
+    for e in parcours {
+        if est_exe_parasite(e.path()) {
+            exes.ignores.push(e.into_path());
+        } else if let Ok(relatif) = e.path().strip_prefix(dossier) {
             let taille = e.metadata().map(|m| m.len()).unwrap_or(0);
-            let relatif = e.path().strip_prefix(dossier).ok()?.to_path_buf();
-            Some((relatif, taille))
-        })
-        .collect()
+            exes.utiles.push((relatif.to_path_buf(), taille));
+        }
+    }
+    exes
 }
 
 fn composant(p: &Path, niveau: usize) -> Option<String> {
@@ -498,12 +582,7 @@ fn ajouter_jeu(
         let nom = if rang == 0 {
             nom_jeu.clone()
         } else {
-            let stem = exe
-                .file_stem()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned();
-            format!("{nom_jeu} – {}", embellir_nom(&stem))
+            format!("{nom_jeu} – {}", nom_depuis_exe(&exe))
         };
         resultats.push(Candidat {
             exe,
@@ -512,6 +591,7 @@ fn ajouter_jeu(
             coche: !doublon && (rang == 0 || !plusieurs),
             groupe: nom_jeu.clone(),
             doublon,
+            ignore: false,
         });
     }
 }
@@ -521,7 +601,7 @@ fn ajouter_jeu(
 /// collection était pris pour un seul jeu.
 pub fn dossier_du_jeu(dossier: &Path, exe: &Path) -> Option<PathBuf> {
     let relatif = exe.strip_prefix(dossier).ok()?;
-    regrouper(lister_exes(dossier, &AtomicBool::new(false)), 0)
+    regrouper(lister_exes(dossier, &AtomicBool::new(false)).utiles, 0)
         .into_iter()
         .find(|(_, exes)| exes.iter().any(|(p, _)| p == relatif))
         .map(|(prefixe, _)| dossier.join(prefixe))
@@ -547,6 +627,13 @@ mod tests {
             "Crashday.exe",
             "Crash Team Racing.exe",
             "ReportSimulator.exe",
+            // « unins » à cheval sur deux mots, « elevate » ou « reporter » dans un titre.
+            "RunInShadows.exe",
+            "RUNINSHADOWS.exe",
+            "Elevated Dread.exe",
+            "The Reporters.exe",
+            "Cleanup Crew.exe",
+            "Physxology.exe",
         ] {
             assert!(!est_exe_parasite(Path::new(jeu)), "{jeu} écarté à tort");
         }
@@ -567,6 +654,19 @@ mod tests {
             "Helper.exe",
             "bugreport.exe",
             "dxsetup.exe",
+            "Uninstall.exe",
+            "uninst.exe",
+            "unins001.exe",
+            "MonJeu_Uninstaller.exe",
+            "elevate.exe",
+            "Cleanup.exe",
+            "Touchup.exe",
+            "PhysX_9.19_SystemSoftware.exe",
+            "dotNetFx40_Full_x86_x64.exe",
+            "NDP472-KB4054530-x86-x64.exe",
+            "notification_helper.exe",
+            "GameUpdater.exe",
+            "7za.exe",
         ] {
             assert!(est_exe_parasite(Path::new(outil)), "{outil} non écarté");
         }
@@ -646,8 +746,15 @@ mod tests {
             r.iter()
                 .any(|c| !c.coche && c.exe.ends_with("Stray-Win64-Shipping.exe"))
         );
-        // Aucun parasite.
-        assert!(r.iter().all(|c| !est_exe_parasite(&c.exe)));
+        // Aucun utilitaire parmi les jeux : ils sont signalés à part, en fin de liste.
+        let (ignores, jeux): (Vec<_>, Vec<_>) = r.iter().partition(|c| c.ignore);
+        assert!(jeux.iter().all(|c| !est_exe_parasite(&c.exe)));
+        let noms: Vec<_> = ignores.iter().map(|c| c.nom.as_str()).collect();
+        assert_eq!(noms, ["unins000", "Unity Crash Handler64"]);
+        assert!(ignores.iter().all(|c| !c.coche && !c.doublon));
+        // Importé malgré tout, un fichier ignoré n'emporte que lui-même à la corbeille.
+        assert_eq!(ignores[0].cible_suppression, ignores[0].exe);
+        assert!(r[jeux.len()..].iter().all(|c| c.ignore));
         // L'exe isolé ne doit jamais cibler le dossier scanné pour la suppression.
         let tetris = r.iter().find(|c| c.nom == "Tetris").unwrap();
         assert_eq!(tetris.cible_suppression, base.join("Tetris.exe"));
@@ -729,10 +836,10 @@ mod tests {
             creer(&base, &format!("Gros/dossier{i}/jeu{i}.exe"), 100);
         }
         let libre = AtomicBool::new(false);
-        assert_eq!(lister_exes(&base.join("Gros"), &libre).len(), 20);
+        assert_eq!(lister_exes(&base.join("Gros"), &libre).utiles.len(), 20);
         // Déjà annulé : rien n'est parcouru.
         let annule = AtomicBool::new(true);
-        assert!(lister_exes(&base.join("Gros"), &annule).is_empty());
+        assert!(lister_exes(&base.join("Gros"), &annule).utiles.is_empty());
         // Levé pendant l'exploration du dossier : le scan rend la main sans
         // proposer un jeu à moitié exploré.
         let annule = AtomicBool::new(false);
@@ -798,13 +905,14 @@ mod tests {
             .iter()
             .map(|c| {
                 format!(
-                    "{} | {} | {} | {} | coche={} doublon={}",
+                    "{} | {} | {} | {} | coche={} doublon={}{}",
                     c.nom,
                     relatif(&c.exe),
                     relatif(&c.cible_suppression),
                     c.groupe,
                     c.coche,
-                    c.doublon
+                    c.doublon,
+                    if c.ignore { " ignore" } else { "" }
                 )
             })
             .collect();
@@ -813,7 +921,7 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 
-    const ATTENDU_SCAN: [&str; 9] = [
+    const ATTENDU_SCAN: [&str; 10] = [
         "Deja | Deja/Deja.exe | Deja | Deja | coche=false doublon=true",
         "Hollow Knight | Hollow Knight/hollow_knight.exe | Hollow Knight | Hollow Knight | coche=true doublon=false",
         "Multi | Multi/Game.exe | Multi | Multi | coche=true doublon=false",
@@ -823,6 +931,7 @@ mod tests {
         "Stray – Stray | Stray/Hk_project/Binaries/Win64/Stray-Win64-Shipping.exe | Stray | Stray | coche=false doublon=false",
         "Tetris | Tetris.exe | Tetris.exe | (fichiers isolés) | coche=true doublon=false",
         "zeta jeu | zeta_jeu/Zeta.exe | zeta_jeu | zeta jeu | coche=true doublon=false",
+        "unins000 | Hollow Knight/unins000.exe | Hollow Knight/unins000.exe | Fichiers ignorés | coche=false doublon=false ignore",
     ];
     const ATTENDU_ETAPES: [&str; 7] = [
         "0/6 Deja",

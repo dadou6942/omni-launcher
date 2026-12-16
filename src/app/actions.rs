@@ -12,6 +12,7 @@ impl App {
             Action::Ajouter => self.choisir_exe(),
             Action::Scanner => self.choisir_dossier_scan(ctx),
             Action::Rescanner => self.rescanner(ctx),
+            Action::VoirIgnores => self.voir_ignores(),
             Action::BasculerPleinEcran => self.commandes.push(Commande::BasculerPleinEcran),
             Action::BasculerBarre => self.basculer_barre(),
             Action::Palette => {

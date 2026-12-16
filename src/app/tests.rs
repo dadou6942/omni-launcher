@@ -469,6 +469,7 @@ fn candidat(exe: &str, nom: &str) -> Candidat {
         coche: true,
         groupe: nom.into(),
         doublon: false,
+        ignore: false,
     }
 }
 

@@ -144,6 +144,7 @@ fn b_sur_la_revue_mene_d_abord_a_annuler_puis_annule() {
             coche: true,
             groupe: "Neuf".into(),
             doublon: false,
+            ignore: false,
         }],
     });
     let ctx = egui::Context::default();
@@ -169,6 +170,7 @@ fn les_reperes_de_position_suivent_les_listes_qu_ils_decrivent() {
             coche: true,
             groupe: "Neuf".into(),
             doublon: false,
+            ignore: false,
         }],
     });
     let elements = app.elements_revue();
@@ -378,13 +380,14 @@ fn principaux_sans_doublons() {
         coche: false,
         groupe: groupe.into(),
         doublon,
+        ignore: false,
     };
     let mut c = vec![
         candidat("A", false),
         candidat("A", false),
         candidat("B", true),
     ];
-    cocher_principaux(&mut c);
+    scan::cocher_principaux(&mut c);
     assert_eq!(
         c.iter().map(|x| x.coche).collect::<Vec<_>>(),
         [true, false, false]

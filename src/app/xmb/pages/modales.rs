@@ -62,6 +62,8 @@ impl App {
         e.extend(revue.candidats.iter().enumerate().map(|(i, c)| {
             let detail = if c.doublon {
                 "Déjà dans la bibliothèque".to_string()
+            } else if c.ignore {
+                format!("Ignoré par le scan  ·  {}", c.fichier())
             } else {
                 format!("{}  ·  Options pour renommer", c.groupe)
             };
