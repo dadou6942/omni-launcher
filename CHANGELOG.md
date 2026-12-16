@@ -26,6 +26,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - En plein écran, la taille d'interface « Automatique » n'oscille plus entre plusieurs valeurs sur un écran 1440p.
 - Scan : un jeu dont le nom contient par hasard « unins » (RunInShadows), « elevate » ou « reporter » n'est plus écarté. Les fichiers encore ignorés sont listés à part, et on peut les importer.
 - Grille plein écran : effacer une lettre dans un champ de texte ne ferme plus la fenêtre.
+- Palette en plein écran : les commandes « nom du jeu : … » portent sur le jeu affiché, plus sur celui sélectionné au bureau.
 
 ### Ajouté
 

@@ -22,6 +22,10 @@ pub(super) struct EtatTv {
 }
 
 impl EtatTv {
+    pub(super) fn selection(&self) -> Option<u64> {
+        self.selection
+    }
+
     pub(super) fn entrer(&mut self) {
         self.defiler = true;
     }

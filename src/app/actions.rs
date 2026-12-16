@@ -16,7 +16,8 @@ impl App {
             Action::BasculerPleinEcran => self.commandes.push(Commande::BasculerPleinEcran),
             Action::BasculerBarre => self.basculer_barre(),
             Action::Palette => {
-                self.palette = Some(palette::EtatPalette::default());
+                let jeu = self.jeu_affiche();
+                self.palette = Some(palette::EtatPalette::pour(jeu));
                 self.rafraichir_sauvegardes();
             }
             Action::Aide => self.aide_ouverte = true,
@@ -64,6 +65,18 @@ impl App {
             Action::DemanderRetrait(id) => self.dialogue = Some(Dialogue::Retirer(id)),
             Action::AnnulerRetrait => self.annuler_retrait(),
             Action::DemanderSuppression(id) => self.demander_suppression(id),
+        }
+    }
+
+    /// Jeu que l'écran met en avant : sélectionné au bureau, sous le curseur en
+    /// plein écran.
+    fn jeu_affiche(&mut self) -> Option<u64> {
+        if !self.mode_tv {
+            self.selection
+        } else if self.style_xmb() {
+            self.jeu_sous_le_curseur()
+        } else {
+            self.tv.selection()
         }
     }
 

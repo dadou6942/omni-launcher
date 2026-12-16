@@ -457,6 +457,15 @@ fn la_palette_renomme_un_tag_au_clavier_virtuel() {
 }
 
 #[test]
+fn le_jeu_vise_suit_la_page_d_options_ouverte() {
+    let mut app = xmb_apres_palette("xmb_jeu_vise", Action::EditerTags(3));
+    assert_eq!(app.jeu_sous_le_curseur(), Some(3));
+    app.sortir_pages();
+    app.xmb.categorie = INDEX_PARAMETRES;
+    assert_eq!(app.jeu_sous_le_curseur(), None);
+}
+
+#[test]
 fn la_palette_ouvre_les_images_d_un_jeu_sur_leur_page() {
     let app = xmb_apres_palette("xmb_palette_images", Action::EditerVisuels(1));
     assert_eq!(page_courante(&app), Some(Page::ImagesJeu(1)));

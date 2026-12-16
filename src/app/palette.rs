@@ -64,6 +64,17 @@ fn correspond(libelle: &str, saisie: &str) -> bool {
 pub(super) struct EtatPalette {
     saisie: String,
     index: usize,
+    /// Jeu montré à l'ouverture : ses actions sont proposées en premier.
+    jeu: Option<u64>,
+}
+
+impl EtatPalette {
+    pub(super) fn pour(jeu: Option<u64>) -> Self {
+        Self {
+            jeu,
+            ..Self::default()
+        }
+    }
 }
 
 impl App {
@@ -313,9 +324,10 @@ impl App {
             .collect()
     }
 
-    /// Actions du jeu sélectionné, proposées en premier.
-    fn entrees_selection(&self) -> Vec<EntreePalette> {
-        let Some(j) = self.selection.and_then(|id| self.bib.jeu(id)) else {
+    /// Actions du jeu affiché, proposées en premier.
+    fn entrees_du_jeu(&self) -> Vec<EntreePalette> {
+        let jeu = self.palette.as_ref().and_then(|e| e.jeu);
+        let Some(j) = jeu.and_then(|id| self.bib.jeu(id)) else {
             return Vec::new();
         };
         let (id, nom) = (j.id, &j.nom);
@@ -384,7 +396,7 @@ impl App {
     }
 
     fn resultats_palette(&self, saisie: &str) -> Vec<EntreePalette> {
-        let mut toutes = self.entrees_selection();
+        let mut toutes = self.entrees_du_jeu();
         toutes.extend(self.entrees_generales());
         if !saisie.trim().is_empty() {
             toutes.extend(
@@ -548,12 +560,12 @@ mod tests {
     fn commandes_de_la_palette_figees() {
         let mut app = app_de_test("palette", config_de_reference());
         let mut texte = format!("[sans saisie]\n{}", lignes(&app.resultats_palette("")));
-        app.selection = Some(1);
+        app.palette = Some(EtatPalette::pour(Some(1)));
         texte += &format!(
             "[jeu 1 sélectionné, « favoris »]\n{}",
             lignes(&app.resultats_palette("favoris"))
         );
-        app.selection = None;
+        app.palette = None;
         texte += &format!("[« foret »]\n{}", lignes(&app.resultats_palette("foret")));
         texte += &format!(
             "[« theme o »]\n{}",
@@ -635,10 +647,42 @@ mod tests {
         assert!(matches!(&app.dialogue, Some(Dialogue::Restaurer(s)) if s.nb_jeux == Some(3)));
     }
 
+    /// Nom du jeu dont la palette propose les actions, juste ouverte.
+    fn jeu_de_la_palette(app: &mut App) -> Option<String> {
+        app.executer(Action::Palette, &egui::Context::default());
+        let premiere = app.resultats_palette("lancer").into_iter().next()?;
+        app.palette = None;
+        premiere
+            .libelle
+            .strip_suffix(" : lancer")
+            .map(str::to_string)
+    }
+
+    #[test]
+    fn la_palette_vise_le_jeu_que_l_ecran_montre() {
+        use crate::config::StylePleinEcran;
+        let mut app = app_de_test("palette_jeu_vise", config_de_reference());
+        assert_eq!(jeu_de_la_palette(&mut app), None);
+        app.selection = Some(1);
+        assert_eq!(jeu_de_la_palette(&mut app).as_deref(), Some("Cité Néon"));
+
+        // Au menu XMB, la sélection du bureau ne compte plus : c'est le jeu
+        // sous le curseur (le premier par ordre alphabétique).
+        app.mode_tv = true;
+        assert_eq!(
+            jeu_de_la_palette(&mut app).as_deref(),
+            Some("aventure polaire")
+        );
+        // En Grille non plus.
+        app.bib.config.style_plein_ecran = StylePleinEcran::Grille;
+        app.tv.retrouver_jeu(3);
+        assert_eq!(jeu_de_la_palette(&mut app).as_deref(), Some("Forêt Perdue"));
+    }
+
     #[test]
     fn retablir_l_icone_n_est_propose_qu_avec_une_icone_choisie() {
         let mut app = app_de_test("palette_icone", config_de_reference());
-        app.selection = Some(1);
+        app.palette = Some(EtatPalette::pour(Some(1)));
         let existe = |app: &App| {
             app.resultats_palette("icone")
                 .iter()

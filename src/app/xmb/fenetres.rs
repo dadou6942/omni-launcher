@@ -36,6 +36,21 @@ impl App {
         }
     }
 
+    /// Jeu sous le curseur, ou celui dont une page d'options est ouverte.
+    pub(in crate::app) fn jeu_sous_le_curseur(&mut self) -> Option<u64> {
+        if let Some(
+            Page::OptionsJeu(id) | Page::StatutJeu(id) | Page::TagsJeu(id) | Page::ImagesJeu(id),
+        ) = self.xmb.pile.last().map(|n| n.page.clone())
+        {
+            return Some(id);
+        }
+        let focus = self.xmb.focus_courant();
+        match self.elements_courants().get(focus)?.visuel {
+            Visuel::Jeu(id) => Some(id),
+            Visuel::Glyphe(_) => None,
+        }
+    }
+
     fn ouvrir_page_menu(&mut self, page: Page) {
         self.xmb.clavier = None;
         self.xmb.oublier_fichiers();
