@@ -719,6 +719,29 @@ mod tests {
     }
 
     #[test]
+    fn le_menu_d_un_jeu_dit_toutes_ses_valeurs_et_rien_d_autre() {
+        let mut app = app_de_test("pages_valeurs", config_de_reference());
+        for id in [1, 3] {
+            for e in app.elements_page(&Page::OptionsJeu(id)) {
+                let a_une_valeur = matches!(e.effet, Effet::Ouvrir(_) | Effet::Saisir(..));
+                assert!(
+                    !a_une_valeur || !e.detail.is_empty(),
+                    "jeu {id}, « {} » ne dit pas sa valeur",
+                    e.titre
+                );
+                assert_ne!(e.titre, "Trier la bibliothèque", "ne concerne pas ce jeu");
+            }
+        }
+        // Le tri reste proposé avec les réglages de la bibliothèque.
+        let reglages = app.elements_page(&Page::Bibliotheque);
+        assert!(
+            reglages
+                .iter()
+                .any(|e| matches!(&e.effet, Effet::Ouvrir(Page::Tri)))
+        );
+    }
+
+    #[test]
     fn favoris_et_recents_vides_ne_proposent_pas_d_ajouter_un_jeu() {
         let app = app_de_test("pages_vide_sans_ajout", Config::default());
         let titres = |e: Vec<Element>| e.into_iter().map(|e| e.titre).collect::<Vec<_>>();

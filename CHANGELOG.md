@@ -21,6 +21,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - SteamGridDB : choisir un résultat demande avant de remplacer une jaquette ou une bannière déjà là, et peut n'ajouter que l'image manquante.
 - Export : un dossier daté contient la bibliothèque et toutes ses images (icônes choisies, jaquettes, bannières). L'import les reprend ; un ancien fichier .json seul reste accepté.
 - Menu XMB, bibliothèque vide : le curseur démarre sur « Ajouter un jeu ».
+- Menu XMB d'un jeu : chaque ligne montre sa valeur (statut, notes, tags, images, arguments). « Trier la bibliothèque » n'y figure plus ; le tri reste dans Paramètres, Bibliothèque.
 
 ### Corrigé
 

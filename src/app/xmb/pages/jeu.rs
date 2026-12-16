@@ -2,12 +2,26 @@
 
 use super::*;
 
+/// Images déjà choisies pour un jeu.
+fn images_presentes(jeu: &Jeu) -> &'static str {
+    match (&jeu.jaquette, &jeu.banniere) {
+        (Some(_), Some(_)) => "Les deux sont définies",
+        (Some(_), None) => "Jaquette définie",
+        (None, Some(_)) => "Bannière définie",
+        (None, None) => "Aucune",
+    }
+}
+
 impl App {
     pub(super) fn elements_options_jeu(&self, id: u64) -> Vec<Element> {
         let Some(j) = self.bib.jeu(id) else {
             return vec![info("Jeu introuvable", "")];
         };
         let fichier = j.exe.file_name().unwrap_or_default().to_string_lossy();
+        let ou = |valeur: &str, vide: &str| match valeur {
+            "" => vide.to_string(),
+            v => v.to_string(),
+        };
         let mut e = vec![
             action("▶", "Lancer", "", Action::Lancer(id)),
             action(
@@ -24,17 +38,37 @@ impl App {
             saisir(
                 "📝",
                 "Notes",
-                apercu_notes(&j.notes),
+                ou(&apercu_notes(&j.notes), "Aucune"),
                 j.notes.clone(),
                 Saisie::Notes(id),
             ),
-            page("🏷", "Tags", &j.tags.join(", "), Page::TagsJeu(id)),
-            saisir("✏", "Renommer", "", j.nom.clone(), Saisie::Renommer(id)),
-            page("🖼", "Jaquette et bannière", "", Page::ImagesJeu(id)),
+            page(
+                "🏷",
+                "Tags",
+                &ou(&j.tags.join(", "), "Aucun"),
+                Page::TagsJeu(id),
+            ),
+            saisir(
+                "✏",
+                "Renommer",
+                j.nom.clone(),
+                j.nom.clone(),
+                Saisie::Renommer(id),
+            ),
+            page(
+                "🖼",
+                "Jaquette et bannière",
+                images_presentes(j),
+                Page::ImagesJeu(id),
+            ),
             page(
                 "🖼",
                 "Modifier l'icône",
-                "",
+                if j.icone_perso.is_some() {
+                    "Image choisie"
+                } else {
+                    "Celle de l'exécutable"
+                },
                 Page::Fichiers(But::Icone(id), None),
             ),
         ];
@@ -50,7 +84,7 @@ impl App {
             saisir(
                 "⚙",
                 "Arguments de lancement",
-                j.arguments.clone(),
+                ou(&j.arguments, "Aucun"),
                 j.arguments.clone(),
                 Saisie::Arguments(id),
             ),
@@ -65,12 +99,6 @@ impl App {
                 "Ouvrir l'emplacement",
                 j.exe.display().to_string(),
                 Action::OuvrirEmplacement(id),
-            ),
-            page(
-                "☰",
-                "Trier la bibliothèque",
-                barre::libelle_tri(self.bib.config.tri),
-                Page::Tri,
             ),
             action(
                 "➖",

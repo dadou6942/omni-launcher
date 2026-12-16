@@ -178,6 +178,12 @@ impl EtatXmb {
         }
     }
 
+    /// Pages dont chaque ligne montre son détail, pas seulement celle visée :
+    /// on les ouvre pour lire des valeurs.
+    fn details_partout(&self) -> bool {
+        matches!(self.pile.last().map(|n| &n.page), Some(Page::OptionsJeu(_)))
+    }
+
     fn definir_focus(&mut self, focus: usize) {
         match self.pile.last_mut() {
             Some(n) => n.focus = focus,

@@ -86,6 +86,7 @@ impl App {
         let x = zone.center().x - 80.0;
         let y_focus = zone.top() + HAUTEUR_ELEMENT * 1.6;
         let largeur_texte = (zone.right() - x - 330.0).max(240.0);
+        let details_partout = self.xmb.details_partout();
 
         // Liste virtualisée : seuls les éléments proches du focus sont dessinés.
         let avant = (zone.height() / HAUTEUR_ELEMENT).ceil() as isize;
@@ -138,7 +139,14 @@ impl App {
                 }
                 _ => e.detail.clone(),
             };
-            let a_detail = proximite > 0.3 && !detail.is_empty();
+            let visibilite = if details_partout {
+                opacite
+            } else if proximite > 0.3 {
+                proximite
+            } else {
+                0.0
+            };
+            let a_detail = visibilite > 0.0 && !detail.is_empty();
             let y_titre = if a_detail {
                 y - hauteur + 2.0
             } else {
@@ -149,7 +157,7 @@ impl App {
                 let job = ligne_tronquee(
                     detail,
                     FontId::proportional(theme::POLICE_CORPS),
-                    p.fg_muted.gamma_multiply(proximite),
+                    p.fg_muted.gamma_multiply(visibilite),
                     largeur_texte,
                     true,
                 );
