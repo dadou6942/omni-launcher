@@ -78,7 +78,7 @@
   Taille des icônes : 180 px |  | Regler(TailleTuile(180.0))
   Taille des icônes : 220 px |  | Regler(TailleTuile(220.0))
   Obtenir une clé SteamGridDB |  | OuvrirPageCle
-  Saisir la clé SteamGridDB (Paramètres) |  | Ouvrir(Parametres)
+  Saisir la clé SteamGridDB (Paramètres) |  | SaisirCle
 [jeu 1 sélectionné, « favoris »]
   Cité Néon : Retirer des favoris |  | BasculerFavori(1)
   Aller à : Favoris |  | AllerSection(Favoris)

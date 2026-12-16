@@ -136,6 +136,8 @@ enum Action {
     RejouerMessage,
     OuvrirSauvegardes,
     OuvrirPageCle,
+    /// Mène au champ de la clé SteamGridDB.
+    SaisirCle,
     ViderCache,
     Quitter,
     Lancer(u64),

@@ -51,6 +51,72 @@ impl App {
         }
     }
 
+    /// Traduit pour le menu une action dont l'effet ne se voit qu'au bureau.
+    /// Renvoie l'action quand elle reste à exécuter telle quelle.
+    pub(in crate::app) fn transposer_action(&mut self, action: Action) -> Option<Action> {
+        if !(self.mode_tv && self.style_xmb()) {
+            return Some(action);
+        }
+        let naviguer = |app: &mut Self, but| app.ouvrir_page_menu(Page::Fichiers(but, None));
+        match action {
+            Action::AllerSection(section) => self.aller_a_la_section(section),
+            Action::Ouvrir(Vue::Bibliotheque) => self.aller_a(Categorie::Jeux, None),
+            Action::Ouvrir(Vue::Parametres) => self.aller_a(Categorie::Parametres, None),
+            Action::Ouvrir(Vue::Statistiques) => {
+                self.aller_a(Categorie::Parametres, Some(Page::Statistiques));
+            }
+            Action::SaisirCle => {
+                self.aller_a(Categorie::Parametres, Some(Page::Images));
+                let cle = self.cle_sgdb.clone();
+                self.ouvrir_saisie("Clé d'API SteamGridDB", cle, Saisie::CleApi);
+            }
+            Action::DebuterRenommage(id) => self.renommer_au_clavier(id),
+            Action::Ajouter => naviguer(self, But::Ajouter),
+            Action::Scanner => naviguer(self, But::Scanner),
+            Action::Exporter => naviguer(self, But::Exporter),
+            Action::Importer => naviguer(self, But::Importer),
+            Action::ChangerIcone(id) => naviguer(self, But::Icone(id)),
+            autre => return Some(autre),
+        }
+        None
+    }
+
+    fn aller_a_la_section(&mut self, section: Section) {
+        match section {
+            Section::Tout => self.aller_a(Categorie::Jeux, None),
+            Section::Recents => self.aller_a(Categorie::Recents, None),
+            Section::Favoris => self.aller_a(Categorie::Favoris, None),
+            Section::Collection(t) => {
+                self.aller_a(Categorie::Collections, Some(Page::Collection(t)));
+            }
+            Section::Intelligente(i) => {
+                self.aller_a(Categorie::Collections, Some(Page::Intelligente(i)));
+            }
+        }
+    }
+
+    /// Ferme les pages ouvertes et affiche une catégorie, puis une de ses pages.
+    fn aller_a(&mut self, categorie: Categorie, page: Option<Page>) {
+        self.sortir_pages();
+        self.xmb.categorie = CATEGORIES
+            .iter()
+            .position(|c| *c == categorie)
+            .unwrap_or_default();
+        if let Some(page) = page {
+            self.xmb.ouvrir(page);
+        }
+    }
+
+    fn renommer_au_clavier(&mut self, id: u64) {
+        let Some(nom) = self.bib.jeu(id).map(|j| j.nom.clone()) else {
+            return;
+        };
+        self.ouvrir_options_sur(id, |e| {
+            matches!(e, Effet::Saisir(_, _, Saisie::Renommer(_)))
+        });
+        self.ouvrir_saisie("Renommer", nom, Saisie::Renommer(id));
+    }
+
     fn ouvrir_page_menu(&mut self, page: Page) {
         self.xmb.clavier = None;
         self.xmb.oublier_fichiers();

@@ -4,6 +4,9 @@ use super::*;
 
 impl App {
     pub(super) fn executer(&mut self, action: Action, ctx: &egui::Context) {
+        let Some(action) = self.transposer_action(action) else {
+            return;
+        };
         match action {
             Action::Selectionner(id) => self.selection = Some(id),
             Action::FermerDetail => self.selection = None,
@@ -49,6 +52,7 @@ impl App {
             Action::OuvrirPageCle => {
                 self.signaler_echec(platform::ouvrir_url(steamgriddb::PAGE_CLE_API));
             }
+            Action::SaisirCle => self.ouvrir_vue(Vue::Parametres),
             Action::ViderCache => self.vider_cache(),
             Action::Quitter => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Action::Lancer(id) => self.lancer(id, ctx),
@@ -110,11 +114,26 @@ impl App {
     fn basculer_barre(&mut self) {
         self.bib.config.barre_repliee = !self.bib.config.barre_repliee;
         self.sauver();
+        self.preciser_bureau(if self.bib.config.barre_repliee {
+            "Barre latérale repliée"
+        } else {
+            "Barre latérale dépliée"
+        });
     }
 
     fn changer_affichage(&mut self, affichage: Affichage) {
         self.bib.config.affichage = affichage;
         self.sauver();
+        let vue = barre::libelle_affichage(affichage);
+        self.preciser_bureau(&format!("Vue «\u{a0}{vue}\u{a0}» choisie"));
+    }
+
+    /// Un réglage du bureau changé depuis le plein écran n'y montre rien : on
+    /// le confirme par un message.
+    fn preciser_bureau(&mut self, effet: &str) {
+        if self.mode_tv {
+            self.notifier(format!("{effet}, visible au bureau."));
+        }
     }
 
     fn changer_tri(&mut self, tri: Tri) {

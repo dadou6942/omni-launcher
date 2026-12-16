@@ -60,6 +60,18 @@ fn correspond(libelle: &str, saisie: &str) -> bool {
         .all(|mot| libelle.contains(&normaliser(mot)))
 }
 
+/// La Grille n'a ni sections, ni pages, ni champ pour renommer : ces commandes
+/// n'y montreraient rien.
+fn a_un_effet_en_grille(action: &Action) -> bool {
+    !matches!(
+        action,
+        Action::AllerSection(_)
+            | Action::Ouvrir(_)
+            | Action::DebuterRenommage(_)
+            | Action::SaisirCle
+    )
+}
+
 #[derive(Default)]
 pub(super) struct EtatPalette {
     saisie: String,
@@ -300,7 +312,7 @@ impl App {
         e.push(entree(
             "Saisir la clé SteamGridDB (Paramètres)",
             "",
-            Action::Ouvrir(Vue::Parametres),
+            Action::SaisirCle,
         ));
         e
     }
@@ -396,6 +408,7 @@ impl App {
     }
 
     fn resultats_palette(&self, saisie: &str) -> Vec<EntreePalette> {
+        let grille = self.mode_tv && !self.style_xmb();
         let mut toutes = self.entrees_du_jeu();
         toutes.extend(self.entrees_generales());
         if !saisie.trim().is_empty() {
@@ -409,6 +422,7 @@ impl App {
         }
         toutes
             .into_iter()
+            .filter(|e| !grille || a_un_effet_en_grille(&e.action))
             .filter(|e| correspond(&e.libelle, saisie))
             .take(RESULTATS_MAX)
             .collect()
@@ -656,6 +670,31 @@ mod tests {
             .libelle
             .strip_suffix(" : lancer")
             .map(str::to_string)
+    }
+
+    #[test]
+    fn en_grille_la_palette_ne_propose_pas_d_entree_morte() {
+        let mut app = app_de_test("palette_grille", config_de_reference());
+        app.bib.config.style_plein_ecran = crate::config::StylePleinEcran::Grille;
+        app.mode_tv = true;
+        app.tv.retrouver_jeu(1);
+        app.executer(Action::Palette, &egui::Context::default());
+        let mortes: Vec<String> = app
+            .resultats_palette("")
+            .into_iter()
+            .filter(|e| {
+                matches!(
+                    e.action,
+                    Action::AllerSection(_)
+                        | Action::Ouvrir(_)
+                        | Action::DebuterRenommage(_)
+                        | Action::SaisirCle
+                )
+            })
+            .map(|e| e.libelle)
+            .collect();
+        assert!(mortes.is_empty(), "{mortes:?}");
+        assert!(!app.resultats_palette("Thème").is_empty());
     }
 
     #[test]

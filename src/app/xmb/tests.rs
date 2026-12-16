@@ -483,3 +483,77 @@ fn une_edition_d_images_sans_page_ne_bloque_pas_le_menu() {
     assert!(app.edition_visuels.is_none());
     assert!(app.interface_libre());
 }
+
+/// Catégorie affichée et page ouverte après une commande de la palette.
+fn destination(nom: &str, action: Action) -> (Categorie, Option<Page>) {
+    let app = xmb_apres_palette(nom, action);
+    (CATEGORIES[app.xmb.categorie], page_courante(&app))
+}
+
+#[test]
+fn aller_a_mene_a_la_categorie_ou_a_la_collection_du_menu() {
+    use Categorie::*;
+    let aller = |nom, section| destination(nom, Action::AllerSection(section));
+    assert_eq!(aller("xmb_va_tout", Section::Tout), (Jeux, None));
+    assert_eq!(aller("xmb_va_recents", Section::Recents), (Recents, None));
+    assert_eq!(aller("xmb_va_favoris", Section::Favoris), (Favoris, None));
+    assert_eq!(
+        aller("xmb_va_coop", Section::Collection("Coop".into())),
+        (Collections, Some(Page::Collection("Coop".into())))
+    );
+    assert_eq!(
+        aller("xmb_va_finir", Section::Intelligente(Intelligente::AFinir)),
+        (Collections, Some(Page::Intelligente(Intelligente::AFinir)))
+    );
+    assert_eq!(
+        destination("xmb_va_stats", Action::Ouvrir(Vue::Statistiques)),
+        (Parametres, Some(Page::Statistiques))
+    );
+    assert_eq!(
+        destination("xmb_va_param", Action::Ouvrir(Vue::Parametres)),
+        (Parametres, None)
+    );
+}
+
+#[test]
+fn la_palette_ouvre_le_navigateur_du_menu_plutot_que_celui_de_windows() {
+    for (nom, action, but) in [
+        ("xmb_nav_ajout", Action::Ajouter, But::Ajouter),
+        ("xmb_nav_scan", Action::Scanner, But::Scanner),
+        ("xmb_nav_export", Action::Exporter, But::Exporter),
+        ("xmb_nav_import", Action::Importer, But::Importer),
+        ("xmb_nav_icone", Action::ChangerIcone(1), But::Icone(1)),
+    ] {
+        let app = xmb_apres_palette(nom, action);
+        assert!(
+            matches!(page_courante(&app), Some(Page::Fichiers(b, _)) if b == but),
+            "{nom}"
+        );
+    }
+}
+
+#[test]
+fn la_palette_saisit_la_cle_et_renomme_un_jeu_au_clavier_virtuel() {
+    let mut app = xmb_apres_palette("xmb_palette_cle", Action::SaisirCle);
+    assert_eq!(page_courante(&app), Some(Page::Images));
+    let clavier = app.xmb.clavier.take().expect("clavier ouvert");
+    assert_eq!(clavier.saisie, Saisie::CleApi);
+
+    let mut app = xmb_apres_palette("xmb_palette_renommer", Action::DebuterRenommage(1));
+    let clavier = app.xmb.clavier.take().expect("clavier ouvert");
+    assert_eq!(clavier.saisie, Saisie::Renommer(1));
+    assert_eq!(clavier.texte, "Cité Néon");
+    assert!(app.renommage.is_none(), "pas de champ invisible du bureau");
+}
+
+#[test]
+fn un_reglage_du_bureau_change_depuis_le_plein_ecran_le_dit() {
+    for (nom, action) in [
+        ("xmb_vue", Action::ChangerAffichage(Affichage::Liste)),
+        ("xmb_barre", Action::BasculerBarre),
+    ] {
+        let app = xmb_apres_palette(nom, action);
+        let n = app.notification.as_ref().expect("un message");
+        assert!(n.texte.contains("au bureau"), "{}", n.texte);
+    }
+}
