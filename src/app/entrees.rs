@@ -173,17 +173,27 @@ impl App {
             self.notifier("Fermez la fenêtre en cours avant de déposer des fichiers.");
             return;
         }
-        let (dossiers, fichiers): (Vec<PathBuf>, Vec<PathBuf>) =
+        let (mut dossiers, fichiers): (Vec<PathBuf>, Vec<PathBuf>) =
             deposes.into_iter().partition(|p| p.is_dir());
-        let exes: Vec<PathBuf> = fichiers
-            .into_iter()
-            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")))
-            .collect();
+        let (exes, mut refuses): (Vec<PathBuf>, Vec<PathBuf>) =
+            fichiers.into_iter().partition(|p| a_l_extension(p, "exe"));
+        if dossiers.len() > 1 {
+            refuses.extend(dossiers.split_off(1));
+        }
+        let mut pris = None;
         if !exes.is_empty() {
             self.ajouter_exes(exes);
+            pris = self.notification.as_ref().map(|n| n.texte.clone());
         }
-        if let Some(d) = dossiers.into_iter().next() {
+        if let Some(d) = dossiers.pop() {
             self.lancer_scan(d, ctx);
+        }
+        if !refuses.is_empty() {
+            let refus = message_de_refus(&refuses);
+            self.notifier(match pris {
+                Some(pris) => format!("{pris} {refus}"),
+                None => refus,
+            });
         }
     }
 
@@ -211,6 +221,40 @@ impl App {
             }
         }
     }
+}
+
+fn a_l_extension(chemin: &std::path::Path, voulue: &str) -> bool {
+    chemin
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(voulue))
+}
+
+/// Dit ce qui, dans un dépôt, n'a pas été pris, et quoi déposer à la place.
+fn message_de_refus(refuses: &[PathBuf]) -> String {
+    const NOMS_AFFICHES: usize = 3;
+    let mut noms: Vec<String> = refuses
+        .iter()
+        .take(NOMS_AFFICHES)
+        .map(|p| {
+            p.file_name()
+                .unwrap_or(p.as_os_str())
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    let reste = refuses.len().saturating_sub(NOMS_AFFICHES);
+    if reste > 0 {
+        noms.push(crate::texte::compte(reste, "autre", "autres"));
+    }
+    let est_raccourci = |p: &PathBuf| a_l_extension(p, "lnk") || a_l_extension(p, "url");
+    let conseil = if refuses.iter().any(est_raccourci) {
+        "un raccourci ne suffit pas, déposez le fichier .exe du jeu"
+    } else if refuses.iter().any(|p| p.is_dir()) {
+        "déposez un dossier à la fois"
+    } else {
+        "déposez des .exe ou un dossier de jeux"
+    };
+    format!("Non pris\u{a0}: {} ({conseil}).", noms.join(", "))
 }
 
 #[cfg(test)]
@@ -393,5 +437,35 @@ mod tests {
         app.dialogue = None;
         app.deposer(vec![exe], &egui::Context::default());
         assert_eq!(app.bib.config.jeux.len(), avant + 1);
+    }
+
+    #[test]
+    fn un_depot_dit_ce_qui_n_a_pas_ete_pris() {
+        let mut app = app_de_test("depot_refus", config_de_reference());
+        let ctx = egui::Context::default();
+        let racine = app.bib.dossiers.racine.clone();
+        let chemins =
+            |noms: &[&str]| -> Vec<PathBuf> { noms.iter().map(|n| racine.join(n)).collect() };
+        let message = |app: &App| app.notification.as_ref().unwrap().texte.clone();
+
+        app.deposer(chemins(&["Hades.lnk"]), &ctx);
+        let texte = message(&app);
+        assert!(texte.contains("Hades.lnk"), "{texte}");
+        assert!(texte.contains("raccourci"), "{texte}");
+
+        // Un jeu pris, un fichier refusé : le message dit les deux.
+        app.deposer(chemins(&["neuf.exe", "notes.txt"]), &ctx);
+        let texte = message(&app);
+        assert!(texte.contains("ajouté"), "{texte}");
+        assert!(texte.contains("notes.txt"), "{texte}");
+
+        // Un seul dossier est parcouru à la fois.
+        for d in ["ssd", "hdd"] {
+            std::fs::create_dir_all(racine.join(d)).unwrap();
+        }
+        app.deposer(chemins(&["ssd", "hdd"]), &ctx);
+        assert!(app.scan.is_some());
+        let texte = message(&app);
+        assert!(texte.contains("hdd") && !texte.contains("ssd"), "{texte}");
     }
 }
