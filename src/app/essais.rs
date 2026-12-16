@@ -48,3 +48,23 @@ pub(super) fn verifier_reference(chemin_relatif: &str, obtenu: &str) {
         "{chemin_relatif} ne correspond plus.\n--- obtenu ---\n{obtenu}"
     );
 }
+
+/// Textes dessinés par une interface, ligne par ligne et dans l'ordre.
+pub(super) fn textes_dessines(mut contenu: impl FnMut(&mut egui::Ui)) -> Vec<String> {
+    fn relever(forme: &egui::Shape, textes: &mut Vec<String>) {
+        match forme {
+            egui::Shape::Text(t) => textes.push(t.galley.text().to_string()),
+            egui::Shape::Vec(formes) => formes.iter().for_each(|f| relever(f, textes)),
+            _ => {}
+        }
+    }
+    let ctx = egui::Context::default();
+    theme::initialiser(&ctx);
+    let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| contenu(ui));
+    sortie.textures_delta.clear();
+    let mut textes = Vec::new();
+    for forme in &sortie.shapes {
+        relever(&forme.shape, &mut textes);
+    }
+    textes
+}

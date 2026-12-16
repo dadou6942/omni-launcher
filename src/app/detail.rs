@@ -163,10 +163,15 @@ impl App {
             });
         });
 
-        if !jeu.notes.is_empty() {
-            ui.add_space(theme::ESPACE_S);
-            ui.label(RichText::new("Notes").strong());
-            ui.label(RichText::new(&jeu.notes).color(p.fg_muted));
+        for (titre, texte) in [
+            ("Notes", &jeu.notes),
+            ("Arguments de lancement", &jeu.arguments),
+        ] {
+            if !texte.is_empty() {
+                ui.add_space(theme::ESPACE_S);
+                ui.label(RichText::new(titre).strong());
+                ui.add(egui::Label::new(RichText::new(texte).color(p.fg_muted)).wrap());
+            }
         }
         ui.add_space(theme::ESPACE_S);
         ui.add(
@@ -277,6 +282,7 @@ fn detail_vide(ui: &mut egui::Ui) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::essais::{app_de_test, config_de_reference, textes_dessines};
     use super::*;
 
     #[test]
@@ -306,5 +312,19 @@ mod tests {
         })
         .textures_delta
         .clear();
+    }
+
+    #[test]
+    fn la_fiche_montre_les_arguments_seulement_s_il_y_en_a() {
+        let mut app = app_de_test("fiche_arguments", config_de_reference());
+        for (id, attendu) in [(1, true), (2, false)] {
+            let jeu = app.bib.jeu(id).unwrap().clone();
+            let textes = textes_dessines(|ui| app.corps_detail(ui, &jeu, &mut Vec::new()));
+            assert!(textes.iter().any(|t| t == &jeu.nom), "{textes:?}");
+            let trouve = textes.iter().any(|t| t.contains("-fenetre"));
+            assert_eq!(trouve, attendu, "{textes:?}");
+            let titre = textes.iter().any(|t| t == "Arguments de lancement");
+            assert_eq!(titre, attendu, "{textes:?}");
+        }
     }
 }
