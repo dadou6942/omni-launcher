@@ -2,6 +2,7 @@
 
 use super::barre::{libelle_affichage, libelle_tri};
 use super::*;
+use crate::texte::sans_accents;
 
 /// Lignes affichées au maximum, le reste s'obtient en précisant la recherche.
 const RESULTATS_MAX: usize = 100;
@@ -35,29 +36,12 @@ fn entree(libelle: impl Into<String>, raccourci: &'static str, action: Action) -
     }
 }
 
-/// Minuscules sans accents, pour comparer ce que l'utilisateur tape.
-fn normaliser(texte: &str) -> String {
-    texte
-        .to_lowercase()
-        .chars()
-        .map(|c| match c {
-            'à' | 'â' | 'ä' => 'a',
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'î' | 'ï' => 'i',
-            'ô' | 'ö' => 'o',
-            'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            autre => autre,
-        })
-        .collect()
-}
-
 /// `true` si tous les mots de la saisie figurent dans le libellé.
 fn correspond(libelle: &str, saisie: &str) -> bool {
-    let libelle = normaliser(libelle);
+    let libelle = sans_accents(libelle);
     saisie
         .split_whitespace()
-        .all(|mot| libelle.contains(&normaliser(mot)))
+        .all(|mot| libelle.contains(&sans_accents(mot)))
 }
 
 /// La Grille n'a ni sections, ni pages, ni champ pour renommer : ces commandes

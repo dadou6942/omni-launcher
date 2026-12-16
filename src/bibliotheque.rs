@@ -12,6 +12,7 @@ use crate::journal;
 use crate::partie::Cible;
 use crate::platform;
 use crate::scan::{self, Candidat};
+use crate::texte::sans_accents;
 use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
@@ -232,7 +233,7 @@ impl Bibliotheque {
         let termes: Vec<String> = filtre
             .recherche
             .split_whitespace()
-            .map(str::to_lowercase)
+            .map(sans_accents)
             .collect();
 
         let maintenant = maintenant();
@@ -710,18 +711,18 @@ fn cle_normalisee(p: &Path) -> String {
     cle_chemin(&propre).trim_end_matches('\\').to_string()
 }
 
-/// `true` si chaque terme (déjà en minuscules) figure dans le nom ou un tag.
+/// `true` si chaque terme (déjà sans accents) figure dans le nom ou un tag.
 fn correspond_a_la_recherche(jeu: &Jeu, termes: &[String]) -> bool {
     if termes.is_empty() {
         return true;
     }
-    let nom = jeu.nom.to_lowercase();
+    let nom = sans_accents(&jeu.nom);
     termes.iter().all(|t| {
         nom.contains(t.as_str())
             || jeu
                 .tags
                 .iter()
-                .any(|g| g.to_lowercase().contains(t.as_str()))
+                .any(|g| sans_accents(g).contains(t.as_str()))
     })
 }
 
@@ -1254,6 +1255,28 @@ mod tests {
         assert_eq!(b.lancer(1, false).err(), Some(ErreurLancement::Introuvable));
         assert!(b.manquants.contains(&1));
         assert_eq!(b.lancer(99, false).err(), Some(ErreurLancement::JeuInconnu));
+    }
+
+    #[test]
+    fn la_recherche_ignore_les_accents_dans_les_deux_sens() {
+        let mut b = bib_test(
+            "accents",
+            &[
+                ("Pokémon Été", Statut::Aucun, false, None),
+                ("Foret perdue", Statut::Aucun, false, None),
+            ],
+        );
+        b.config.jeu_mut(2).unwrap().ajouter_tag("Rétro");
+        let trouver = |recherche: &str| {
+            b.lister(Filtre {
+                section: &Section::Tout,
+                recherche,
+                statut: None,
+            })
+        };
+        assert_eq!(trouver("pokemon ete"), [1]);
+        assert_eq!(trouver("Forêt"), [2]);
+        assert_eq!(trouver("retro"), [2]);
     }
 
     #[test]
