@@ -631,6 +631,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.fermer_dialogue(); // Des notes en cours de saisie sont gardées.
         self.enregistrer_parties_en_cours();
         self.oublier_retraits();
         if self.lot_visuels.is_some() {

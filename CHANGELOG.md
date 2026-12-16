@@ -31,6 +31,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Palette en plein écran : les commandes « nom du jeu : … » portent sur le jeu affiché, plus sur celui sélectionné au bureau.
 - Palette au menu XMB : « Aller à », les collections, les statistiques, les paramètres, la clé SteamGridDB, renommer un jeu, ajouter, scanner, exporter et importer mènent à la page du menu. En Grille, les commandes sans effet ne sont plus proposées.
 - Menu XMB : Échap ou B, hors de toute page, propose de revenir au bureau ou de quitter. L'aide en bas de l'écran l'indique.
+- Statut et notes : Échap ou un clic à côté enregistre ce qui a été tapé. « Annuler » ferme sans enregistrer.
 
 ### Ajouté
 

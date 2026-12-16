@@ -228,12 +228,27 @@ impl App {
     /// Ferme la boîte de dialogue sans choisir (Échap, B, clic à côté).
     /// Pour un jeu introuvable cela vaut « Plus tard » : sinon la boîte du jeu
     /// suivant s'ouvrirait aussitôt, autant de fois que de jeux manquants.
+    /// Des notes tapées sont enregistrées : « Annuler » est là pour les jeter.
     pub(super) fn fermer_dialogue(&mut self) {
         if matches!(self.dialogue, Some(Dialogue::Introuvable(_))) {
             self.reporter_introuvables();
-        } else {
-            self.dialogue = None;
+        } else if let Some(Dialogue::Notes { id, statut, texte }) = self.dialogue.take() {
+            self.enregistrer_notes(id, statut, &texte);
         }
+    }
+
+    /// Enregistre le statut et les notes d'un jeu, et le dit s'ils ont changé.
+    pub(super) fn enregistrer_notes(&mut self, id: u64, statut: Statut, notes: &str) {
+        let avant = self.bib.jeu(id).map(|j| (j.statut, j.notes.clone()));
+        self.bib.definir_statut(id, statut);
+        self.bib.definir_notes(id, notes);
+        let Some(j) = self.bib.jeu(id) else { return };
+        if avant == Some((j.statut, j.notes.clone())) {
+            return;
+        }
+        let message = format!("Statut et notes de «\u{a0}{}\u{a0}» enregistrés.", j.nom);
+        self.sauver();
+        self.notifier(message);
     }
 
     fn proposer_retrait_introuvables(&mut self) {

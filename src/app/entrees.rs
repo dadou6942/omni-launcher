@@ -29,6 +29,10 @@ impl App {
         if self.mode_tv {
             self.sortir_pages();
         }
+        // Le menu plein écran n'a pas de boîte « Statut et notes ».
+        if matches!(self.dialogue, Some(Dialogue::Notes { .. })) {
+            self.fermer_dialogue();
+        }
         self.mode_tv = !self.mode_tv;
         self.renommage = None;
         self.palette = None;

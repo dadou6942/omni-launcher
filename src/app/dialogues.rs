@@ -419,14 +419,16 @@ fn dialogue_notes(
     ui.horizontal(|ui| {
         if ui.button("Enregistrer").clicked() {
             let (s, t) = (*statut, texte.clone());
-            issue.action = Some(Box::new(move |app, _| {
-                app.bib.definir_statut(id, s);
-                app.bib.definir_notes(id, &t);
-                app.sauver();
-            }));
+            issue.action = Some(Box::new(move |app, _| app.enregistrer_notes(id, s, &t)));
         }
-        if ui.button("Annuler").clicked() {
-            issue.fermer = true;
+        if ui
+            .button("Annuler")
+            .on_hover_text("Ferme sans enregistrer")
+            .clicked()
+        {
+            // Une action ferme la boîte sans passer par `fermer_dialogue`, qui
+            // enregistrerait.
+            issue.action = Some(Box::new(|_, _| {}));
         }
     });
 }

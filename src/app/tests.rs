@@ -644,3 +644,46 @@ fn l_echelle_automatique_se_stabilise_sur_la_taille_de_l_ecran() {
         );
     }
 }
+
+/// Une app dont la boîte « Statut et notes » du jeu 1 contient une saisie.
+fn app_avec_notes_tapees(nom: &str) -> App {
+    let mut app = app_de_test(nom, config_de_reference());
+    app.dialogue = Some(Dialogue::Notes {
+        id: 1,
+        statut: Statut::Termine,
+        texte: "Code du coffre : 4512".into(),
+    });
+    app
+}
+
+#[test]
+fn fermer_les_notes_les_enregistre() {
+    let mut app = app_avec_notes_tapees("notes_fermees");
+    app.fermer_dialogue();
+    assert!(app.dialogue.is_none());
+    let jeu = app.bib.jeu(1).unwrap();
+    assert_eq!(jeu.notes, "Code du coffre : 4512");
+    assert_eq!(jeu.statut, Statut::Termine);
+    let ecrit = std::fs::read_to_string(&app.bib.dossiers.config).unwrap_or_default();
+    assert!(ecrit.contains("Code du coffre"), "écrit sur le disque");
+    assert!(app.notification.is_some(), "l'enregistrement est dit");
+}
+
+#[test]
+fn les_notes_survivent_a_la_fermeture_du_launcher_et_au_plein_ecran() {
+    let mut app = app_avec_notes_tapees("notes_sortie");
+    eframe::App::on_exit(&mut app, None);
+    assert_eq!(app.bib.jeu(1).unwrap().notes, "Code du coffre : 4512");
+
+    let mut app = app_avec_notes_tapees("notes_plein_ecran");
+    app.basculer_mode_tv(&egui::Context::default());
+    assert_eq!(app.bib.jeu(1).unwrap().notes, "Code du coffre : 4512");
+}
+
+#[test]
+fn fermer_des_notes_inchangees_ne_dit_rien() {
+    let mut app = app_de_test("notes_inchangees", config_de_reference());
+    app.executer(Action::EditerNotes(1), &egui::Context::default());
+    app.fermer_dialogue();
+    assert!(app.notification.is_none());
+}
