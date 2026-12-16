@@ -45,6 +45,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Revue d'un scan au menu XMB : « Importer » n'agit plus quand rien n'est coché.
 - Scan : les exécutables laissés décochés à l'import ne reviennent plus cochés ; ils restent consultables dans « Fichiers ignorés ». Un jeu déjà là par un autre de ses exécutables n'est plus proposé en double.
 - Glisser-déposer : un message dit ce qui n'a pas été pris (raccourci, autre fichier, dossiers en trop) et quoi déposer à la place.
+- Entrée ne lance plus le jeu sélectionné depuis Paramètres ou Statistiques.
 
 ### Ajouté
 

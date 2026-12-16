@@ -48,9 +48,13 @@ impl App {
         }
     }
 
-    /// Le jeu sélectionné, seulement s'il est encore affiché : une recherche ou
-    /// un filtre peut le masquer, et Entrée ne doit pas lancer un jeu invisible.
+    /// Le jeu sélectionné, seulement s'il est encore affiché : une recherche, un
+    /// filtre ou une autre vue peut le masquer, et Entrée ne doit pas lancer un
+    /// jeu invisible.
     fn jeu_a_lancer_avec_entree(&self) -> Option<u64> {
+        if self.vue != Vue::Bibliotheque {
+            return None;
+        }
         let id = self.selection?;
         self.ids_visibles().contains(&id).then_some(id)
     }
@@ -467,5 +471,33 @@ mod tests {
         assert!(app.scan.is_some());
         let texte = message(&app);
         assert!(texte.contains("hdd") && !texte.contains("ssd"), "{texte}");
+    }
+
+    #[test]
+    fn entree_ne_lance_rien_hors_de_la_bibliotheque() {
+        let mut app = app_de_test("entree_autre_vue", config_de_reference());
+        let ctx = egui::Context::default();
+        app.selection = Some(1);
+        for (vue, lance) in [
+            (Vue::Parametres, false),
+            (Vue::Statistiques, false),
+            (Vue::Bibliotheque, true),
+        ] {
+            app.vue = vue;
+            let (_, actions) = image_avec(&ctx, &mut app, vec![touche(Key::Enter, false)]);
+            let lancements = actions.iter().filter(|a| matches!(a, Action::Lancer(_)));
+            assert_eq!(lancements.count(), usize::from(lance), "{actions:?}");
+            image_avec(&ctx, &mut app, vec![relachement(Key::Enter)]);
+        }
+    }
+
+    fn relachement(key: Key) -> egui::Event {
+        egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: false,
+            repeat: false,
+            modifiers: egui::Modifiers::default(),
+        }
     }
 }
