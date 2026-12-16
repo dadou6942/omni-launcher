@@ -292,7 +292,7 @@ impl EtatXmb {
 
 impl App {
     pub(super) fn style_xmb(&self) -> bool {
-        self.bib.config.style_plein_ecran == StylePleinEcran::Xmb
+        self.bib.config.style_plein_ecran == StylePleinEcran::Xmb || self.tv.menu_ouvert()
     }
 
     fn son(&self, son: Son) {
@@ -514,6 +514,8 @@ impl App {
             Commande::Retour => {
                 if a_pile {
                     self.fermer_page();
+                } else if self.tv.menu_ouvert() {
+                    self.fermer_menu_grille();
                 } else {
                     self.xmb.ouvrir(Page::Quitter);
                 }

@@ -1,6 +1,7 @@
 //! Mode plein écran, pensé pour la manette (ou les flèches du clavier) :
 //! grandes tuiles, une sélection, des filtres qu'on fait défiler avec LB/RB.
 
+use super::xmb::Categorie;
 use super::*;
 
 const ECART: f32 = 22.0;
@@ -19,6 +20,9 @@ pub(super) struct EtatTv {
     defiler: bool,
     /// Hauteur du panneau de détails en bas, que la notification doit dépasser.
     pub(super) hauteur_bas: f32,
+    /// Menu XMB ouvert par-dessus la grille, pour ce qu'elle ne propose pas :
+    /// ajouter, scanner, régler.
+    menu: bool,
 }
 
 impl EtatTv {
@@ -28,6 +32,12 @@ impl EtatTv {
 
     pub(super) fn entrer(&mut self) {
         self.defiler = true;
+        self.menu = false;
+    }
+
+    /// Le menu XMB remplace la grille pour l'instant.
+    pub(super) fn menu_ouvert(&self) -> bool {
+        self.menu
     }
 
     /// Replace la sélection sur un jeu, à la fin d'une partie.
@@ -223,6 +233,8 @@ impl App {
             Commande::Valider => {
                 if let Some(&id) = ids.get(i) {
                     actions.push(Action::Lancer(id));
+                } else if self.bib.config.jeux.is_empty() {
+                    self.ouvrir_menu_grille(Categorie::Jeux);
                 }
             }
             Commande::Options => {
@@ -247,9 +259,24 @@ impl App {
                 self.tv.selection = self.ids_tv().first().copied();
                 self.tv.defiler = true;
             }
-            Commande::Retour | Commande::Parametres => self.basculer_mode_tv(ctx),
+            Commande::Parametres => self.ouvrir_menu_grille(Categorie::Parametres),
+            Commande::Retour => self.basculer_mode_tv(ctx),
             Commande::Recherche | Commande::BasculerPleinEcran => {}
         }
+    }
+
+    /// Ouvre le menu XMB par-dessus la grille, sans toucher au style choisi.
+    fn ouvrir_menu_grille(&mut self, categorie: Categorie) {
+        self.tv.menu = true;
+        self.xmb.reveiller();
+        self.ouvrir_categorie(categorie);
+    }
+
+    /// Revient du menu XMB à la grille.
+    pub(super) fn fermer_menu_grille(&mut self) {
+        self.sortir_pages();
+        self.tv.menu = false;
+        self.tv.defiler = true;
     }
 
     /// Retour en Grille quand une fenêtre est ouverte : ferme la boîte de
@@ -356,19 +383,41 @@ impl App {
         });
     }
 
+    /// Ce qu'affiche une grille sans jeu : pourquoi, puis comment en sortir.
+    fn textes_grille_vide(&self) -> (&'static str, String) {
+        let famille = self.famille_glyphes();
+        if self.bib.config.jeux.is_empty() {
+            let valider = crate::manette::noms_boutons(famille).valider;
+            let suite = format!("{valider} ouvre le menu pour ajouter des jeux.");
+            return ("Aucun jeu dans la bibliothèque", suite);
+        }
+        let (gauche, droite) = crate::manette::noms_gachettes(famille);
+        let suite = format!("{gauche} et {droite} changent de filtre.");
+        ("Aucun jeu dans ce filtre", suite)
+    }
+
+    /// Boutons utiles en grille, de gauche à droite.
+    fn aides_grille(&self) -> Vec<(&'static str, &'static str)> {
+        let noms = crate::manette::noms_boutons(self.famille_glyphes());
+        let mut aides = Vec::new();
+        if self.tv.selection.is_some() {
+            aides.extend([(noms.valider, "Lancer"), (noms.options, "Favori")]);
+        }
+        aides.extend([(noms.menu, "Menu"), (noms.retour, "Quitter le plein écran")]);
+        aides
+    }
+
     fn tv_grille(&mut self, ui: &mut egui::Ui, ids: &[u64], actions: &mut Vec<Action>) {
         let p = theme::p();
         if ids.is_empty() {
             ui.vertical_centered(|ui| {
                 ui.add_space(ui.available_height() * 0.3);
-                let texte = if self.bib.config.jeux.is_empty() {
-                    "Aucun jeu dans la bibliothèque."
-                } else {
-                    "Aucun jeu dans ce filtre."
-                };
+                let (constat, suite) = self.textes_grille_vide();
+                ui.label(RichText::new(constat).size(theme::POLICE_XMB).color(p.fg));
+                ui.add_space(theme::ESPACE_S);
                 ui.label(
-                    RichText::new(texte)
-                        .size(theme::POLICE_XMB)
+                    RichText::new(suite)
+                        .size(theme::POLICE_SECTION)
                         .color(p.fg_muted),
                 );
             });
@@ -539,28 +588,8 @@ impl App {
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // Affichées de droite à gauche.
-                let aides: [(&str, &str); 3] = if self.manette_connectee.is_some() {
-                    match self.famille_glyphes() {
-                        Some(crate::manette::FamilleManette::PlayStation) => [
-                            ("Rond", "Quitter le plein écran"),
-                            ("Triangle", "Favori"),
-                            ("Croix", "Lancer"),
-                        ],
-                        _ => [
-                            ("B", "Quitter le plein écran"),
-                            ("Y", "Favori"),
-                            ("A", "Lancer"),
-                        ],
-                    }
-                } else {
-                    [
-                        ("Échap", "Quitter le plein écran"),
-                        ("F", "Favori"),
-                        ("Entrée", "Lancer"),
-                    ]
-                };
-                for (touche, texte) in aides {
+                // Dessinées de droite à gauche.
+                for (touche, texte) in self.aides_grille().into_iter().rev() {
                     ui.label(RichText::new(texte).color(p.fg));
                     badge(ui, touche);
                     ui.add_space(14.0);
@@ -808,6 +837,56 @@ mod tests {
         // Échap reste le moyen de sortir.
         let commandes = commandes_pendant_une_saisie(&mut app, Key::Escape);
         assert_eq!(commandes, [Commande::Retour]);
+    }
+
+    /// Une app en plein écran, style Grille.
+    fn app_en_grille(nom: &str, config: Config) -> App {
+        let mut app = app_de_test(nom, config);
+        app.bib.config.style_plein_ecran = StylePleinEcran::Grille;
+        app.mode_tv = true;
+        app
+    }
+
+    #[test]
+    fn la_grille_ouvre_le_menu_puis_y_revient_sans_changer_de_style() {
+        let ctx = egui::Context::default();
+        let mut app = app_en_grille("tv_menu", config_de_reference());
+        assert!(app.aides_grille().iter().any(|(_, t)| *t == "Menu"));
+
+        app.commande_tv(Commande::Parametres, &ctx, &mut Vec::new());
+        assert!(app.mode_tv && app.style_xmb(), "le menu remplace la grille");
+        assert_eq!(app.bib.config.style_plein_ecran, StylePleinEcran::Grille);
+
+        app.commande_tv(Commande::Retour, &ctx, &mut Vec::new());
+        assert!(app.mode_tv && !app.style_xmb(), "retour à la grille");
+    }
+
+    #[test]
+    fn quitter_le_plein_ecran_ou_choisir_la_grille_ferme_le_menu() {
+        let ctx = egui::Context::default();
+        let mut app = app_en_grille("tv_menu_ferme", config_de_reference());
+        app.commande_tv(Commande::Parametres, &ctx, &mut Vec::new());
+        app.basculer_mode_tv(&ctx);
+        app.basculer_mode_tv(&ctx);
+        assert!(!app.style_xmb(), "le plein écran rouvre sur la grille");
+
+        app.commande_tv(Commande::Parametres, &ctx, &mut Vec::new());
+        app.appliquer_parametre(Parametre::Style(StylePleinEcran::Grille), &ctx);
+        assert!(!app.style_xmb());
+    }
+
+    #[test]
+    fn grille_vide_valider_mene_a_l_ajout_d_un_jeu() {
+        let ctx = egui::Context::default();
+        let mut app = app_en_grille("tv_vide", Config::default());
+        let (_, suite) = app.textes_grille_vide();
+        assert!(suite.contains("Entrée"), "{suite}");
+        let aides: Vec<&str> = app.aides_grille().into_iter().map(|(_, t)| t).collect();
+        assert!(!aides.contains(&"Favori"), "{aides:?}");
+
+        app.commande_tv(Commande::Valider, &ctx, &mut Vec::new());
+        assert!(app.style_xmb(), "le menu propose d'ajouter un jeu");
+        assert_eq!(app.xmb.position().0, 0, "catégorie Jeux");
     }
 
     #[test]

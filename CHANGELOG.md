@@ -16,6 +16,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 ### Modifié
 
 - Menu XMB : une confirmation s'ouvre sur « Annuler ». Un appui de trop ne retire et ne supprime plus rien.
+- Grille plein écran : le bouton Menu (P au clavier) ouvre le menu XMB, et Retour ramène à la grille. Une grille vide explique quoi faire.
 
 ### Corrigé
 

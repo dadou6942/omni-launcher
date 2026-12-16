@@ -54,6 +54,28 @@ pub fn noms_gachettes(famille: Option<FamilleManette>) -> (&'static str, &'stati
     }
 }
 
+/// Noms des boutons du plein écran : touches du clavier, ou boutons de la manette.
+pub struct NomsBoutons {
+    pub valider: &'static str,
+    pub retour: &'static str,
+    pub options: &'static str,
+    pub menu: &'static str,
+}
+
+pub fn noms_boutons(famille: Option<FamilleManette>) -> NomsBoutons {
+    let (valider, retour, options, menu) = match famille {
+        None => ("Entrée", "Échap", "F", "P"),
+        Some(FamilleManette::Xbox) => ("A", "B", "Y", "Menu"),
+        Some(FamilleManette::PlayStation) => ("Croix", "Rond", "Triangle", "Options"),
+    };
+    NomsBoutons {
+        valider,
+        retour,
+        options,
+        menu,
+    }
+}
+
 const VENDEUR_SONY: u16 = 0x054c;
 
 /// Sans information sur le fabricant, on suppose une manette de type Xbox.

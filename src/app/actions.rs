@@ -595,7 +595,7 @@ impl App {
         if !self.mode_tv {
             return self.ids_visibles();
         }
-        if self.bib.config.style_plein_ecran == crate::config::StylePleinEcran::Grille {
+        if !self.style_xmb() {
             return self.ids_tv();
         }
         self.bib.lister(crate::bibliotheque::Filtre {

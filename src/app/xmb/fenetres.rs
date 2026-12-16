@@ -81,6 +81,11 @@ impl App {
         None
     }
 
+    /// Affiche une catégorie du menu, sans page ouverte.
+    pub(in crate::app) fn ouvrir_categorie(&mut self, categorie: Categorie) {
+        self.aller_a(categorie, None);
+    }
+
     fn aller_a_la_section(&mut self, section: Section) {
         match section {
             Section::Tout => self.aller_a(Categorie::Jeux, None),

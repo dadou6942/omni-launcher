@@ -123,7 +123,12 @@ impl App {
             Parametre::Basculer(r) => self.basculer_reglage(r),
             Parametre::Accent(couleur) => self.definir_accent(couleur, ctx),
             Parametre::TailleTuile(t) => self.regler(|c| c.taille_tuile = t),
-            Parametre::Style(s) => self.regler(|c| c.style_plein_ecran = s),
+            Parametre::Style(s) => {
+                self.regler(|c| c.style_plein_ecran = s);
+                if self.tv.menu_ouvert() {
+                    self.fermer_menu_grille();
+                }
+            }
             Parametre::Glyphes(g) => self.regler(|c| c.glyphes = g),
         }
     }

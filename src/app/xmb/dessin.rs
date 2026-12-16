@@ -332,7 +332,12 @@ impl App {
             aides.push((Bouton::Y, "Options"));
         }
         aides.push((Bouton::X, "Recherche"));
-        aides.push((Bouton::B, if a_la_racine { "Quitter" } else { "Retour" }));
+        let retour = match a_la_racine {
+            true if self.tv.menu_ouvert() => "Retour à la grille",
+            true => "Quitter",
+            false => "Retour",
+        };
+        aides.push((Bouton::B, retour));
         aides.push((Bouton::Gachettes, "Catégories"));
         if est_jeu {
             aides.push((Bouton::Direction, "Défiler"));
