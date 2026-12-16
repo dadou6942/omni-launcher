@@ -6,6 +6,8 @@ use super::*;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum IssueRevue {
     Continuer,
+    /// Revenir à la liste après avoir failli fermer.
+    Reprendre,
     Importer,
     Fermer,
 }
@@ -13,22 +15,31 @@ enum IssueRevue {
 impl App {
     pub(super) fn fenetre_revue(&mut self, ctx: &egui::Context) {
         let Some(revue) = &mut self.revue else { return };
-        let issue = egui::Modal::new(egui::Id::unique("revue"))
-            .show(ctx, |ui| {
-                ui.set_width(720.0f32.min(ctx.content_rect().width() - 60.0));
-                entete(ui, &mut revue.candidats);
-                ui.separator();
-                let hauteur = (ctx.content_rect().height() - 260.0).max(160.0);
-                egui::ScrollArea::vertical()
-                    .max_height(hauteur)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| lignes(ui, &mut revue.candidats));
-                ui.separator();
+        let fenetre = egui::Modal::new(egui::Id::unique("revue")).show(ctx, |ui| {
+            ui.set_width(720.0f32.min(ctx.content_rect().width() - 60.0));
+            entete(ui, &mut revue.candidats);
+            ui.separator();
+            let hauteur = (ctx.content_rect().height() - 260.0).max(160.0);
+            egui::ScrollArea::vertical()
+                .max_height(hauteur)
+                .auto_shrink([false, true])
+                .show(ui, |ui| lignes(ui, &mut revue.candidats));
+            ui.separator();
+            if revue.fermeture_demandee {
+                pied_fermeture(ui)
+            } else {
                 pied(ui, &revue.candidats)
-            })
-            .inner;
-        match issue {
+            }
+        });
+        // Un clic à côté ne ferme pas : la liste a pu demander du travail.
+        let echap = fenetre.should_close() && !fenetre.backdrop_response.clicked();
+        if echap {
+            self.quitter_revue();
+            return;
+        }
+        match fenetre.inner {
             IssueRevue::Continuer => {}
+            IssueRevue::Reprendre => revue.fermeture_demandee = false,
             IssueRevue::Importer => {
                 let candidats = self.revue.take().map(|r| r.candidats).unwrap_or_default();
                 self.importer_revue(candidats, ctx);
@@ -36,6 +47,34 @@ impl App {
             IssueRevue::Fermer => self.revue = None,
         }
     }
+
+    /// Échap au bureau, Retour en Grille : ferme la revue, en demandant d'abord
+    /// si des noms corrigés seraient perdus.
+    pub(super) fn quitter_revue(&mut self) {
+        let Some(revue) = &mut self.revue else { return };
+        if revue.fermeture_demandee {
+            revue.fermeture_demandee = false;
+        } else if revue.noms_corriges() {
+            revue.fermeture_demandee = true;
+        } else {
+            self.revue = None;
+        }
+    }
+}
+
+/// Remplace les boutons quand fermer perdrait des noms corrigés.
+fn pied_fermeture(ui: &mut egui::Ui) -> IssueRevue {
+    ui.horizontal(|ui| {
+        ui.label("Fermer sans importer\u{a0}? Les noms corrigés seront perdus.");
+        if ui.button("Continuer la revue").clicked() {
+            return IssueRevue::Reprendre;
+        }
+        if ui.button("Fermer").clicked() {
+            return IssueRevue::Fermer;
+        }
+        IssueRevue::Continuer
+    })
+    .inner
 }
 
 fn entete(ui: &mut egui::Ui, candidats: &mut [Candidat]) {
@@ -129,4 +168,66 @@ fn pied(ui: &mut egui::Ui, candidats: &[Candidat]) -> IssueRevue {
         IssueRevue::Continuer
     })
     .inner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::essais::{app_de_test, config_de_reference};
+    use super::*;
+
+    /// Dessine la fenêtre, puis appuie sur Échap.
+    fn apres_echap(app: &mut App) {
+        let ctx = egui::Context::default();
+        theme::initialiser(&ctx);
+        let echap = egui::Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::default(),
+        };
+        for events in [vec![], vec![echap], vec![]] {
+            let entree = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            ctx.run_ui(entree, |ui| app.fenetre_revue(ui.ctx()))
+                .textures_delta
+                .clear();
+        }
+    }
+
+    fn app_en_revue(nom: &str) -> App {
+        let mut app = app_de_test(nom, config_de_reference());
+        app.revue = Some(Revue::nouvelle(vec![Candidat {
+            exe: PathBuf::from("C:/Jeux/Neuf/neuf.exe"),
+            nom: "Neuf".into(),
+            cible_suppression: PathBuf::from("C:/Jeux/Neuf"),
+            coche: true,
+            groupe: "Neuf".into(),
+            doublon: false,
+            ignore: false,
+        }]));
+        app
+    }
+
+    #[test]
+    fn echap_ferme_les_jeux_trouves() {
+        let mut app = app_en_revue("revue_echap");
+        apres_echap(&mut app);
+        assert!(app.revue.is_none());
+    }
+
+    #[test]
+    fn echap_demande_avant_de_perdre_des_noms_corriges() {
+        let mut app = app_en_revue("revue_echap_noms");
+        app.revue.as_mut().unwrap().candidats[0].nom = "Mon nom".into();
+        apres_echap(&mut app);
+        let revue = app.revue.as_ref().expect("la fenêtre reste");
+        assert!(revue.fermeture_demandee);
+        assert_eq!(revue.candidats[0].nom, "Mon nom");
+        // Un second Échap revient à la revue plutôt que de tout perdre.
+        apres_echap(&mut app);
+        assert!(!app.revue.as_ref().unwrap().fermeture_demandee);
+    }
 }

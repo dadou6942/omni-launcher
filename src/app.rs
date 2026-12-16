@@ -239,6 +239,25 @@ struct ScanEnCours {
 
 struct Revue {
     candidats: Vec<Candidat>,
+    /// Noms proposés par le scan, pour reconnaître ceux qui ont été corrigés.
+    noms_proposes: Vec<String>,
+    /// La fenêtre demande avant de perdre des noms corrigés.
+    fermeture_demandee: bool,
+}
+
+impl Revue {
+    fn nouvelle(candidats: Vec<Candidat>) -> Self {
+        Self {
+            noms_proposes: candidats.iter().map(|c| c.nom.clone()).collect(),
+            candidats,
+            fermeture_demandee: false,
+        }
+    }
+
+    fn noms_corriges(&self) -> bool {
+        let noms = self.candidats.iter().map(|c| &c.nom);
+        noms.ne(&self.noms_proposes)
+    }
 }
 
 struct Renommage {

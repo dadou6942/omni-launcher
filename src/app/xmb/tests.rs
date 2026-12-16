@@ -133,17 +133,15 @@ fn un_jeu_introuvable_propose_d_abord_de_le_localiser() {
 fn b_sur_la_revue_mene_d_abord_a_annuler_puis_annule() {
     let mut app = app_de_test("xmb_revue_retour", config_de_reference());
     app.mode_tv = true;
-    app.revue = Some(Revue {
-        candidats: vec![Candidat {
-            exe: PathBuf::from("C:/absent/neuf/neuf.exe"),
-            nom: "Neuf".into(),
-            cible_suppression: PathBuf::from("C:/absent/neuf"),
-            coche: true,
-            groupe: "Neuf".into(),
-            doublon: false,
-            ignore: false,
-        }],
-    });
+    app.revue = Some(Revue::nouvelle(vec![Candidat {
+        exe: PathBuf::from("C:/absent/neuf/neuf.exe"),
+        nom: "Neuf".into(),
+        cible_suppression: PathBuf::from("C:/absent/neuf"),
+        coche: true,
+        groupe: "Neuf".into(),
+        doublon: false,
+        ignore: false,
+    }]));
     let ctx = egui::Context::default();
     let mut actions = Vec::new();
     app.commande_xmb(Commande::Retour, &ctx, &mut actions);
@@ -158,17 +156,15 @@ fn les_reperes_de_position_suivent_les_listes_qu_ils_decrivent() {
     assert_eq!(CATEGORIES[INDEX_PARAMETRES], Categorie::Parametres);
 
     let mut app = app_de_test("xmb_reperes", config_de_reference());
-    app.revue = Some(Revue {
-        candidats: vec![Candidat {
-            exe: PathBuf::from("C:/absent/neuf/neuf.exe"),
-            nom: "Neuf".into(),
-            cible_suppression: PathBuf::from("C:/absent/neuf"),
-            coche: true,
-            groupe: "Neuf".into(),
-            doublon: false,
-            ignore: false,
-        }],
-    });
+    app.revue = Some(Revue::nouvelle(vec![Candidat {
+        exe: PathBuf::from("C:/absent/neuf/neuf.exe"),
+        nom: "Neuf".into(),
+        cible_suppression: PathBuf::from("C:/absent/neuf"),
+        coche: true,
+        groupe: "Neuf".into(),
+        doublon: false,
+        ignore: false,
+    }]));
     let elements = app.elements_revue();
     assert_eq!(elements.len(), ACTIONS_REVUE + 1);
     assert!(matches!(
@@ -657,9 +653,10 @@ fn app_en_revue(nom: &str) -> App {
         doublon: false,
         ignore: false,
     };
-    app.revue = Some(Revue {
-        candidats: vec![candidat("Hades.exe", true), candidat("HadesVK.exe", false)],
-    });
+    app.revue = Some(Revue::nouvelle(vec![
+        candidat("Hades.exe", true),
+        candidat("HadesVK.exe", false),
+    ]));
     app.synchroniser_xmb();
     app
 }

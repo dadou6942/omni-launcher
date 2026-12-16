@@ -139,7 +139,7 @@ impl App {
     fn presenter_scan(&mut self, candidats: Vec<Candidat>) {
         let candidats = self.bib.reconnaitre_ecartes(candidats);
         if candidats.iter().any(|c| c.coche) {
-            self.revue = Some(Revue { candidats });
+            self.revue = Some(Revue::nouvelle(candidats));
             return;
         }
         let (jeux, ignores): (Vec<_>, Vec<_>) = candidats.into_iter().partition(|c| c.doublon);
@@ -162,7 +162,7 @@ impl App {
         if candidats.is_empty() {
             self.notifier("Aucun fichier ignoré au dernier scan.");
         } else {
-            self.revue = Some(Revue { candidats });
+            self.revue = Some(Revue::nouvelle(candidats));
         }
     }
 

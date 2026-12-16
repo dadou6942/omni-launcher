@@ -49,6 +49,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Entrée ne lance plus le jeu sélectionné depuis Paramètres ou Statistiques.
 - Couleur d'accent : une couleur trop pâle (ou trop sombre) pour le thème choisi est ajustée juste assez pour rester lisible.
 - Astuces et README : options, recherche et catégories décrites telles qu'elles sont dans la Grille, et ce qui part vraiment à la corbeille.
+- « Jeux trouvés » se ferme avec Échap, en demandant d'abord si des noms ont été corrigés.
 
 ### Ajouté
 

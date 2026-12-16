@@ -306,7 +306,7 @@ impl App {
         if self.dialogue.is_some() {
             self.fermer_dialogue();
         } else if self.revue.is_some() {
-            self.revue = None;
+            self.quitter_revue();
         } else if self.edition_visuels.as_ref().is_some_and(|e| !e.occupe()) {
             self.edition_visuels = None;
         } else {
