@@ -10,6 +10,17 @@ const LARGEUR_GRILLE_MIN: f32 = 420.0;
 const TAILLE_ICONE_VIDE: f32 = 40.0;
 const HAUTEUR_ACTION: f32 = theme::CIBLE_MIN;
 const HAUTEUR_CHIFFRE: f32 = 58.0;
+const MARGE_CHIFFRE: f32 = theme::ESPACE_S;
+
+/// Part de la largeur de chaque tuile : « il y a 11 mois » demande plus de
+/// place qu'un nombre de lancements.
+const PARTS_CHIFFRES: [f32; 3] = [0.32, 0.27, 0.41];
+
+/// Largeur des tuiles « temps de jeu », « lancements » et « dernière partie ».
+fn largeurs_chiffres(total: f32) -> [f32; 3] {
+    let place = total - 2.0 * theme::ESPACE_S;
+    PARTS_CHIFFRES.map(|part| part * place)
+}
 
 /// Trois petites tuiles : temps de jeu, lancements, dernière partie.
 fn chiffres_jeu(ui: &mut egui::Ui, jeu: &Jeu) {
@@ -27,15 +38,15 @@ fn chiffres_jeu(ui: &mut egui::Ui, jeu: &Jeu) {
         (jeu.nb_lancements.to_string(), "lancements"),
         (derniere, "dernière partie"),
     ];
-    let largeur = (ui.available_width() - 2.0 * theme::ESPACE_S) / 3.0;
+    let largeurs = largeurs_chiffres(ui.available_width());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = theme::ESPACE_S;
-        for (valeur, legende) in chiffres {
+        for ((valeur, legende), largeur) in chiffres.into_iter().zip(largeurs) {
             let (rect, _) =
                 ui.allocate_exact_size(Vec2::new(largeur, HAUTEUR_CHIFFRE), Sense::hover());
             let peintre = ui.painter_at(rect);
             peintre.rect_filled(rect, CornerRadius::same(theme::RAYON_L), p.bg_btn);
-            let interieur = rect.shrink(theme::ESPACE_M);
+            let interieur = rect.shrink2(Vec2::new(MARGE_CHIFFRE, theme::ESPACE_M));
             let valeur = peintre.layout_job(ligne_tronquee(
                 valeur,
                 FontId::new(theme::POLICE_CORPS, theme::gras()),
@@ -262,4 +273,38 @@ fn detail_vide(ui: &mut egui::Ui) {
             RichText::new("Cliquez sur un jeu pour afficher son détail ici.").color(p.fg_muted),
         );
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn aucun_chiffre_de_la_fiche_n_est_coupe() {
+        let ctx = egui::Context::default();
+        theme::initialiser(&ctx);
+        let maintenant = 400 * 86_400;
+        let dates = [0, 1, 12, 30, 364, 399]
+            .map(|jours: u64| stats::il_y_a(maintenant - jours * 86_400, maintenant));
+        let colonnes = [
+            vec![stats::duree(1234 * 3600 + 59 * 60)],
+            vec!["12345".to_string()],
+            dates.to_vec(),
+        ];
+        let largeurs = largeurs_chiffres(LARGEUR_DETAIL - 2.0 * theme::ESPACE_L);
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            for (valeurs, largeur) in colonnes.iter().zip(largeurs) {
+                let place = largeur - 2.0 * MARGE_CHIFFRE;
+                for valeur in valeurs {
+                    let police = FontId::new(theme::POLICE_CORPS, theme::gras());
+                    let peintre = ui.painter();
+                    let texte = peintre.layout_no_wrap(valeur.clone(), police, Color32::WHITE);
+                    let besoin = texte.size().x;
+                    assert!(besoin <= place, "« {valeur} » : {besoin} pour {place}");
+                }
+            }
+        })
+        .textures_delta
+        .clear();
+    }
 }
