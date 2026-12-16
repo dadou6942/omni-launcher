@@ -131,7 +131,8 @@ pub struct Lancement {
 /// Bilan d'un ajout de jeux.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Ajout {
-    pub nombre: usize,
+    /// Identifiants des nouveaux jeux.
+    pub ids: Vec<u64>,
     pub dernier_nom: String,
 }
 
@@ -289,7 +290,7 @@ impl Bibliotheque {
 
     pub fn ajouter_exes(&mut self, exes: Vec<PathBuf>) -> Ajout {
         let mut ajout = Ajout {
-            nombre: 0,
+            ids: Vec::new(),
             dernier_nom: String::new(),
         };
         for exe in exes {
@@ -305,7 +306,7 @@ impl Bibliotheque {
             let id = self.config.nouvel_id();
             ajout.dernier_nom = nom.clone();
             self.config.jeux.push(Jeu::nouveau(id, nom, exe, None));
-            ajout.nombre += 1;
+            ajout.ids.push(id);
         }
         self.verifier_manquants();
         ajout
@@ -1193,7 +1194,7 @@ mod tests {
             PathBuf::from("C:/absent/0.exe"),
             PathBuf::from("C:/absent/nouveau.exe"),
         ]);
-        assert_eq!(bilan.nombre, 1);
+        assert_eq!(bilan.ids.len(), 1);
         assert_eq!(b.config.jeux.len(), 2);
         assert_eq!(b.manquants.len(), 2);
     }

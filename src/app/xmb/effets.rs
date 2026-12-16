@@ -50,7 +50,7 @@ impl App {
         self.fermer_fichiers();
         self.retenir_dossier(&but, &chemin);
         match but {
-            But::Ajouter => self.ajouter_exes(vec![chemin]),
+            But::Ajouter => self.ajouter_exes(vec![chemin], ctx),
             But::Scanner => self.lancer_scan(chemin, ctx),
             But::Localiser(id) => {
                 self.dialogue = None;

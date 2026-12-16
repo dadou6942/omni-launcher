@@ -12,7 +12,7 @@ impl App {
             Action::FermerDetail => self.selection = None,
             Action::AllerSection(section) => self.aller_section(section),
             Action::Ouvrir(vue) => self.ouvrir_vue(vue),
-            Action::Ajouter => self.choisir_exe(),
+            Action::Ajouter => self.choisir_exe(ctx),
             Action::Scanner => self.choisir_dossier_scan(ctx),
             Action::Rescanner => self.rescanner(ctx),
             Action::OublierDossier(dossier) => self.oublier_dossier(&dossier),

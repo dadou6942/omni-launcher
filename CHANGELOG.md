@@ -63,6 +63,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Recherche d'images : chaque jeu proposé par SteamGridDB montre sa jaquette et son année avant le choix, au bureau comme en plein écran.
 - Fiche d'un jeu : ses arguments de lancement sont affichés.
 - Bibliothèque vide : « Restaurer ma bibliothèque » reprend une sauvegarde ou un export, au bureau et au menu XMB.
+- Un jeu ajouté à la main reçoit aussi sa jaquette et sa bannière, si une clé SteamGridDB est enregistrée.
 
 ### Interne
 

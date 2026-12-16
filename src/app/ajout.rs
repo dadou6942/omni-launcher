@@ -3,35 +3,36 @@
 use super::*;
 
 impl App {
-    pub(super) fn ajouter_exes(&mut self, exes: Vec<PathBuf>) {
+    /// Ajoute des exécutables, puis cherche leurs images comme après un scan.
+    pub(super) fn ajouter_exes(&mut self, exes: Vec<PathBuf>, ctx: &egui::Context) {
         let bilan = self.bib.ajouter_exes(exes);
-        match bilan.nombre {
-            0 => self.notifier("Ce jeu est déjà dans la bibliothèque."),
-            1 => {
-                self.sauver();
-                self.notifier(format!(
-                    "«\u{a0}{}\u{a0}» ajouté. Clic droit pour le renommer.",
-                    bilan.dernier_nom
-                ));
-            }
-            n => {
-                self.sauver();
-                self.notifier(format!(
-                    "{} {}.",
-                    crate::texte::compte(n, "jeu", "jeux"),
-                    crate::texte::mot(n, "ajouté", "ajoutés")
-                ));
-            }
+        if bilan.ids.is_empty() {
+            self.notifier("Ce jeu est déjà dans la bibliothèque.");
+            return;
         }
+        self.sauver();
+        let images = self.completer_images_de(&bilan.ids, ctx);
+        let texte = match bilan.ids.len() {
+            1 => format!(
+                "«\u{a0}{}\u{a0}» ajouté. Clic droit pour le renommer.",
+                bilan.dernier_nom
+            ),
+            n => format!("{} ajoutés.", crate::texte::nb_jeux(n)),
+        };
+        self.notifier(if images {
+            format!("{texte} Récupération des images…")
+        } else {
+            texte
+        });
     }
 
-    pub(super) fn choisir_exe(&mut self) {
+    pub(super) fn choisir_exe(&mut self, ctx: &egui::Context) {
         if let Some(fichiers) = rfd::FileDialog::new()
             .set_title("Sélectionnez le ou les exécutables")
             .add_filter("Exécutables", &["exe"])
             .pick_files()
         {
-            self.ajouter_exes(fichiers);
+            self.ajouter_exes(fichiers, ctx);
         }
     }
 
@@ -311,5 +312,18 @@ mod tests {
             2,
             "le disque peut revenir"
         );
+    }
+
+    #[test]
+    fn un_jeu_ajoute_a_la_main_cherche_aussi_ses_images() {
+        let mut app = app_de_test("ajout_images", config_de_reference());
+        let ctx = egui::Context::default();
+        let exe = PathBuf::from("C:/absent/neuf.exe");
+        app.ajouter_exes(vec![exe.clone()], &ctx);
+        assert!(!app.lot_en_cours(), "pas de clé, pas de recherche");
+        let id = app.bib.config.jeux.last().unwrap().id;
+        assert!(app.bib.ajouter_exes(vec![exe]).ids.is_empty(), "déjà là");
+        let ajout = app.bib.ajouter_exes(vec!["C:/absent/autre.exe".into()]);
+        assert_eq!(ajout.ids, [id + 1]);
     }
 }

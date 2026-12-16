@@ -186,7 +186,7 @@ impl App {
         }
         let mut pris = None;
         if !exes.is_empty() {
-            self.ajouter_exes(exes);
+            self.ajouter_exes(exes, ctx);
             pris = self.notification.as_ref().map(|n| n.texte.clone());
         }
         if let Some(d) = dossiers.pop() {
