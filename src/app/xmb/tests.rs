@@ -1,7 +1,7 @@
 //! Tests de ce module, sortis du fichier principal pour le garder sous le plafond de lignes.
 
 use super::*;
-use crate::app::essais::{app_de_test, config_de_reference};
+use crate::app::essais::{app_de_test, config_de_reference, textes_dessines};
 
 fn element(visuel: Visuel) -> Element {
     Element {
@@ -767,4 +767,29 @@ fn le_temps_de_jeu_se_corrige_au_clavier_virtuel() {
     let ctx = egui::Context::default();
     app.appliquer_saisie(Saisie::TempsDeJeu(1), "3:30".into(), &ctx);
     assert_eq!(app.bib.jeu(1).unwrap().temps_jeu, 12_600);
+}
+
+#[test]
+fn une_confirmation_montre_sa_question_et_ce_qui_sera_perdu() {
+    let mut app = app_de_test("xmb_question", config_de_reference());
+    app.mode_tv = true;
+    app.dialogue = Some(Dialogue::Supprimer {
+        id: 1,
+        cible: PathBuf::from("C:/absent"),
+    });
+    let textes = textes_dessines(|ui| app.vue_xmb(ui));
+    let nom = app.bib.jeu(1).unwrap().nom.clone();
+    let annuler = app.elements_courants().len() - 1;
+    assert_eq!(app.xmb.focus_courant(), annuler, "curseur sur Annuler");
+    for attendu in [
+        nom.as_str(),
+        "part à la corbeille",
+        "Seront effacés",
+        "Annuler",
+    ] {
+        assert!(
+            textes.iter().any(|t| t.contains(attendu)),
+            "{attendu} : {textes:?}"
+        );
+    }
 }

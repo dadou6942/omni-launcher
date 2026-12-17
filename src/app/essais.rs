@@ -60,7 +60,14 @@ pub(super) fn textes_dessines(mut contenu: impl FnMut(&mut egui::Ui)) -> Vec<Str
     }
     let ctx = egui::Context::default();
     theme::initialiser(&ctx);
-    let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| contenu(ui));
+    let entree = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            Vec2::new(1280.0, 800.0),
+        )),
+        ..Default::default()
+    };
+    let mut sortie = ctx.run_ui(entree, |ui| contenu(ui));
     sortie.textures_delta.clear();
     let mut textes = Vec::new();
     for forme in &sortie.shapes {

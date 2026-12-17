@@ -89,19 +89,32 @@ impl App {
         let pos = self.xmb.pos_liste.pos;
         let peintre = ui.painter_at(zone);
         let x = zone.center().x - 80.0;
-        let y_focus = zone.top() + HAUTEUR_ELEMENT * 1.6;
+        // Une confirmation se lit en entier, question comprise, même quand le
+        // curseur part sur « Annuler » plus bas.
+        let entiere = self.xmb.page_entiere();
+        let y_focus = if entiere {
+            (zone.top() + HAUTEUR_ELEMENT * (0.6 + pos)).min(zone.bottom() - HAUTEUR_ELEMENT)
+        } else {
+            zone.top() + HAUTEUR_ELEMENT * 1.6
+        };
         let largeur_texte = (zone.right() - x - 330.0).max(240.0);
         let details_partout = self.xmb.details_partout();
 
         // Liste virtualisée : seuls les éléments proches du focus sont dessinés.
         let avant = (zone.height() / HAUTEUR_ELEMENT).ceil() as isize;
-        let debut = (focus as isize - 3).max(0) as usize;
+        let debut = if entiere {
+            0
+        } else {
+            (focus as isize - 3).max(0) as usize
+        };
         let fin = ((focus as isize + avant + 2) as usize).min(elements.len());
         for (i, e) in elements.iter().enumerate().take(fin).skip(debut) {
             let distance = i as f32 - pos;
             let proximite = (1.0 - distance.abs()).clamp(0.0, 1.0);
             let y = y_focus + distance * HAUTEUR_ELEMENT;
-            let opacite = if distance < -1.5 {
+            let opacite = if entiere {
+                1.0
+            } else if distance < -1.5 {
                 0.0
             } else if distance < 0.0 {
                 0.45

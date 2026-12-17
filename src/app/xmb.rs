@@ -195,8 +195,13 @@ impl EtatXmb {
     fn details_partout(&self) -> bool {
         matches!(
             self.pile.last().map(|n| &n.page),
-            Some(Page::OptionsJeu(_) | Page::Revue)
+            Some(Page::OptionsJeu(_) | Page::Revue | Page::Dialogue)
         )
+    }
+
+    /// Page affichée d'un bloc, sans masquer les lignes au-dessus du curseur.
+    fn page_entiere(&self) -> bool {
+        self.pile.last().map(|n| &n.page) == Some(&Page::Dialogue)
     }
 
     fn definir_focus(&mut self, focus: usize) {
