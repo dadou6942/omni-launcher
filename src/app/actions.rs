@@ -388,6 +388,15 @@ impl App {
             ));
             return false;
         };
+        // La durée proposée, à la minute près, revient sans changement : les
+        // secondes qu'elle n'affiche pas restent.
+        let inchange = self
+            .bib
+            .jeu(id)
+            .is_some_and(|j| j.temps_jeu / 60 * 60 == secondes);
+        if inchange {
+            return true;
+        }
         self.bib.definir_temps(id, secondes);
         self.sauver();
         true

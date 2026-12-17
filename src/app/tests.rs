@@ -758,3 +758,15 @@ fn le_jeu_au_hasard_est_propose_avant_d_etre_lance() {
     app.executer(Action::JeuAuHasard, &ctx);
     assert_eq!(tire(&app), 1);
 }
+
+#[test]
+fn valider_le_temps_propose_garde_les_secondes() {
+    let mut app = app_de_test("temps_inchange", config_de_reference());
+    let temps = 3 * 3600 + 59 * 60 + 40;
+    app.bib.definir_temps(1, temps);
+    let propose = actions::temps_a_corriger(app.bib.jeu(1).unwrap());
+    assert!(app.corriger_temps(1, &propose));
+    assert_eq!(app.bib.jeu(1).unwrap().temps_jeu, temps);
+    assert!(app.corriger_temps(1, "4 h"));
+    assert_eq!(app.bib.jeu(1).unwrap().temps_jeu, 4 * 3600);
+}
