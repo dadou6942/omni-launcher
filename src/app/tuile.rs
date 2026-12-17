@@ -131,9 +131,12 @@ impl App {
             return;
         };
         let id = r.id;
+        // Un identifiant fixe : pendant le défilement, le rang du champ parmi
+        // les widgets voisins change, et avec lui l'identifiant automatique.
         let edit = ui.put(
             zone,
             egui::TextEdit::singleline(&mut r.texte)
+                .id(egui::Id::unique(("renommage", id)))
                 .align(alignement)
                 .font(FontId::new(theme::POLICE_LISTE, theme::gras())),
         );
@@ -146,7 +149,10 @@ impl App {
             }
             r.premiere_frame = false;
         } else if edit.lost_focus() {
-            if ui.input(|i| i.key_pressed(Key::Enter)) {
+            // Échap annule ; Entrée, Tab ou un clic ailleurs gardent le nom tapé.
+            let annule = ui.input(|i| i.key_pressed(Key::Escape));
+            let change = self.bib.jeu(id).is_some_and(|j| j.nom != r.texte);
+            if !annule && change {
                 actions.push(Action::Renommer(id, r.texte.clone()));
             }
             self.renommage = None;
@@ -478,4 +484,114 @@ pub(super) fn interactions_jeu(reponse: egui::Response, jeu: &Jeu, actions: &mut
         reponse
     };
     reponse.context_menu(|ui| menu_jeu(ui, jeu, actions));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::essais::{app_de_test, config_de_reference};
+    use crate::config::Jeu;
+    use std::path::PathBuf;
+
+    /// Une image du bureau, avec ces événements ; rend les actions demandées.
+    fn image(app: &mut App, ctx: &egui::Context, events: Vec<egui::Event>) -> Vec<Action> {
+        let entree = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                Vec2::new(1280.0, 800.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let mut actions = Vec::new();
+        ctx.run_ui(entree, |ui| app.bibliotheque(ui, &mut actions))
+            .textures_delta
+            .clear();
+        actions
+    }
+
+    fn clic(position: egui::Pos2) -> Vec<egui::Event> {
+        let bouton = |pressed| egui::Event::PointerButton {
+            pos: position,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        vec![
+            egui::Event::PointerMoved(position),
+            bouton(true),
+            bouton(false),
+        ]
+    }
+
+    fn app_avec_le_champ_ouvert(nom: &str) -> (App, egui::Context) {
+        let ctx = egui::Context::default();
+        theme::initialiser(&ctx);
+        let mut app = app_de_test(nom, config_de_reference());
+        app.executer(Action::DebuterRenommage(3), &ctx);
+        for _ in 0..3 {
+            image(&mut app, &ctx, Vec::new());
+        }
+        let texte = egui::Event::Text("Forêt Retrouvée".into());
+        image(&mut app, &ctx, vec![texte]);
+        (app, ctx)
+    }
+
+    #[test]
+    fn renommer_se_valide_au_clic_ailleurs() {
+        let (mut app, ctx) = app_avec_le_champ_ouvert("renommer_clic");
+        let actions = image(&mut app, &ctx, clic(egui::pos2(1200.0, 20.0)));
+        assert!(
+            actions
+                .iter()
+                .any(|a| matches!(a, Action::Renommer(3, nom) if nom == "Forêt Retrouvée")),
+            "{actions:?}"
+        );
+        assert!(app.renommage.is_none());
+    }
+
+    #[test]
+    fn renommer_s_annule_avec_echap() {
+        let (mut app, ctx) = app_avec_le_champ_ouvert("renommer_echap");
+        let echap = egui::Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        let actions = image(&mut app, &ctx, vec![echap]);
+        assert!(
+            !actions.iter().any(|a| matches!(a, Action::Renommer(..))),
+            "{actions:?}"
+        );
+        assert!(app.renommage.is_none());
+    }
+
+    #[test]
+    fn renommer_amene_le_jeu_a_l_ecran() {
+        let ctx = egui::Context::default();
+        theme::initialiser(&ctx);
+        let mut config = config_de_reference();
+        for i in 10..70 {
+            let exe = PathBuf::from(format!("C:/absent/{i}.exe"));
+            config
+                .jeux
+                .push(Jeu::nouveau(i, format!("Jeu {i}"), exe, None));
+        }
+        let mut app = app_de_test("renommer_loin", config);
+        // Caché par la recherche, et bien plus bas que l'écran sans elle.
+        app.recherche = "Cité".into();
+        app.vue = Vue::Parametres;
+        app.executer(Action::DebuterRenommage(69), &ctx);
+        assert_eq!(app.vue, Vue::Bibliotheque);
+        assert!(app.ids_visibles().contains(&69), "le jeu est dans la liste");
+        // Le défilement est animé : une demi-seconde d'images.
+        for _ in 0..30 {
+            image(&mut app, &ctx, Vec::new());
+        }
+        let champ = app.renommage.as_ref().expect("renommage en cours");
+        assert!(!champ.premiere_frame, "le champ a été dessiné");
+        assert!(ctx.memory(|m| m.focused().is_some()), "et il a la main");
+    }
 }

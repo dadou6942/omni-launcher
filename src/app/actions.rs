@@ -308,14 +308,24 @@ impl App {
         self.sauver();
     }
 
+    /// Ouvre le champ du nom sur le jeu, et amène le jeu à l'écran : le champ
+    /// ne se dessine que sur un jeu visible.
     fn debuter_renommage(&mut self, id: u64) {
-        if let Some(j) = self.bib.jeu(id) {
-            self.renommage = Some(Renommage {
-                id,
-                texte: j.nom.clone(),
-                premiere_frame: true,
-            });
+        let Some(nom) = self.bib.jeu(id).map(|j| j.nom.clone()) else {
+            return;
+        };
+        self.vue = Vue::Bibliotheque;
+        if !self.ids_visibles().contains(&id) {
+            self.aller_section(Section::Tout);
+            self.recherche.clear();
         }
+        self.selection = Some(id);
+        self.defiler_bureau = true;
+        self.renommage = Some(Renommage {
+            id,
+            texte: nom,
+            premiere_frame: true,
+        });
     }
 
     fn renommer(&mut self, id: u64, nom: &str) {
