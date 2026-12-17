@@ -11,6 +11,7 @@ mod detail;
 mod dialogues;
 mod donnees;
 mod entrees;
+mod historique;
 mod liste;
 mod mises_a_jour;
 mod notifications;
@@ -161,6 +162,8 @@ enum Action {
     EditerTags(u64),
     /// Menu du jeu au clavier : la palette, réduite aux actions du jeu.
     MenuJeu(u64),
+    /// Toutes les parties d'un jeu.
+    Historique(u64),
     /// Ctrl+clic : ajoute le jeu à la sélection, ou l'en retire.
     BasculerSelection(u64),
     /// Maj+clic : ajoute tous les jeux depuis le dernier cliqué.
@@ -191,6 +194,7 @@ enum Dialogue {
     Introuvable(u64),
     /// Jeu tiré au hasard, proposé avant d'être lancé.
     Hasard(u64),
+    Historique(u64),
     /// Noms relevés à l'ouverture, pour ne pas interroger le disque à chaque image.
     RetirerIntrouvables {
         noms: Vec<String>,

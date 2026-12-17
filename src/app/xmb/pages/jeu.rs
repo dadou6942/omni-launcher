@@ -88,6 +88,15 @@ impl App {
                 Action::RetablirIcone(id),
             ));
         }
+        if !j.sessions.is_empty() {
+            let parties = crate::texte::compte(j.sessions.len(), "partie", "parties");
+            e.push(page(
+                "🕒",
+                "Historique des parties",
+                &parties,
+                Page::Historique(id),
+            ));
+        }
         e.extend([
             saisir(
                 "⚙",
@@ -128,6 +137,40 @@ impl App {
                 Action::DemanderSuppression(id),
             ),
         ]);
+        e
+    }
+
+    /// Parties d'un jeu, la plus récente d'abord, après son temps récent.
+    pub(super) fn elements_historique(&self, id: u64) -> Vec<Element> {
+        let Some(j) = self.bib.jeu(id) else {
+            return vec![info("Jeu introuvable", "")];
+        };
+        let maintenant = maintenant();
+        let recents = historique::temps_recents(j).map(|t| info("Temps de jeu récent", t));
+        let parties = stats::parties_recentes(j, historique::PARTIES_DANS_LE_MENU)
+            .into_iter()
+            .map(|s| {
+                info(
+                    stats::date_partie(s.debut, maintenant),
+                    stats::duree(s.duree),
+                )
+            });
+        let mut e: Vec<Element> = recents.into_iter().chain(parties).collect();
+        let plus_anciennes = j
+            .sessions
+            .len()
+            .saturating_sub(historique::PARTIES_DANS_LE_MENU);
+        if plus_anciennes > 0 {
+            let reste = crate::texte::compte(
+                plus_anciennes,
+                "partie plus ancienne",
+                "parties plus anciennes",
+            );
+            e.push(info(reste, "Toutes dans la fiche du jeu, au bureau"));
+        }
+        if e.is_empty() {
+            e.push(info("Aucune partie mesurée", ""));
+        }
         e
     }
 

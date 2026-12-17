@@ -73,6 +73,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Un jeu ajouté à la main reçoit aussi sa jaquette et sa bannière, si une clé SteamGridDB est enregistrée.
 - Sélection de plusieurs jeux (Ctrl+clic, Maj+clic) pour leur donner un statut ou une collection d'un coup : bandeau au bureau, palette, et « Ajouter à la sélection » dans les options d'un jeu en plein écran.
 - Raccourcis du jeu sélectionné au bureau : F2 renommer, Suppr retirer, Ctrl+D favori, Menu ou Maj+F10 ses actions. L'aide F1 les liste tous.
+- Historique des parties d'un jeu : les cinq dernières et le temps joué sur 7 et 30 jours dans sa fiche, toutes dans une fenêtre (palette, lien de la fiche) ou dans ses actions au menu XMB.
 
 ### Interne
 

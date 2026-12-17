@@ -93,7 +93,7 @@ impl App {
         }
     }
 
-    fn corps_detail(&mut self, ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) {
+    pub(super) fn corps_detail(&mut self, ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) {
         let p = theme::p();
         let id = jeu.id;
         ui.add_space(theme::ESPACE_L);
@@ -162,6 +162,8 @@ impl App {
                 entrees_modifier(ui, jeu, actions);
             });
         });
+
+        historique::parties_dans_la_fiche(ui, jeu, actions);
 
         for (titre, texte) in [
             ("Notes", &jeu.notes),

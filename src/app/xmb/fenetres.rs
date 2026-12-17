@@ -11,6 +11,7 @@ impl App {
         match self.dialogue.take() {
             Some(Dialogue::Tags { id, .. }) => self.ouvrir_page_menu(Page::TagsJeu(id)),
             Some(Dialogue::TagsSelection { .. }) => self.ouvrir_page_menu(Page::TagsSelection),
+            Some(Dialogue::Historique(id)) => self.ouvrir_page_menu(Page::Historique(id)),
             Some(Dialogue::Notes { id, .. }) => {
                 self.ouvrir_options_sur(id, |e| matches!(e, Effet::Ouvrir(Page::StatutJeu(_))));
             }
@@ -46,7 +47,11 @@ impl App {
     /// Jeu sous le curseur, ou celui dont une page d'options est ouverte.
     pub(in crate::app) fn jeu_sous_le_curseur(&mut self) -> Option<u64> {
         if let Some(
-            Page::OptionsJeu(id) | Page::StatutJeu(id) | Page::TagsJeu(id) | Page::ImagesJeu(id),
+            Page::OptionsJeu(id)
+            | Page::StatutJeu(id)
+            | Page::TagsJeu(id)
+            | Page::ImagesJeu(id)
+            | Page::Historique(id),
         ) = self.xmb.pile.last().map(|n| n.page.clone())
         {
             return Some(id);

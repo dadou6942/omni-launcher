@@ -1,7 +1,13 @@
 //! Calculs de statistiques de jeu, indépendants de l'interface.
 
-use crate::config::{Jeu, memes_tags};
-use chrono::{Datelike, Duration as JourDuree, Local, NaiveDate, TimeZone};
+use crate::config::{Jeu, Session, memes_tags};
+use chrono::{DateTime, Datelike, Duration as JourDuree, Local, NaiveDate, TimeZone, Timelike};
+
+/// Mois abrégés, pour dater une partie.
+const MOIS: [&str; 12] = [
+    "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
+    "déc.",
+];
 
 /// Durée lisible : « 2 h 05 », « 45 min », « < 1 min ».
 pub fn duree(secs: u64) -> String {
@@ -64,10 +70,43 @@ pub fn il_y_a(ts: u64, maintenant: u64) -> String {
 }
 
 pub fn date_locale(ts: u64) -> Option<NaiveDate> {
-    Local
-        .timestamp_opt(ts as i64, 0)
-        .single()
-        .map(|d| d.date_naive())
+    heure_locale(ts).map(|d| d.date_naive())
+}
+
+fn heure_locale(ts: u64) -> Option<DateTime<Local>> {
+    Local.timestamp_opt(ts as i64, 0).single()
+}
+
+/// Début d'une partie : « aujourd'hui, 21 h 04 », « hier, 9 h 30 »,
+/// « 5 mars, 18 h 00 », et l'année en plus si ce n'est pas la même.
+pub fn date_partie(debut: u64, maintenant: u64) -> String {
+    let (Some(quand), Some(aujourdhui)) = (heure_locale(debut), date_locale(maintenant)) else {
+        return "date inconnue".into();
+    };
+    let jour = quand.date_naive();
+    let mois = MOIS[jour.month0() as usize];
+    let date = match (aujourdhui - jour).num_days() {
+        0 => "aujourd'hui".to_string(),
+        1 => "hier".to_string(),
+        _ if jour.year() == aujourdhui.year() => format!("{} {mois}", jour.day()),
+        _ => format!("{} {mois} {}", jour.day(), jour.year()),
+    };
+    format!("{date}, {} h {:02}", quand.hour(), quand.minute())
+}
+
+/// Les `n` dernières parties d'un jeu, la plus récente d'abord.
+pub fn parties_recentes(jeu: &Jeu, n: usize) -> Vec<Session> {
+    let mut parties = jeu.sessions.clone();
+    parties.sort_unstable_by_key(|s| std::cmp::Reverse(s.debut));
+    parties.truncate(n);
+    parties
+}
+
+/// Temps joué à un jeu sur les `nb_jours` derniers jours, aujourd'hui compris.
+pub fn temps_recent(jeu: &Jeu, aujourdhui: NaiveDate, nb_jours: usize) -> u64 {
+    activite_par_jour(std::slice::from_ref(jeu), aujourdhui, nb_jours)
+        .into_iter()
+        .fold(0u64, |total, (_, temps)| total.saturating_add(temps))
 }
 
 /// Temps joué dans les sessions commencées depuis `depuis`.
@@ -345,5 +384,44 @@ mod tests {
         let n = Local::now().timestamp() as u64;
         assert_eq!(il_y_a(n, n), "aujourd'hui");
         assert_eq!(il_y_a(n - 86400 * 5, n), "il y a 5 jours");
+    }
+
+    /// Horodatage d'une heure locale.
+    fn a(annee: i32, mois: u32, jour: u32, heure: u32, minute: u32) -> u64 {
+        Local
+            .with_ymd_and_hms(annee, mois, jour, heure, minute, 0)
+            .unwrap()
+            .timestamp() as u64
+    }
+
+    #[test]
+    fn les_parties_recentes_commencent_par_la_derniere() {
+        let j = jeu(1, &[(1000, 60), (3000, 120), (2000, 180)], &[]);
+        let debuts: Vec<u64> = parties_recentes(&j, 2).iter().map(|s| s.debut).collect();
+        assert_eq!(debuts, [3000, 2000]);
+        assert_eq!(parties_recentes(&j, 10).len(), 3);
+    }
+
+    #[test]
+    fn la_date_d_une_partie_depend_de_son_anciennete() {
+        let maintenant = a(2026, 12, 17, 22, 0);
+        let date = |ts| date_partie(ts, maintenant);
+        assert_eq!(date(a(2026, 12, 17, 21, 4)), "aujourd'hui, 21 h 04");
+        assert_eq!(date(a(2026, 12, 16, 9, 30)), "hier, 9 h 30");
+        assert_eq!(date(a(2026, 3, 5, 18, 0)), "5 mars, 18 h 00");
+        assert_eq!(date(a(2025, 12, 14, 21, 4)), "14 déc. 2025, 21 h 04");
+    }
+
+    #[test]
+    fn le_temps_recent_d_un_jeu_compte_ses_derniers_jours() {
+        let midi = |jour| a(2026, 12, jour, 12, 0);
+        let j = jeu(
+            1,
+            &[(midi(17), 600), (midi(11), 1200), (midi(1), 3600)],
+            &[],
+        );
+        let aujourdhui = NaiveDate::from_ymd_opt(2026, 12, 17).unwrap();
+        assert_eq!(temps_recent(&j, aujourdhui, 7), 1800);
+        assert_eq!(temps_recent(&j, aujourdhui, 30), 5400);
     }
 }

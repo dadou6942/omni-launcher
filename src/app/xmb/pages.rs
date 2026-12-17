@@ -50,6 +50,8 @@ pub(super) enum Page {
     StatutJeu(u64),
     TagsJeu(u64),
     ImagesJeu(u64),
+    /// Parties d'un jeu, la plus récente d'abord.
+    Historique(u64),
     /// Jeux sélectionnés ensemble, et ce qu'on peut leur donner d'un coup.
     Selection,
     StatutSelection,
@@ -442,6 +444,7 @@ impl App {
             Page::StatutJeu(id) => self.elements_statut(*id),
             Page::TagsJeu(id) => self.elements_tags_jeu(*id),
             Page::ImagesJeu(id) => self.elements_images_jeu(*id),
+            Page::Historique(id) => self.elements_historique(*id),
             Page::Selection => self.elements_selection(),
             Page::StatutSelection => self.elements_statut_selection(),
             Page::TagsSelection => self.elements_tags_selection(),
@@ -620,6 +623,7 @@ impl App {
             Page::StatutJeu(id) => format!("{}\u{a0}: statut", nom(id)),
             Page::TagsJeu(id) => format!("{}\u{a0}: collections", nom(id)),
             Page::ImagesJeu(id) => format!("{}\u{a0}: images", nom(id)),
+            Page::Historique(id) => format!("{}\u{a0}: historique", nom(id)),
             Page::Selection => "Sélection".to_string(),
             Page::StatutSelection => "Sélection\u{a0}: statut".to_string(),
             Page::TagsSelection => "Sélection\u{a0}: collections".to_string(),

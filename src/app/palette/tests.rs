@@ -268,3 +268,17 @@ fn la_palette_dit_jouer_et_parametres() {
         assert!(fautifs.is_empty(), "{mot} : {fautifs:?}");
     }
 }
+
+#[test]
+fn l_historique_d_un_jeu_joue_est_dans_la_palette() {
+    let mut app = app_de_test("palette_historique", config_de_reference());
+    for (id, attendu) in [(1, true), (3, false)] {
+        app.selection = Some(id);
+        app.executer(Action::Palette, &egui::Context::default());
+        let trouve = app
+            .resultats_palette("historique")
+            .iter()
+            .any(|e| matches!(e.action, Action::Historique(i) if i == id));
+        assert_eq!(trouve, attendu, "jeu {id}");
+    }
+}

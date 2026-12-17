@@ -324,3 +324,34 @@ fn le_menu_dit_jouer_et_parametres() {
     }
     assert!(textes.iter().any(|t| t == "Jouer"), "{textes:?}");
 }
+
+#[test]
+fn l_historique_d_un_jeu_est_dans_ses_actions() {
+    let mut app = app_de_test("pages_historique", config_de_reference());
+    let ligne = |app: &mut App, id| {
+        app.elements_page(&Page::OptionsJeu(id))
+            .into_iter()
+            .find(|e| e.titre == "Historique des parties")
+    };
+    let ligne_1 = ligne(&mut app, 1).expect("ligne de l'historique");
+    assert!(matches!(ligne_1.effet, Effet::Ouvrir(Page::Historique(1))));
+    assert!(ligne(&mut app, 3).is_none(), "aucune partie, aucune ligne");
+    let parties = app.elements_page(&Page::Historique(1));
+    let durees: Vec<&str> = parties.iter().map(|e| e.detail.as_str()).collect();
+    assert_eq!(
+        durees.iter().filter(|d| **d == "1 h").count(),
+        2,
+        "{durees:?}"
+    );
+}
+
+#[test]
+fn la_palette_ouvre_l_historique_en_page_du_menu() {
+    let mut app = app_de_test("pages_historique_palette", config_de_reference());
+    app.mode_tv = true;
+    app.executer(Action::Historique(1), &egui::Context::default());
+    app.transposer_fenetres();
+    assert!(app.dialogue.is_none());
+    let page = app.xmb.pile.last().map(|n| n.page.clone());
+    assert_eq!(page, Some(Page::Historique(1)));
+}

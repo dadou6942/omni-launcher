@@ -51,6 +51,7 @@
   ✏ | Renommer | Cité Néon | Saisir("Renommer", "Cité Néon", Renommer(1))
   🖼 | Jaquette et bannière | Aucune | Ouvrir(ImagesJeu(1))
   🖼 | Modifier l'icône | Celle de l'exécutable | Ouvrir(Fichiers(Icone(1), None))
+  🕒 | Historique des parties | 2 parties | Ouvrir(Historique(1))
   ⚙ | Arguments de lancement | -fenetre | Saisir("Arguments de lancement", "-fenetre", Arguments(1))
   🕒 | Corriger le temps de jeu | 2 h | Saisir("Corriger le temps de jeu", "2 h", TempsDeJeu(1))
   🗁 | Changer l'exécutable | cite.exe | Ouvrir(Fichiers(Localiser(1), None))

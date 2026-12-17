@@ -102,6 +102,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Jeux les plus joués | Vue Statistiques | [x] | [~] |
 | Temps par collection | Vue Statistiques | [x] | [~] |
 | Jeux jamais lancés | Vue Statistiques | [~] | [~] |
+| Historique des parties d'un jeu : dernières parties et temps sur 7 et 30 jours | Fiche du jeu, palette, XMB : actions du jeu > Historique des parties | [~] | [~] |
 
 ### Collections, images et apparence
 

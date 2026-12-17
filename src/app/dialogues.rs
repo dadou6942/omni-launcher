@@ -43,6 +43,10 @@ impl App {
                 Dialogue::Hasard(id) => {
                     dialogue_hasard(ui, bibliotheque, *id, jaquette, &mut issue)
                 }
+                Dialogue::Historique(id) => match bibliotheque.jeux.iter().find(|j| j.id == *id) {
+                    Some(jeu) => historique::dialogue_historique(ui, jeu, &mut issue),
+                    None => issue.fermer = true,
+                },
                 Dialogue::RetirerIntrouvables { noms } => {
                     dialogue_retirer_introuvables(ui, noms, &mut issue)
                 }

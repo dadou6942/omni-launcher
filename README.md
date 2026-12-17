@@ -40,7 +40,7 @@ Prises sur une bibliothèque fictive, avec la skill `tester-interface`.
 - **Trois vues** : icônes, jaquettes ou liste détaillée. Tri par nom, dernier lancement, date d'ajout ou temps de jeu.
 - **Organisation** : favoris, collections, statut et notes par jeu, recherche sur le nom et les collections.
 - **Jaquettes et bannières** : téléchargées depuis [SteamGridDB](https://www.steamgriddb.com) avec votre clé d'API, ou choisies parmi vos images.
-- **Temps de jeu** : mesuré automatiquement, avec statistiques (total, 7 jours, activité des 14 derniers jours, jeux les plus joués, temps par collection).
+- **Temps de jeu** : mesuré automatiquement, avec statistiques (total, 7 jours, activité des 14 derniers jours, jeux les plus joués, temps par collection), et l'historique des parties de chaque jeu dans sa fiche.
 - **Sauvegardes** : une copie par jour (10 conservées), restauration, export et import, images comprises.
 - **Suppression sécurisée** : le jeu part à la corbeille, avec des garde-fous.
 - **Apparence** : 7 thèmes, couleur d'accent libre, taille des tuiles réglable.

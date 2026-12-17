@@ -195,7 +195,7 @@ impl EtatXmb {
     fn details_partout(&self) -> bool {
         matches!(
             self.pile.last().map(|n| &n.page),
-            Some(Page::OptionsJeu(_) | Page::Revue | Page::Dialogue)
+            Some(Page::OptionsJeu(_) | Page::Historique(_) | Page::Revue | Page::Dialogue)
         )
     }
 
@@ -382,7 +382,8 @@ impl App {
             Page::OptionsJeu(id)
             | Page::StatutJeu(id)
             | Page::TagsJeu(id)
-            | Page::ImagesJeu(id) => jeux.jeu(id).is_some(),
+            | Page::ImagesJeu(id)
+            | Page::Historique(id) => jeux.jeu(id).is_some(),
             _ => true,
         });
     }

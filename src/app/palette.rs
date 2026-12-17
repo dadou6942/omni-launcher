@@ -455,6 +455,13 @@ impl App {
                 Action::DemanderSuppression(id),
             ),
         ];
+        if !j.sessions.is_empty() {
+            entrees.push(entree(
+                format!("{nom} : historique des parties"),
+                "",
+                Action::Historique(id),
+            ));
+        }
         // Sans icône choisie, il n'y a rien à rétablir.
         if j.icone_perso.is_some() {
             entrees.insert(
