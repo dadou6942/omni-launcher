@@ -15,7 +15,7 @@ use crate::journal;
 use crate::partie::Cible;
 use crate::platform;
 use crate::scan::{self, Candidat};
-use crate::texte::sans_accents;
+use crate::texte::{cle_de_tri, sans_accents};
 use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
@@ -158,13 +158,6 @@ pub struct Bibliotheque {
     pub ecriture_bloquee: Option<String>,
 }
 
-/// Clé du tri par nom : « Élan » se range avec les E, comme la recherche et le
-/// saut de lettre l'entendent. La casse et les accents départagent ensuite
-/// deux noms qui ne diffèrent que par eux.
-fn cle_de_nom(nom: &str) -> (String, String) {
-    (sans_accents(nom), nom.to_lowercase())
-}
-
 impl Bibliotheque {
     pub fn nouvelle(dossiers: Dossiers, config: Config) -> Self {
         let mut bib = Self {
@@ -278,13 +271,13 @@ impl Bibliotheque {
         };
         // Les clés sont calculées une fois par jeu, pas à chaque comparaison.
         match tri {
-            Tri::Nom => jeux.sort_by_cached_key(|j| cle_de_nom(&j.nom)),
+            Tri::Nom => jeux.sort_by_cached_key(|j| cle_de_tri(&j.nom)),
             Tri::DernierLancement => {
-                jeux.sort_by_cached_key(|j| (Reverse(j.dernier_lancement), cle_de_nom(&j.nom)))
+                jeux.sort_by_cached_key(|j| (Reverse(j.dernier_lancement), cle_de_tri(&j.nom)))
             }
             Tri::DateAjout => jeux.sort_by_key(|j| (Reverse(j.ajoute_le), Reverse(j.id))),
             Tri::TempsDeJeu => {
-                jeux.sort_by_cached_key(|j| (Reverse(j.temps_jeu), cle_de_nom(&j.nom)))
+                jeux.sort_by_cached_key(|j| (Reverse(j.temps_jeu), cle_de_tri(&j.nom)))
             }
         }
         jeux

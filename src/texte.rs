@@ -16,6 +16,13 @@ pub fn nb_jeux(n: usize) -> String {
     compte(n, "jeu", "jeux")
 }
 
+/// Clé d'un tri alphabétique : « Élan » se range avec les E, comme la
+/// recherche et le saut de lettre l'entendent. La casse et les accents
+/// départagent ensuite deux noms qui ne diffèrent que par eux.
+pub fn cle_de_tri(texte: &str) -> (String, String) {
+    (sans_accents(texte), texte.to_lowercase())
+}
+
 /// Minuscules sans accents, pour comparer des noms avec ce que l'utilisateur
 /// tape : « pokemon » trouve « Pokémon ».
 pub fn sans_accents(texte: &str) -> String {

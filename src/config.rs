@@ -2,6 +2,7 @@
 //! dossier de raccourcis `.lnk`.
 
 use crate::journal;
+use crate::texte::cle_de_tri;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
@@ -217,7 +218,7 @@ impl Jeu {
             return false;
         }
         self.tags.push(tag.to_string());
-        self.tags.sort_by_key(|t| t.to_lowercase());
+        self.tags.sort_by_cached_key(|t| cle_de_tri(t));
         true
     }
 
@@ -575,7 +576,7 @@ impl Config {
                 None => tags.push((t.clone(), 1)),
             }
         }
-        tags.sort_by_key(|(n, _)| n.to_lowercase());
+        tags.sort_by_cached_key(|(n, _)| cle_de_tri(n));
         tags
     }
 
@@ -1100,6 +1101,21 @@ mod tests {
         assert_eq!(j.temps_jeu, u64::MAX);
         j.mettre_a_jour_session(10, 200);
         assert_eq!(j.temps_jeu, u64::MAX);
+    }
+
+    #[test]
+    fn les_collections_accentuees_se_rangent_avec_leur_lettre() {
+        let mut j = Jeu::nouveau(1, "A".into(), PathBuf::from("C:/a.exe"), None);
+        for tag in ["Zen", "Énigmes", "Fantaisie"] {
+            j.ajouter_tag(tag);
+        }
+        assert_eq!(j.tags, ["Énigmes", "Fantaisie", "Zen"]);
+        let c = Config {
+            jeux: vec![j],
+            ..Config::default()
+        };
+        let noms: Vec<String> = c.tags().into_iter().map(|(n, _)| n).collect();
+        assert_eq!(noms, ["Énigmes", "Fantaisie", "Zen"]);
     }
 
     #[test]
