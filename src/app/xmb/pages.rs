@@ -624,6 +624,19 @@ impl App {
         }
     }
 
+    /// « Bouton Y sur un jeu, puis {suite} », avec le nom du bouton
+    /// d'actions de la manette branchée, ou de sa touche au clavier.
+    fn sur_un_jeu(&self, suite: &str) -> String {
+        let famille = self.famille_glyphes();
+        let bouton = crate::manette::noms_boutons(famille).options;
+        let genre = if famille.is_some() {
+            "Bouton"
+        } else {
+            "Touche"
+        };
+        format!("{genre} {bouton} sur un jeu, puis {suite}")
+    }
+
     /// Titre affiché au-dessus d'une sous-page.
     pub(super) fn titre_page_xmb(&self, p: &Page) -> String {
         let nom = |id: &u64| self.bib.jeu(*id).map(|j| j.nom.clone()).unwrap_or_default();
