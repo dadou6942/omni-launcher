@@ -84,12 +84,12 @@ impl App {
                 }
             } else if i.key_pressed(Key::F1) {
                 actions.push(Action::Aide);
-            } else if !saisie {
-                if i.key_pressed(Key::Enter)
-                    && let Some(id) = self.jeu_a_lancer_avec_entree()
-                {
-                    actions.push(Action::Lancer(id));
-                }
+            }
+            if saisie {
+                return;
+            }
+            self.raccourcis_du_jeu(i, actions);
+            if !i.modifiers.command {
                 if i.key_pressed(Key::Escape) {
                     actions.push(if self.selectionnes.is_empty() {
                         Action::FermerDetail
@@ -113,6 +113,24 @@ impl App {
         if let Some(commande) = fleche {
             self.deplacer_selection(commande, actions);
         }
+    }
+
+    /// Touches qui agissent sur le jeu sélectionné, s'il est affiché.
+    fn raccourcis_du_jeu(&self, i: &egui::InputState, actions: &mut Vec<Action>) {
+        let Some(id) = self.jeu_a_lancer_avec_entree() else {
+            return;
+        };
+        let ctrl = i.modifiers.command;
+        let menu = i.key_pressed(Key::Menu) || (i.modifiers.shift && i.key_pressed(Key::F10));
+        let touches = [
+            (!ctrl && i.key_pressed(Key::Enter), Action::Lancer(id)),
+            (i.key_pressed(Key::F2), Action::DebuterRenommage(id)),
+            (i.key_pressed(Key::Delete), Action::DemanderRetrait(id)),
+            (ctrl && i.key_pressed(Key::D), Action::BasculerFavori(id)),
+            (menu, Action::MenuJeu(id)),
+        ];
+        let appuyees = touches.into_iter().filter(|(appui, _)| *appui);
+        actions.extend(appuyees.map(|(_, action)| action));
     }
 
     /// Appui initial d'une touche : la répétition automatique d'une touche
@@ -505,25 +523,87 @@ mod tests {
         }
     }
 
+    /// Actions demandées au bureau par une touche, avec ces modificateurs.
+    fn appui(app: &mut App, key: Key, modifiers: egui::Modifiers) -> Vec<Action> {
+        let ctx = egui::Context::default();
+        let evenement = egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        // egui lit les modificateurs dans les événements : on les annonce d'abord.
+        let entree = egui::RawInput {
+            events: vec![egui::Event::ModifiersChanged(modifiers), evenement],
+            ..Default::default()
+        };
+        let mut actions = Vec::new();
+        ctx.run_ui(entree, |_| app.raccourcis_bureau(&ctx, &mut actions))
+            .textures_delta
+            .clear();
+        actions
+    }
+
     #[test]
     fn echap_vide_la_selection_avant_de_fermer_le_detail() {
         let mut app = app_de_test("echap_selection", config_de_reference());
         app.selection = Some(1);
         app.selectionnes = vec![1, 3];
-        let echap = |app: &mut App| {
-            let ctx = egui::Context::default();
-            let entree = egui::RawInput {
-                events: vec![touche(Key::Escape, false)],
-                ..Default::default()
-            };
-            let mut actions = Vec::new();
-            ctx.run_ui(entree, |_| app.raccourcis_bureau(&ctx, &mut actions))
-                .textures_delta
-                .clear();
-            actions
-        };
+        let rien = egui::Modifiers::NONE;
+        let echap = |app: &mut App| appui(app, Key::Escape, rien);
         assert!(matches!(echap(&mut app)[..], [Action::ViderSelection]));
         app.selectionnes.clear();
         assert!(matches!(echap(&mut app)[..], [Action::FermerDetail]));
+    }
+
+    #[test]
+    fn des_touches_agissent_sur_le_jeu_selectionne() {
+        let mut app = app_de_test("touches_jeu", config_de_reference());
+        app.selection = Some(1);
+        let rien = egui::Modifiers::NONE;
+        let maj = egui::Modifiers::SHIFT;
+        let ctrl = egui::Modifiers::COMMAND;
+        let cas = [
+            (Key::F2, rien, Action::DebuterRenommage(1)),
+            (Key::Delete, rien, Action::DemanderRetrait(1)),
+            (Key::D, ctrl, Action::BasculerFavori(1)),
+            (Key::Menu, rien, Action::MenuJeu(1)),
+            (Key::F10, maj, Action::MenuJeu(1)),
+        ];
+        for (touche, modificateurs, attendue) in cas.clone() {
+            let obtenues = appui(&mut app, touche, modificateurs);
+            let texte = format!("{obtenues:?}");
+            assert_eq!(texte, format!("[{attendue:?}]"), "{touche:?}");
+        }
+        assert!(
+            appui(&mut app, Key::D, rien).is_empty(),
+            "D seul ne fait rien"
+        );
+        assert!(appui(&mut app, Key::F10, rien).is_empty());
+        // Sans jeu sélectionné et affiché, aucune.
+        app.recherche = "zzzz".into();
+        for (touche, modificateurs, _) in cas {
+            assert!(
+                appui(&mut app, touche, modificateurs).is_empty(),
+                "{touche:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn l_aide_cite_les_touches_d_un_jeu() {
+        let touches: Vec<&str> = palette::RACCOURCIS.iter().map(|(t, _)| *t).collect();
+        for t in [
+            "F2",
+            "Suppr",
+            "Ctrl+D",
+            "Menu ou Maj+F10",
+            "Flèches",
+            "Ctrl+clic",
+            "Maj+clic",
+        ] {
+            assert!(touches.contains(&t), "{t} : {touches:?}");
+        }
     }
 }

@@ -66,7 +66,7 @@ Pour mettre à jour, remplacez l'ancien exécutable sans toucher au dossier `don
 | Importer un dossier de jeux | **Scanner un dossier**, ou glisser-déposer le dossier |
 | Lancer n'importe quelle action | `Ctrl+K`, puis taper son nom |
 | Changer de vue ou de tri | Menus à droite de la recherche |
-| Ouvrir une collection | Barre latérale, **Collections** |
+| Ouvrir une collection | Barre latérale, sous **Collections** |
 | Passer en plein écran | `F11`, ou **Start** sur la manette |
 
 ### Raccourcis clavier
@@ -77,9 +77,17 @@ Pour mettre à jour, remplacez l'ancien exécutable sans toucher au dossier `don
 | `Ctrl+F` | Rechercher un jeu |
 | `Entrée` | Lancer le jeu sélectionné ou le premier résultat |
 | `Échap` | Tout désélectionner, effacer la recherche ou fermer le panneau |
+| Flèches | Passer d'un jeu à l'autre |
+| `F2` | Renommer le jeu sélectionné |
+| `Suppr` | Retirer le jeu sélectionné du launcher |
+| `Ctrl+D` | Ajouter le jeu sélectionné aux favoris, ou l'en retirer |
+| `Menu` ou `Maj+F10` | Actions du jeu sélectionné |
+| `Ctrl+clic` | Ajouter un jeu à la sélection, ou l'en retirer |
+| `Maj+clic` | Sélectionner tous les jeux jusqu'à celui-ci |
 | `Ctrl+N` | Ajouter un jeu |
 | `Ctrl+O` | Scanner un dossier |
 | `Ctrl+B` | Replier la barre latérale |
+| `Ctrl+Z` | Annuler le dernier retrait d'un jeu |
 | `F1` | Afficher les raccourcis |
 | `F11` | Mode plein écran |
 

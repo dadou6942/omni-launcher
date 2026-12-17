@@ -159,6 +159,8 @@ enum Action {
     EditerArguments(u64),
     EditerTemps(u64),
     EditerTags(u64),
+    /// Menu du jeu au clavier : la palette, réduite aux actions du jeu.
+    MenuJeu(u64),
     /// Ctrl+clic : ajoute le jeu à la sélection, ou l'en retire.
     BasculerSelection(u64),
     /// Maj+clic : ajoute tous les jeux depuis le dernier cliqué.

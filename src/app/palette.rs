@@ -12,7 +12,23 @@ pub(super) const RACCOURCIS: &[(&str, &str)] = &[
     ("Ctrl+K", "Palette de commandes"),
     ("Ctrl+F", "Rechercher un jeu"),
     ("Entrée", "Lancer le jeu sélectionné ou le premier résultat"),
-    ("Échap", "Effacer la recherche ou fermer le panneau"),
+    (
+        "Échap",
+        "Tout désélectionner, effacer la recherche ou fermer le panneau",
+    ),
+    ("Flèches", "Passer d'un jeu à l'autre"),
+    ("F2", "Renommer le jeu sélectionné"),
+    ("Suppr", "Retirer le jeu sélectionné du launcher"),
+    (
+        "Ctrl+D",
+        "Ajouter le jeu sélectionné aux favoris, ou l'en retirer",
+    ),
+    ("Menu ou Maj+F10", "Actions du jeu sélectionné"),
+    (
+        "Ctrl+clic",
+        "Ajouter un jeu à la sélection, ou l'en retirer",
+    ),
+    ("Maj+clic", "Sélectionner tous les jeux jusqu'à celui-ci"),
     ("Ctrl+N", "Ajouter un jeu"),
     ("Ctrl+O", "Scanner un dossier"),
     ("Ctrl+B", "Replier la barre latérale"),
@@ -62,12 +78,22 @@ pub(super) struct EtatPalette {
     index: usize,
     /// Jeu montré à l'ouverture : ses actions sont proposées en premier.
     jeu: Option<u64>,
+    /// Ouverte par la touche Menu : seulement les actions du jeu.
+    menu_du_jeu: bool,
 }
 
 impl EtatPalette {
     pub(super) fn pour(jeu: Option<u64>) -> Self {
         Self {
             jeu,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn menu_du_jeu(id: u64) -> Self {
+        Self {
+            jeu: Some(id),
+            menu_du_jeu: true,
             ..Self::default()
         }
     }
@@ -367,7 +393,11 @@ impl App {
         };
         let mut entrees = vec![
             entree(format!("{nom} : lancer"), "Entrée", Action::Lancer(id)),
-            entree(format!("{nom} : {favori}"), "", Action::BasculerFavori(id)),
+            entree(
+                format!("{nom} : {favori}"),
+                "Ctrl+D",
+                Action::BasculerFavori(id),
+            ),
             entree(
                 format!("{nom} : ouvrir l'emplacement"),
                 "",
@@ -386,7 +416,7 @@ impl App {
             ),
             entree(
                 format!("{nom} : renommer"),
-                "",
+                "F2",
                 Action::DebuterRenommage(id),
             ),
             entree(
@@ -416,7 +446,7 @@ impl App {
             ),
             entree(
                 format!("{nom} : retirer du launcher"),
-                "",
+                "Suppr",
                 Action::DemanderRetrait(id),
             ),
             entree(
@@ -442,8 +472,11 @@ impl App {
     fn resultats_palette(&self, saisie: &str) -> Vec<EntreePalette> {
         let grille = self.mode_tv && !self.style_xmb();
         let mut toutes = self.entrees_du_jeu();
-        toutes.extend(self.entrees_generales());
-        if !saisie.trim().is_empty() {
+        let menu_du_jeu = self.palette.as_ref().is_some_and(|e| e.menu_du_jeu);
+        if !menu_du_jeu {
+            toutes.extend(self.entrees_generales());
+        }
+        if !menu_du_jeu && !saisie.trim().is_empty() {
             toutes.extend(
                 self.bib
                     .config
@@ -475,6 +508,16 @@ impl App {
                 i.consume_key(egui::Modifiers::NONE, Key::Escape),
             )
         });
+        let indice = match self.palette.as_ref() {
+            Some(e) if e.menu_du_jeu => {
+                let nom = e
+                    .jeu
+                    .and_then(|id| self.bib.jeu(id))
+                    .map(|j| j.nom.as_str());
+                format!("Actions de «\u{a0}{}\u{a0}»…", nom.unwrap_or_default())
+            }
+            _ => "Tapez une commande ou le nom d'un jeu…".to_string(),
+        };
         let Some(etat) = &mut self.palette else {
             return;
         };
@@ -495,7 +538,7 @@ impl App {
             ui.set_width(LARGEUR_PALETTE.min(ctx.content_rect().width() - theme::ESPACE_XXL));
             let champ = ui.add(
                 egui::TextEdit::singleline(&mut etat.saisie)
-                    .hint_text("Tapez une commande ou le nom d'un jeu…")
+                    .hint_text(indice)
                     .desired_width(f32::INFINITY)
                     .margin(egui::vec2(theme::ESPACE_M, theme::ESPACE_S)),
             );
@@ -811,5 +854,28 @@ mod tests {
             .filter(|l| l.starts_with("Sélection :"))
             .collect();
         assert!(restes.is_empty(), "{restes:?}");
+    }
+
+    #[test]
+    fn le_menu_du_jeu_au_clavier_ne_montre_que_ses_actions() {
+        let ctx = egui::Context::default();
+        let mut app = app_de_test("palette_menu_jeu", config_de_reference());
+        app.executer(Action::MenuJeu(3), &ctx);
+        let nom = app.bib.jeu(3).unwrap().nom.clone();
+        let libelles: Vec<String> = app
+            .resultats_palette("")
+            .into_iter()
+            .map(|e| e.libelle)
+            .collect();
+        assert!(!libelles.is_empty());
+        let autres: Vec<&String> = libelles
+            .iter()
+            .filter(|l| !l.starts_with(&format!("{nom} :")))
+            .collect();
+        assert!(autres.is_empty(), "{autres:?}");
+        // Taper filtre encore, parmi les actions du jeu.
+        let renommer = app.resultats_palette("renommer");
+        assert_eq!(renommer.len(), 1);
+        assert_eq!(renommer[0].raccourci, "F2");
     }
 }

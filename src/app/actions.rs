@@ -71,6 +71,7 @@ impl App {
             Action::EditerTemps(id) => self.editer_temps(id),
             Action::EditerTags(id) => self.editer_tags(id),
             Action::BasculerSelection(id) => self.basculer_selection(id),
+            Action::MenuJeu(id) => self.palette = Some(palette::EtatPalette::menu_du_jeu(id)),
             Action::EtendreSelection(id) => self.etendre_selection(id),
             Action::ViderSelection => self.selectionnes.clear(),
             Action::StatutSelection(statut) => self.statut_selection(statut),

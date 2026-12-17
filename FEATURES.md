@@ -72,6 +72,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Ouvrir l'emplacement | Menu du jeu | [~] | [~] |
 | Favori : ajouter ou retirer | Menu du jeu, Y | [~] | [~] |
 | Collections : y ranger un jeu, l'en retirer, reprendre une collection existante | Menu du jeu | [~] | [~] |
+| Raccourcis du jeu sélectionné : F2 renommer, Suppr retirer, Ctrl+D favori, Menu ou Maj+F10 ses actions | Clavier, aide F1 | [~] | n/a |
 | Sélection de plusieurs jeux : statut et collections d'un coup | Ctrl+clic et Maj+clic, bandeau, palette, XMB : options du jeu > Ajouter à la sélection | [~] | [~] |
 | Statut et notes | Menu du jeu | [~] | [~] |
 | Renommer | Menu du jeu | [~] | [~] |

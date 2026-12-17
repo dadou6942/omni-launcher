@@ -80,7 +80,7 @@
   Obtenir une clé SteamGridDB |  | OuvrirPageCle
   Saisir la clé SteamGridDB (Paramètres) |  | SaisirCle
 [jeu 1 sélectionné, « favoris »]
-  Cité Néon : Retirer des favoris |  | BasculerFavori(1)
+  Cité Néon : Retirer des favoris | Ctrl+D | BasculerFavori(1)
   Aller à : Favoris |  | AllerSection(Favoris)
 [« foret »]
   Lancer Forêt Perdue |  | Lancer(3)
