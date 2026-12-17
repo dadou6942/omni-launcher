@@ -123,15 +123,15 @@ impl App {
     }
 
     /// Touches qui agissent sur le jeu sélectionné, s'il est affiché.
-    /// Rien tant que plusieurs jeux sont surlignés : la touche ne viserait
-    /// que l'un d'eux.
+    /// Rien tant que d'autres jeux sont surlignés : la touche ne viserait que
+    /// celui de la fiche.
     fn raccourcis_du_jeu(&self, i: &egui::InputState, actions: &mut Vec<Action>) {
-        if !self.selectionnes.is_empty() {
-            return;
-        }
         let Some(id) = self.jeu_a_lancer_avec_entree() else {
             return;
         };
+        if self.selectionnes.iter().any(|&autre| autre != id) {
+            return;
+        }
         let ctrl = i.modifiers.command;
         let menu = i.key_pressed(Key::Menu) || (i.modifiers.shift && i.key_pressed(Key::F10));
         let touches = [
@@ -652,6 +652,13 @@ mod tests {
             let actions = appui(&mut app, touche, modificateurs);
             assert!(actions.is_empty(), "{touche:?} : {actions:?}");
         }
+        // Un groupe réduit au jeu de la fiche ne gêne pas.
+        app.selectionnes = vec![1];
+        let actions = appui(&mut app, Key::F2, rien);
+        assert!(
+            matches!(actions[..], [Action::DebuterRenommage(1)]),
+            "{actions:?}"
+        );
     }
 
     #[test]
