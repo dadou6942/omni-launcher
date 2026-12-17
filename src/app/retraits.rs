@@ -24,6 +24,7 @@ impl App {
 
     /// Retire des jeux et propose de revenir en arrière.
     fn retirer_jeux(&mut self, ids: Vec<u64>) {
+        self.selectionnes.retain(|id| !ids.contains(id));
         let retraits: Vec<bibliotheque::Retrait> = ids
             .into_iter()
             .filter_map(|id| {
@@ -111,6 +112,7 @@ impl App {
                     // Les fichiers sont partis : rien à annuler ici, la corbeille
                     // de Windows s'en charge.
                     self.icones.invalider(id);
+                    self.selectionnes.retain(|&x| x != id);
                     let retrait = self.bib.retirer(id);
                     self.bib.oublier_retraits(retrait.into_iter().collect());
                     self.sauver();

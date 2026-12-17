@@ -472,22 +472,24 @@ pub(super) fn menu_jeu(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) 
 /// Double-clic, infobulle et menu contextuel, communs à toutes les vues.
 /// Clic sur un jeu : Ctrl l'ajoute à la sélection ou l'en retire, Maj prend
 /// tous les jeux depuis le dernier cliqué.
-fn action_du_clic(id: u64, modificateurs: egui::Modifiers) -> Action {
+/// Effet d'un clic, ou du second clic d'un double-clic, sur un jeu.
+fn action_du_clic(id: u64, double: bool, modificateurs: egui::Modifiers) -> Action {
     if modificateurs.command {
         Action::BasculerSelection(id)
     } else if modificateurs.shift {
         Action::EtendreSelection(id)
+    } else if double {
+        Action::Lancer(id)
     } else {
         Action::Selectionner(id)
     }
 }
 
 pub(super) fn interactions_jeu(reponse: egui::Response, jeu: &Jeu, actions: &mut Vec<Action>) {
-    if reponse.double_clicked() {
-        actions.push(Action::Lancer(jeu.id));
-    } else if reponse.clicked() {
+    let double = reponse.double_clicked();
+    if double || reponse.clicked() {
         let modificateurs = reponse.ctx.input(|i| i.modifiers);
-        actions.push(action_du_clic(jeu.id, modificateurs));
+        actions.push(action_du_clic(jeu.id, double, modificateurs));
     }
     let survol = reponse.hovered() || reponse.context_menu_opened();
     let reponse = reponse.on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -616,7 +618,7 @@ mod tests {
             shift,
             ..Default::default()
         };
-        let clic = |m| action_du_clic(7, m);
+        let clic = |m| action_du_clic(7, false, m);
         assert!(matches!(clic(avec(false, false)), Action::Selectionner(7)));
         assert!(matches!(
             clic(avec(true, false)),
@@ -624,6 +626,18 @@ mod tests {
         ));
         assert!(matches!(
             clic(avec(false, true)),
+            Action::EtendreSelection(7)
+        ));
+        // Un double-clic lance le jeu, sauf avec Ctrl ou Maj : deux Ctrl+clics
+        // rapides l'ajoutent puis le retirent de la sélection.
+        let double = |m| action_du_clic(7, true, m);
+        assert!(matches!(double(avec(false, false)), Action::Lancer(7)));
+        assert!(matches!(
+            double(avec(true, false)),
+            Action::BasculerSelection(7)
+        ));
+        assert!(matches!(
+            double(avec(false, true)),
             Action::EtendreSelection(7)
         ));
     }

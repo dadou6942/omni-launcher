@@ -116,7 +116,12 @@ impl App {
     }
 
     /// Touches qui agissent sur le jeu sélectionné, s'il est affiché.
+    /// Rien tant que plusieurs jeux sont surlignés : la touche ne viserait
+    /// que l'un d'eux.
     fn raccourcis_du_jeu(&self, i: &egui::InputState, actions: &mut Vec<Action>) {
+        if !self.selectionnes.is_empty() {
+            return;
+        }
         let Some(id) = self.jeu_a_lancer_avec_entree() else {
             return;
         };
@@ -588,6 +593,24 @@ mod tests {
                 appui(&mut app, touche, modificateurs).is_empty(),
                 "{touche:?}"
             );
+        }
+    }
+
+    #[test]
+    fn les_touches_d_un_jeu_attendent_qu_aucun_groupe_ne_soit_surligne() {
+        let mut app = app_de_test("touches_groupe", config_de_reference());
+        app.selection = Some(1);
+        app.selectionnes = vec![1, 3];
+        let rien = egui::Modifiers::NONE;
+        for (touche, modificateurs) in [
+            (Key::Enter, rien),
+            (Key::F2, rien),
+            (Key::Delete, rien),
+            (Key::D, egui::Modifiers::COMMAND),
+            (Key::Menu, rien),
+        ] {
+            let actions = appui(&mut app, touche, modificateurs);
+            assert!(actions.is_empty(), "{touche:?} : {actions:?}");
         }
     }
 

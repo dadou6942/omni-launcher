@@ -312,6 +312,9 @@ pub struct App {
     selection: Option<u64>,
     /// Jeux sélectionnés ensemble, dans l'ordre où on les a pris.
     selectionnes: Vec<u64>,
+    /// Section, recherche et filtre du bureau quand la sélection a été vue :
+    /// s'ils changent, les jeux choisis ne sont plus tous affichés.
+    vue_du_groupe: Option<(Section, String, Option<Statut>)>,
     /// Colonnes de la dernière image de la bibliothèque (1 en liste), pour
     /// déplacer la sélection aux flèches.
     colonnes_bureau: usize,
@@ -459,6 +462,7 @@ impl App {
             filtre_statut: None,
             selection: None,
             selectionnes: Vec::new(),
+            vue_du_groupe: None,
             dernier_message: None,
             colonnes_bureau: 1,
             defiler_bureau: false,

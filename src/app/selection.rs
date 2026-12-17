@@ -25,6 +25,28 @@ impl App {
         }
     }
 
+    /// Au bureau, une sélection ne vaut que pour les jeux affichés : changer
+    /// de recherche, de section ou de filtre la vide. En plein écran, elle se
+    /// compose au contraire d'une page à l'autre.
+    pub(super) fn suivre_vue_du_groupe(&mut self) {
+        if self.mode_tv {
+            self.vue_du_groupe = None;
+            return;
+        }
+        let vue = (
+            self.section.clone(),
+            self.recherche.clone(),
+            self.filtre_statut,
+        );
+        if self.vue_du_groupe.as_ref() == Some(&vue) {
+            return;
+        }
+        if self.vue_du_groupe.is_some() {
+            self.selectionnes.clear();
+        }
+        self.vue_du_groupe = Some(vue);
+    }
+
     pub(super) fn basculer_selection(&mut self, id: u64) {
         // Au bureau, le jeu déjà choisi d'un clic entre dans le lot avec le nouveau.
         if !self.mode_tv
@@ -44,14 +66,10 @@ impl App {
         }
     }
 
-    /// Ajoute les jeux affichés entre le dernier cliqué et celui-ci.
+    /// Sélectionne les jeux affichés entre le dernier cliqué et celui-ci, à la
+    /// place de la plage précédente.
     pub(super) fn etendre_selection(&mut self, id: u64) {
-        let plage = bibliotheque::plage(&self.ids_visibles(), self.selection, id);
-        for jeu in plage {
-            if !self.selectionnes.contains(&jeu) {
-                self.selectionnes.push(jeu);
-            }
-        }
+        self.selectionnes = bibliotheque::plage(&self.ids_visibles(), self.selection, id);
         if self.selection.is_none() {
             self.selection = Some(id);
         }
@@ -219,8 +237,52 @@ mod tests {
         assert!(matches!(app.dialogue, Some(Dialogue::TagsSelection { .. })));
         app.basculer_tag_selection("Coop");
         assert_eq!(app.bib.compte_tag(&[3, 4], "Coop"), 2);
-        // Un jeu retiré de la bibliothèque quitte la sélection.
+        // Un jeu retiré de la bibliothèque quitte la sélection, et n'y revient
+        // pas si le retrait est annulé.
         app.retirer(3);
-        assert_eq!(app.groupe(), [4]);
+        assert_eq!(app.selectionnes, [4]);
+        app.executer(Action::AnnulerRetrait, &ctx);
+        assert_eq!(app.selectionnes, [4]);
+    }
+
+    #[test]
+    fn maj_clic_remplace_la_plage_precedente() {
+        let ctx = egui::Context::default();
+        let mut app = app_de_test("selection_plages", config_de_reference());
+        let v = app.ids_visibles();
+        app.executer(Action::Selectionner(v[0]), &ctx);
+        app.executer(Action::EtendreSelection(v[3]), &ctx);
+        app.executer(Action::EtendreSelection(v[1]), &ctx);
+        assert_eq!(app.groupe(), [v[0], v[1]]);
+    }
+
+    #[test]
+    fn au_bureau_changer_les_jeux_affiches_vide_la_selection() {
+        let ctx = egui::Context::default();
+        let mut app = app_de_test("selection_vue", config_de_reference());
+        let lot = |app: &mut App| {
+            app.selectionnes = vec![3, 4];
+            app.suivre_vue_du_groupe();
+        };
+        lot(&mut app);
+        app.suivre_vue_du_groupe();
+        assert_eq!(app.selectionnes, [3, 4], "rien n'a changé");
+        app.recherche = "cit".into();
+        app.suivre_vue_du_groupe();
+        assert!(app.selectionnes.is_empty(), "recherche");
+        lot(&mut app);
+        app.executer(Action::AllerSection(Section::Favoris), &ctx);
+        app.suivre_vue_du_groupe();
+        assert!(app.selectionnes.is_empty(), "section");
+        lot(&mut app);
+        app.filtre_statut = Some(Statut::Termine);
+        app.suivre_vue_du_groupe();
+        assert!(app.selectionnes.is_empty(), "filtre");
+        // En plein écran, la sélection se compose d'une page à l'autre.
+        app.mode_tv = true;
+        lot(&mut app);
+        app.recherche = "train".into();
+        app.suivre_vue_du_groupe();
+        assert_eq!(app.selectionnes, [3, 4]);
     }
 }
