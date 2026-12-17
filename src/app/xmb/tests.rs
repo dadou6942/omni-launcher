@@ -746,6 +746,9 @@ fn le_navigateur_rouvre_le_dernier_dossier_et_retour_remonte() {
     assert_eq!(ouvrir(&mut app, But::Ajouter), jeux);
     let images = chemins(&["C:\\", "C:\\Images"]);
     assert_eq!(ouvrir(&mut app, But::Icone(1)), images);
+    // Un export ailleurs n'emmène pas le scan dans son dossier.
+    app.retenir_dossier(&But::Exporter, Path::new("F:\\Sauvegardes"));
+    assert_eq!(ouvrir(&mut app, But::Scanner), jeux);
 
     // Changer l'exécutable d'un jeu présent commence dans son dossier.
     let jeu = app.bib.config.jeu_mut(1).unwrap();

@@ -35,6 +35,19 @@ impl But {
         }
     }
 
+    /// Sorte de fichiers ou de dossier cherchés : le navigateur rouvre le
+    /// dernier dossier utilisé pour la même sorte.
+    pub(super) fn sorte(&self) -> &'static str {
+        match self {
+            But::Ajouter | But::Localiser(_) => "exe",
+            But::Icone(_) => "icone",
+            But::Image(..) => "image",
+            But::Importer => "bibliotheque",
+            But::Scanner => "jeux",
+            But::Exporter => "export",
+        }
+    }
+
     pub(super) fn cherche_un_dossier(&self) -> bool {
         matches!(self, But::Scanner | But::Exporter)
     }

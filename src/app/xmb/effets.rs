@@ -225,7 +225,7 @@ impl App {
             let exe = &self.bib.jeu(*id)?.exe;
             return exe.parent().map(Path::to_path_buf);
         }
-        let retenu = self.xmb.derniers_dossiers.get(but.extensions()).cloned();
+        let retenu = self.xmb.derniers_dossiers.get(but.sorte()).cloned();
         let pour_des_jeux = matches!(but, But::Ajouter | But::Scanner | But::Localiser(_));
         retenu.or_else(|| {
             let scanne = self.bib.config.dernier_dossier_scan.clone();
@@ -242,7 +242,7 @@ impl App {
         if let Some(d) = dossier {
             self.xmb
                 .derniers_dossiers
-                .insert(but.extensions(), d.to_path_buf());
+                .insert(but.sorte(), d.to_path_buf());
         }
     }
 
