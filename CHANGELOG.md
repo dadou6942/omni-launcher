@@ -59,6 +59,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Plein écran : après un ajout, le message ne propose plus un clic droit mais le bouton d'options.
 - Renommer un jeu au bureau : un clic ailleurs garde le nom tapé (Échap annule), et la liste défile jusqu'au champ, même depuis la palette pour un jeu caché par la recherche.
 - Échap dans un champ (recherche, renommage) ne ferme plus aussi la fiche du jeu.
+- Le tri par nom range les noms accentués avec leur lettre : « Élan » parmi les E, et non plus après Z.
 
 ### Ajouté
 

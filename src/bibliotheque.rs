@@ -158,6 +158,13 @@ pub struct Bibliotheque {
     pub ecriture_bloquee: Option<String>,
 }
 
+/// Clé du tri par nom : « Élan » se range avec les E, comme la recherche et le
+/// saut de lettre l'entendent. La casse et les accents départagent ensuite
+/// deux noms qui ne diffèrent que par eux.
+fn cle_de_nom(nom: &str) -> (String, String) {
+    (sans_accents(nom), nom.to_lowercase())
+}
+
 impl Bibliotheque {
     pub fn nouvelle(dossiers: Dossiers, config: Config) -> Self {
         let mut bib = Self {
@@ -271,13 +278,13 @@ impl Bibliotheque {
         };
         // Les clés sont calculées une fois par jeu, pas à chaque comparaison.
         match tri {
-            Tri::Nom => jeux.sort_by_cached_key(|j| j.nom.to_lowercase()),
+            Tri::Nom => jeux.sort_by_cached_key(|j| cle_de_nom(&j.nom)),
             Tri::DernierLancement => {
-                jeux.sort_by_cached_key(|j| (Reverse(j.dernier_lancement), j.nom.to_lowercase()))
+                jeux.sort_by_cached_key(|j| (Reverse(j.dernier_lancement), cle_de_nom(&j.nom)))
             }
             Tri::DateAjout => jeux.sort_by_key(|j| (Reverse(j.ajoute_le), Reverse(j.id))),
             Tri::TempsDeJeu => {
-                jeux.sort_by_cached_key(|j| (Reverse(j.temps_jeu), j.nom.to_lowercase()))
+                jeux.sort_by_cached_key(|j| (Reverse(j.temps_jeu), cle_de_nom(&j.nom)))
             }
         }
         jeux
@@ -975,6 +982,15 @@ mod tests {
         assert_eq!(ordre(Tri::DateAjout), vec![3, 2, 1, 4]);
         // Plus joué d'abord, égalités par nom.
         assert_eq!(ordre(Tri::TempsDeJeu), vec![4, 1, 3, 2]);
+    }
+
+    #[test]
+    fn le_tri_par_nom_range_les_accents_avec_leur_lettre() {
+        let aucun = |nom| (nom, Statut::Aucun, false, None);
+        let noms = [aucun("Zorro"), aucun("Élan"), aucun("Fable"), aucun("Elfe")];
+        let mut b = bib_test("tri_accents", &noms);
+        b.config.tri = Tri::Nom;
+        assert_eq!(b.lister(filtre(&Section::Tout, "")), vec![2, 4, 3, 1]);
     }
 
     #[test]
