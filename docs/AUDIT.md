@@ -35,9 +35,9 @@ Aucun n'a été reproduit à l'exécution.
 |---|---|---|---|
 | B1 | Corrigé | En XMB, les commandes de palette « renommer un tag », « arguments », « tags », « statut et notes » ouvrent une page « Confirmation » qui n'a que « Annuler » | `app.rs` (`fenetres`), `app/xmb/pages/modales.rs` (`elements_dialogue`, cas `_`) |
 | B11 | Corrigé | En plein écran sur un écran 1440p, la taille d'interface « automatique » oscille entre 100, 125 et 150 % (image dédoublée). La hauteur est calculée avec le nouveau zoom sur une mesure faite avec l'ancien. Reproduit par un test, absent de la v3.0.0 (`67b9da0`) | `app/actions.rs` (`facteur_echelle`) |
-| B2 | Moyenne | En style Grille, Retour arrière dans un champ de la revue de scan ferme la revue : les noms corrigés sont perdus | `app/tv.rs` (`clavier_tv`, `fermer_fenetre_grille`) |
+| B2 | Corrigé (`5fb2f90`) | En style Grille, Retour arrière dans un champ de la revue de scan ferme la revue : les noms corrigés sont perdus | `app/tv.rs` (`clavier_tv`, `fermer_fenetre_grille`) |
 | B3 | Corrigé | En XMB, « jaquette et bannière » depuis la palette ouvre une fenêtre jamais dessinée, qui bloque Ctrl+K et le glisser-déposer | `app/visuels.rs` (`ouvrir_visuels`), `app/entrees.rs` (`interface_libre`) |
-| B6 | Moyenne | Le scan écarte un exe dès que son nom contient `unins`, `cleanup`, etc. : `RunInShadows.exe` est ignoré sans message | `scan.rs` (`EXE_PARASITES`) |
+| B6 | Corrigé (`226b0ec`) | Le scan écarte un exe dès que son nom contient `unins`, `cleanup`, etc. : `RunInShadows.exe` est ignoré sans message | `scan.rs` (`EXE_PARASITES`) |
 
 ### Signalés par la lecture complète, à confirmer
 
@@ -80,5 +80,31 @@ Points à durcir :
 3. Essai réel à l'écran et à la manette, en cochant `FEATURES.md`.
 4. Mettre la documentation à jour, puis préparer la version 3.1.0.
 5. Ensuite : B4, B7 à B10, factorisation des dialogues et réglages. L'intégration Steam reste une idée non demandée.
+
+## Suite donnée (17 décembre 2026)
+
+Les 47 points retenus dans l'audit côté utilisateur sont faits, un commit par point, sur
+`refactor/optimisation` : 61 commits depuis `705f80e`, non poussés.
+
+| Vérification | Résultat |
+|---|---|
+| `cargo test -q --locked` | 409 réussis, 0 échec, 5 ignorés |
+| `cargo clippy --locked --all-targets`, `cargo fmt --check` | propres |
+| Build release (`--target-dir target/v3`) | réussi |
+
+Essai à l'écran, sur une bibliothèque fictive dont les exécutables sont des fichiers vides :
+fiche et dernières parties, fenêtre d'historique, F2 puis Échap, touche Menu, sélection de deux
+jeux, aide F1, plein écran XMB (barre d'aide, page d'actions, page d'historique).
+Deux défauts trouvés pendant cet essai sont corrigés : Échap dans un champ fermait aussi la
+fiche (`791498a`), et les touches d'un jeu ne marchaient plus quand il était seul sélectionné
+(`5699d66`).
+
+Toujours ouverts :
+- B4, B5, B6 bis, B7 à B10, et les points de la section Sécurité.
+- Au-dessus de 800 lignes : `config.rs` (1579), `bibliotheque.rs` (1549), `scan.rs` (1056),
+  `icons.rs` (1025), `app/tv.rs` (930).
+- Jamais essayés : manette, style Grille, téléviseur, sons, clé SteamGridDB.
+- À décider : le tri par nom range les noms accentués (« Élan ») après Z, alors que la
+  recherche ignore les accents.
 
 En attente d'une décision : étape 13 de `PLAN.md` (écriture de `config.json` dans un fil, cache par révision), licence du dépôt.

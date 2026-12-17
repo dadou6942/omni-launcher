@@ -9,11 +9,15 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 | `main.rs` | Fenêtre, icône, lancement d'eframe |
 | `config.rs` | Format de `config.json`, migrations, lecture, écriture atomique, emplacements des données |
 | `bibliotheque.rs` | Logique métier : lister, filtrer, trier, ajouter, lancer, retirer, garde-fous de suppression |
+| `bibliotheque/groupe.rs`, `bibliotheque/retrait.rs`, `bibliotheque/scans.rs` | Plusieurs jeux à la fois (plage, statut, collections) ; retrait annulable ; dossiers de jeux et exécutables écartés, retenus d'un scan à l'autre |
 | `scan.rs` | Parcours d'un dossier, exclusion des exécutables parasites, choix de l'exe principal |
 | `partie.rs` | Suivi d'une partie : un fil par jeu lancé, relevé des processus toutes les 3 s |
 | `icons.rs` | Chargement des icônes, jaquettes et bannières en arrière-plan, cache disque |
 | `sauvegarde.rs` | Copie du jour, copies de sécurité, export, import |
-| `stats.rs` | Calculs des statistiques et libellés de durée |
+| `transfert.rs`, `verif_import.rs` | Bibliothèque exportée avec ses images ; contrôle d'un fichier importé, qui ne peut faire lancer que des `.exe` |
+| `instance.rs` | Une seule instance par dossier de données : une seconde ouverture ramène la fenêtre existante |
+| `stats.rs` | Calculs des statistiques, historique d'un jeu, libellés de durée et de date |
+| `astuces.rs`, `texte.rs` | Astuces communes aux deux modes ; accord en nombre des textes |
 | `steamgriddb.rs`, `maj.rs`, `reseau.rs` | Images SteamGridDB, version publiée sur GitHub, HTTP bloquant |
 | `platform.rs` | Appels Windows : lancement, icônes, processus, corbeille. Seul fichier avec du code `unsafe` |
 | `manette.rs`, `sons.rs` | Lecture de la manette (fil dédié), sons générés |
@@ -33,15 +37,20 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 | `donnees.rs` | Sauvegardes, export, import |
 | `entrees.rs` | Manette, raccourcis clavier, glisser-déposer |
 | `dialogues.rs` | Une fonction par boîte de dialogue du bureau |
-| `tuile.rs` | Tuile d'un jeu, menu contextuel, infobulle |
+| `tuile.rs` | Tuile d'un jeu, menu contextuel, infobulle, renommage sur place |
+| `selection.rs` | Sélection de plusieurs jeux : bandeau, statut et collections d'un coup |
+| `historique.rs` | Dernières parties dans la fiche d'un jeu, fenêtre de tout l'historique |
+| `notifications.rs`, `retraits.rs` | Messages au bas de la fenêtre ; jeux retirés ou mis à la corbeille, et leur annulation |
+| `revue.rs`, `vignettes.rs` | Fenêtre « Jeux trouvés » d'un scan ; vignettes des résultats SteamGridDB |
+| `saut.rs` | Sauts dans une longue liste à la manette : de lettre en lettre, ou de page en page |
 | `barre.rs`, `contenu.rs`, `liste.rs`, `detail.rs` | Barres, grille virtualisée, vue liste, panneau de détail |
-| `palette.rs`, `parametres.rs`, `statistiques.rs`, `visuels.rs`, `mises_a_jour.rs` | Palette `Ctrl+K`, vues et fenêtres correspondantes |
+| `palette.rs`, `parametres.rs`, `statistiques.rs`, `visuels.rs`, `mises_a_jour.rs` | Palette `Ctrl+K` (et menu d'un jeu au clavier), vues et fenêtres correspondantes. Tests de la palette dans `palette/tests.rs` |
 | `tv.rs` | Plein écran en grille, et aiguillage des commandes vers le style choisi |
 | `xmb.rs` | Plein écran XMB : état, navigation, cadence d'affichage |
 | `xmb/dessin.rs`, `xmb/effets.rs` | Dessin du menu, effets des éléments |
 | `xmb/fenetres.rs` | Fenêtres du bureau transposées en pages ou saisies du menu |
 | `xmb/mouvement.rs`, `xmb/glyphes_boutons.rs`, `xmb/tests.rs` | Ressort de défilement et placement du carrousel, glyphes des boutons, tests |
-| `xmb/pages.rs`, `xmb/pages/` | Contenu des pages : types, puis `jeu`, `reglages`, `modales` |
+| `xmb/pages.rs`, `xmb/pages/` | Contenu des pages : types, puis `jeu`, `reglages`, `modales`, `selection`, et leurs tests |
 | `xmb/clavier.rs`, `xmb/fichiers.rs`, `xmb/fond.rs` | Clavier virtuel, navigateur de dossiers, vagues |
 
 ## Flux principaux

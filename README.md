@@ -144,7 +144,7 @@ Le dossier s'ouvre depuis **Paramètres**, **Données**.
 
 ## Compiler
 
-Prérequis : [Rust](https://rustup.rs) 1.85 ou plus récent, et les [Build Tools de Visual Studio](https://visualstudio.microsoft.com/fr/visual-cpp-build-tools/) avec le composant « Développement Desktop en C++ ».
+Prérequis : [Rust](https://rustup.rs) 1.88 ou plus récent, et les [Build Tools de Visual Studio](https://visualstudio.microsoft.com/fr/visual-cpp-build-tools/) avec le composant « Développement Desktop en C++ ».
 
 ```powershell
 git clone https://github.com/dadou6942/omni-launcher.git

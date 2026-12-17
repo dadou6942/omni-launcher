@@ -5,7 +5,7 @@
 ## État actuel
 
 - Version **3.0.0** publiée : [release](https://github.com/dadou6942/omni-launcher/releases/tag/v3.0.0), tag `v3.0.0`, commit `603b832`, branche `main`.
-- Le code est entièrement commité, branche `refactor/optimisation` (pas encore fusionnée dans `main`, rien n'est publié depuis la v3.0.0). 211 tests passent, 4 sont ignorés par défaut (réseau et mesures).
+- Le code est entièrement commité, branche `refactor/optimisation` (pas encore fusionnée dans `main`, rien n'est publié depuis la v3.0.0). 409 tests passent, 5 sont ignorés par défaut (réseau et mesures).
 - `gh` est installé et connecté au compte `dadou6942`.
 
 ## Ce qui vient d'être fait
