@@ -122,6 +122,9 @@ pub fn recuperer_images(config: Config, source: &Path, donnees: &Dossiers) -> Co
             continue; // Absente de l'export : gardée seulement si elle est déjà ici.
         }
         let cible = dossier_des_donnees(donnees, sous_dossier);
+        if meme_contenu(&fichier, &cible.join(n)) {
+            continue; // Déjà ici, à l'identique : un import sur le même PC.
+        }
         let libre = nom_libre(cible, n);
         let copie = fs::copy(&fichier, cible.join(&libre));
         *nom = journal::noter("Copie d'une image importée", copie)
@@ -135,6 +138,17 @@ fn importable(fichier: &Path) -> bool {
     let format = fichier.extension().unwrap_or_default().to_string_lossy();
     let connu = FORMATS.iter().any(|f| format.eq_ignore_ascii_case(f));
     connu && fs::metadata(fichier).is_ok_and(|m| m.is_file() && m.len() <= IMAGE_MAX_OCTETS)
+}
+
+/// Deux fichiers de même taille et de mêmes octets.
+fn meme_contenu(a: &Path, b: &Path) -> bool {
+    let taille = |f: &Path| fs::metadata(f).map(|m| m.len()).ok();
+    match (taille(a), taille(b)) {
+        (Some(x), Some(y)) if x == y => {
+            matches!((fs::read(a), fs::read(b)), (Ok(x), Ok(y)) if x == y)
+        }
+        _ => false,
+    }
 }
 
 /// Nom proche de `nom` qu'aucun fichier du dossier ne porte : celui d'un autre
@@ -203,6 +217,23 @@ mod tests {
             fs::read(ailleurs.jaquettes.join("1_jaquette_5.png")).unwrap(),
             b"autre",
             "l'image de l'autre jeu n'est pas écrasée"
+        );
+    }
+
+    #[test]
+    fn reimporter_sur_le_meme_pc_ne_duplique_pas_les_images() {
+        let ici = donnees("reimport");
+        let config = bibliotheque(&ici);
+        let bilan = exporter(&config, &ici, &ici.racine, "2026-12-16").unwrap();
+        let fichier = bilan.dossier.join(FICHIER);
+        let source = dossier_d_images(&fichier).expect("images livrées");
+        let recue = recuperer_images(sauvegarde::lire(&fichier).unwrap(), &source, &ici);
+        let jeu = &recue.jeux[0];
+        assert_eq!(jeu.icone_perso.as_deref(), Some("1_icone.png"));
+        assert_eq!(jeu.jaquette.as_deref(), Some("1_jaquette_5.png"));
+        assert!(
+            !ici.jaquettes.join("1_jaquette_5_2.png").exists(),
+            "pas de copie"
         );
     }
 
