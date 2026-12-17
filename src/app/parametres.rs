@@ -138,10 +138,10 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             if ui
                 .button("🎲  Jeu au hasard")
-                .on_hover_text("Lance un jeu parmi ceux de la liste affichée")
+                .on_hover_text("Propose un jeu parmi ceux de la liste affichée")
                 .clicked()
             {
-                self.lancer_au_hasard(ctx);
+                self.executer(Action::JeuAuHasard, ctx);
             }
             if ui.button("Vérifier les jeux introuvables").clicked() {
                 self.verifier_introuvables();

@@ -734,3 +734,27 @@ fn l_ecran_vide_propose_de_restaurer_la_bibliotheque() {
     let dates: Vec<u64> = app.sauvegardes_utiles().iter().map(|s| s.date).collect();
     assert_eq!(dates, [1]);
 }
+
+#[test]
+fn le_jeu_au_hasard_est_propose_avant_d_etre_lance() {
+    let ctx = egui::Context::default();
+    let mut app = app_de_test("hasard_propose", config_de_reference());
+    let tire = |app: &App| match app.dialogue {
+        Some(Dialogue::Hasard(id)) => id,
+        _ => panic!("un jeu doit être proposé"),
+    };
+    app.executer(Action::JeuAuHasard, &ctx);
+    assert!(app.parties.is_empty(), "rien n'est lancé");
+    // « Un autre » ne repropose jamais le même jeu.
+    for _ in 0..20 {
+        let avant = tire(&app);
+        app.executer(Action::JeuAuHasard, &ctx);
+        assert_ne!(tire(&app), avant);
+    }
+    // Avec un seul jeu, il n'y en a pas d'autre : il reste proposé.
+    app.recherche = app.bib.jeu(1).unwrap().nom.clone();
+    app.dialogue = None;
+    app.executer(Action::JeuAuHasard, &ctx);
+    app.executer(Action::JeuAuHasard, &ctx);
+    assert_eq!(tire(&app), 1);
+}

@@ -41,7 +41,7 @@ impl App {
             Action::Exporter => self.exporter(ctx),
             Action::Importer => self.choisir_import(),
             Action::VerifierIntrouvables => self.verifier_introuvables(),
-            Action::JeuAuHasard => self.lancer_au_hasard(ctx),
+            Action::JeuAuHasard => self.proposer_au_hasard(),
             Action::RetirerIntrouvables => self.proposer_retrait_introuvables(),
             Action::RecupererImages => self.recuperer_images(ctx),
             Action::VerifierMaj => self.verifier_maj_a_la_demande(ctx),
@@ -656,12 +656,18 @@ impl App {
         })
     }
 
-    pub(super) fn lancer_au_hasard(&mut self, ctx: &egui::Context) {
-        match crate::bibliotheque::tirer_au_hasard(
-            &self.ids_a_tirer(),
-            crate::bibliotheque::graine_aleatoire(),
-        ) {
-            Some(id) => self.lancer(id, ctx),
+    /// Tire un jeu parmi ceux qu'on voit et le propose, sans le lancer. Un
+    /// nouveau tirage écarte le jeu déjà proposé, s'il y en a un autre.
+    pub(super) fn proposer_au_hasard(&mut self) {
+        let mut ids = self.ids_a_tirer();
+        if let Some(Dialogue::Hasard(propose)) = self.dialogue
+            && ids.len() > 1
+        {
+            ids.retain(|&id| id != propose);
+        }
+        let graine = crate::bibliotheque::graine_aleatoire();
+        match crate::bibliotheque::tirer_au_hasard(&ids, graine) {
+            Some(id) => self.dialogue = Some(Dialogue::Hasard(id)),
             None => self.notifier("Aucun jeu à lancer au hasard."),
         }
     }

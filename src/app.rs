@@ -131,7 +131,7 @@ enum Action {
     Exporter,
     Importer,
     VerifierIntrouvables,
-    /// Lance un jeu choisi au hasard parmi ceux qu'on voit.
+    /// Propose un jeu tiré au hasard parmi ceux qu'on voit.
     JeuAuHasard,
     RetirerIntrouvables,
     RecupererImages,
@@ -177,6 +177,8 @@ enum Dialogue {
         raison: String,
     },
     Introuvable(u64),
+    /// Jeu tiré au hasard, proposé avant d'être lancé.
+    Hasard(u64),
     /// Noms relevés à l'ouverture, pour ne pas interroger le disque à chaque image.
     RetirerIntrouvables {
         noms: Vec<String>,

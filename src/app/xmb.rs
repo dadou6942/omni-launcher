@@ -775,13 +775,16 @@ impl App {
 
 /// Où placer le curseur quand une confirmation s'ouvre : sur « Annuler », pour
 /// qu'un appui de trop ne supprime rien. Sans « Annuler », sur la première ligne
-/// actionnable, pas sur la ligne d'information qui pose la question.
+/// actionnable, pas sur la ligne d'information qui pose la question. Un jeu
+/// tiré au hasard, lui, s'ouvre sur « Jouer » : c'est ce qu'on est venu faire.
 fn focus_de_depart(elements: &[Element]) -> usize {
+    let jouer = |e: &Element| matches!(e.effet, Effet::Interne(Interne::JouerTirage(_)));
     let annuler = |e: &Element| matches!(e.effet, Effet::Interne(Interne::FermerDialogue));
     let actionnable = |e: &Element| !matches!(e.effet, Effet::Aucun);
     elements
         .iter()
-        .position(annuler)
+        .position(jouer)
+        .or_else(|| elements.iter().position(annuler))
         .or_else(|| elements.iter().position(actionnable))
         .unwrap_or(0)
 }

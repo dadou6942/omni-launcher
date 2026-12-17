@@ -124,6 +124,8 @@ pub(super) enum Interne {
     ImportFusion,
     ImportRemplacer,
     FermerDialogue,
+    /// Lance le jeu tiré au hasard.
+    JouerTirage(u64),
     /// Ferme le jeu introuvable proposé et n'en propose plus d'autre.
     IntrouvablesPlusTard,
     ModeBureau,

@@ -81,8 +81,8 @@ impl App {
             ),
             action(
                 "🎲",
-                "Lancer un jeu au hasard",
-                "Parmi tous les jeux",
+                "Tirer un jeu au hasard",
+                "Parmi tous les jeux, proposé avant d'être lancé",
                 Action::JeuAuHasard,
             ),
             page("☰", "Trier par", barre::libelle_tri(c.tri), Page::Tri),

@@ -133,6 +133,19 @@ impl App {
                 ),
                 annuler,
             ],
+            Some(Dialogue::Hasard(id)) => {
+                let resume = self.bib.jeu(*id).map(resume_jeu).unwrap_or_default();
+                let jeu = Element {
+                    visuel: Visuel::Jeu(*id),
+                    ..info(nom(*id), resume)
+                };
+                vec![
+                    jeu,
+                    interne("▶", "Jouer", "", Interne::JouerTirage(*id)),
+                    el("🎲", "Un autre", "", Effet::Action(Action::JeuAuHasard)),
+                    annuler,
+                ]
+            }
             Some(Dialogue::Introuvable(id)) => vec![
                 info(
                     format!("«\u{a0}{}\u{a0}» est introuvable", nom(*id)),

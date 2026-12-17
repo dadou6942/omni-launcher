@@ -98,7 +98,7 @@
   🗁 | Scanner un dossier |  | Ouvrir(Fichiers(Scanner, None))
   🔄 | Rescanner les dossiers de jeux | Aucun dossier scanné | Rescanner
   🗁 | Dossiers de jeux | 0 dossier | Ouvrir(DossiersDeJeux)
-  🎲 | Lancer un jeu au hasard | Parmi tous les jeux | JeuAuHasard
+  🎲 | Tirer un jeu au hasard | Parmi tous les jeux, proposé avant d'être lancé | JeuAuHasard
   ☰ | Trier par | Nom | Ouvrir(Tri)
   ☰ | Taille des tuiles | 140 px | Ouvrir(TaillesTuile)
   ● | Bannière « Reprendre » | Activé | Reglage(Recents)

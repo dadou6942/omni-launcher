@@ -79,7 +79,7 @@ impl App {
             entree("Ajouter un jeu", "Ctrl+N", Action::Ajouter),
             entree("Scanner un dossier", "Ctrl+O", Action::Scanner),
             entree("Rescanner les dossiers de jeux", "", Action::Rescanner),
-            entree("Lancer un jeu au hasard", "", Action::JeuAuHasard),
+            entree("Tirer un jeu au hasard", "", Action::JeuAuHasard),
             entree(
                 "Aller à : Bibliothèque",
                 "",

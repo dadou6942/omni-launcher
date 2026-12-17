@@ -205,3 +205,14 @@ fn les_lignes_qui_ouvrent_une_fenetre_windows_le_disent() {
     }
     assert_eq!(vues, 5);
 }
+
+#[test]
+fn le_jeu_tire_au_hasard_s_ouvre_sur_jouer() {
+    let mut app = app_de_test("pages_hasard", config_de_reference());
+    app.dialogue = Some(Dialogue::Hasard(1));
+    let lignes = app.elements_page(&Page::Dialogue);
+    assert!(lignes[0].visuel == Visuel::Jeu(1), "le jeu se voit");
+    let titres: Vec<&str> = lignes[1..].iter().map(|e| e.titre.as_str()).collect();
+    assert_eq!(titres, ["Jouer", "Un autre", "Annuler"]);
+    assert_eq!(super::super::focus_de_depart(&lignes), 1);
+}

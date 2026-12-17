@@ -119,6 +119,10 @@ impl App {
                 self.lancer_telechargement(id_sgdb, genres, ctx);
             }
             Interne::FermerDialogue => self.dialogue = None,
+            Interne::JouerTirage(id) => {
+                self.dialogue = None;
+                self.executer(Action::Lancer(id), ctx);
+            }
             Interne::IntrouvablesPlusTard => self.reporter_introuvables(),
             Interne::ModeBureau => self.basculer_mode_tv(ctx),
         }

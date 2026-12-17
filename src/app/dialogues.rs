@@ -15,6 +15,7 @@ struct Issue {
 
 impl App {
     pub(super) fn fenetre_dialogue(&mut self, ctx: &egui::Context) {
+        let jaquette = self.jaquette_proposee();
         let Some(dialogue) = &mut self.dialogue else {
             return;
         };
@@ -32,6 +33,9 @@ impl App {
                     dialogue_suppression_refusee(ui, bibliotheque, id, raison, &mut issue)
                 }
                 Dialogue::Introuvable(id) => dialogue_introuvable(ui, bibliotheque, id, &mut issue),
+                Dialogue::Hasard(id) => {
+                    dialogue_hasard(ui, bibliotheque, *id, jaquette, &mut issue)
+                }
                 Dialogue::RetirerIntrouvables { noms } => {
                     dialogue_retirer_introuvables(ui, noms, &mut issue)
                 }
@@ -80,6 +84,64 @@ impl App {
             self.fermer_dialogue();
         }
     }
+}
+
+impl App {
+    /// Jaquette du jeu tiré au hasard, s'il en a une.
+    fn jaquette_proposee(&mut self) -> Option<egui::TextureHandle> {
+        let Some(Dialogue::Hasard(id)) = self.dialogue else {
+            return None;
+        };
+        let fichier = self.bib.jeu(id)?.jaquette.clone()?;
+        self.icones.visuel(id, Genre::Jaquette, &fichier)
+    }
+}
+
+fn dialogue_hasard(
+    ui: &mut egui::Ui,
+    bibliotheque: &Config,
+    id: u64,
+    jaquette: Option<egui::TextureHandle>,
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    let Some(jeu) = bibliotheque.jeux.iter().find(|j| j.id == id) else {
+        issue.fermer = true;
+        return;
+    };
+    ui.heading("Jeu au hasard");
+    ui.add_space(theme::ESPACE_S);
+    ui.horizontal(|ui| {
+        if let Some(t) = &jaquette {
+            let taille = Vec2::new(
+                theme::LARGEUR_VIGNETTE,
+                theme::LARGEUR_VIGNETTE * RATIO_JAQUETTE,
+            );
+            ui.add(egui::Image::new(t).fit_to_exact_size(taille));
+        }
+        ui.vertical(|ui| {
+            let nom = RichText::new(&jeu.nom).size(theme::POLICE_NOM_JEU);
+            ui.label(nom.family(theme::gras()));
+            ui.label(RichText::new(resume_jeu(jeu)).color(p.fg_muted));
+        });
+    });
+    ui.add_space(theme::ESPACE_M);
+    ui.horizontal(|ui| {
+        let jouer =
+            egui::Button::new(RichText::new("▶  Jouer").color(p.sur_accent())).fill(p.accent);
+        if ui.add(jouer).clicked() {
+            issue.action = Some(Box::new(move |app, ctx| {
+                app.executer(Action::Lancer(id), ctx)
+            }));
+        }
+        // Un nouveau tirage garde la fenêtre : il écarte le jeu affiché.
+        if ui.button("🎲  Un autre").clicked() {
+            issue.modification = Some(Box::new(|app, _| app.proposer_au_hasard()));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
 }
 
 fn nom(id: &u64, jeux: &[Jeu]) -> String {
