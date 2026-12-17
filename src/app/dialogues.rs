@@ -419,14 +419,14 @@ fn dialogue_tags(
         issue.fermer = true;
         return;
     };
-    ui.heading("Tags");
+    ui.heading("Collections");
     ui.label(RichText::new(format!("Pour «\u{a0}{}\u{a0}»", jeu.nom)).color(p.fg_muted));
     ui.add_space(6.0);
 
-    ui.label(RichText::new("Tags du jeu").strong());
+    ui.label(RichText::new("Collections du jeu").strong());
     if jeu.tags.is_empty() {
         ui.label(
-            RichText::new("Aucun tag pour l'instant.")
+            RichText::new("Dans aucune collection pour l'instant.")
                 .italics()
                 .color(p.fg_muted),
         );
@@ -435,7 +435,7 @@ fn dialogue_tags(
         ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
         for t in &jeu.tags {
             if puce(ui, &format!("{t}  ×"), true)
-                .on_hover_text("Retirer ce tag")
+                .on_hover_text("Retirer de cette collection")
                 .clicked()
             {
                 let t = t.clone();
@@ -445,7 +445,7 @@ fn dialogue_tags(
     });
 
     ui.add_space(8.0);
-    ui.label(RichText::new("Nouveau tag").strong());
+    ui.label(RichText::new("Nouvelle collection").strong());
     let mut ajouter = false;
     ui.horizontal(|ui| {
         let r = ui.add(
@@ -477,7 +477,7 @@ fn dialogue_tags(
         .collect();
     if !autres.is_empty() {
         ui.add_space(8.0);
-        ui.label(RichText::new("Tags existants").strong());
+        ui.label(RichText::new("Collections existantes").strong());
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
             for t in autres {
@@ -590,7 +590,7 @@ fn dialogue_renommer_tag(
     issue: &mut Issue,
 ) {
     let p = theme::p();
-    ui.heading("Renommer le tag");
+    ui.heading("Renommer la collection");
     ui.label(
         RichText::new(format!(
             "«\u{a0}{ancien}\u{a0}» sera renommé sur tous les jeux."
@@ -620,15 +620,15 @@ fn dialogue_supprimer_tag(
     let p = theme::p();
     let jeux = &bibliotheque.jeux;
     let n = jeux.iter().filter(|j| j.a_tag(tag)).count();
-    ui.heading("Supprimer le tag");
+    ui.heading("Supprimer la collection");
     ui.label(format!(
-        "Retirer le tag «\u{a0}{tag}\u{a0}» de {}\u{a0}?",
+        "Retirer la collection «\u{a0}{tag}\u{a0}» de {}\u{a0}?",
         crate::texte::nb_jeux(n)
     ));
     ui.label(RichText::new("Les jeux eux-mêmes ne sont pas touchés.").color(p.fg_muted));
     ui.add_space(10.0);
     ui.horizontal(|ui| {
-        if ui.button("Supprimer le tag").clicked() {
+        if ui.button("Supprimer la collection").clicked() {
             let t = tag.clone();
             issue.action = Some(Box::new(move |app, _| app.supprimer_tag_partout(&t)));
         }

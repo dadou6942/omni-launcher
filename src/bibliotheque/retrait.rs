@@ -77,7 +77,8 @@ pub fn resume_pertes(jeu: &Jeu) -> Option<String> {
     let pertes: Vec<String> = [
         (jeu.temps_jeu > 0).then(|| format!("{} de jeu", crate::stats::duree(jeu.temps_jeu))),
         (!jeu.notes.is_empty()).then(|| "les notes".to_string()),
-        (!jeu.tags.is_empty()).then(|| crate::texte::compte(jeu.tags.len(), "tag", "tags")),
+        (!jeu.tags.is_empty())
+            .then(|| crate::texte::compte(jeu.tags.len(), "collection", "collections")),
         (jeu.statut != Statut::Aucun).then(|| "le statut".to_string()),
         (!jeu.arguments.is_empty()).then(|| "les arguments".to_string()),
         images
@@ -163,7 +164,7 @@ mod tests {
         jeu.jaquette = Some("a.png".into());
         assert_eq!(
             resume_pertes(&jeu).as_deref(),
-            Some("2 h de jeu, les notes, 2 tags, les images")
+            Some("2 h de jeu, les notes, 2 collections, les images")
         );
     }
 }

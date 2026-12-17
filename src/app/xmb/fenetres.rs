@@ -27,7 +27,7 @@ impl App {
             }
             Some(Dialogue::RenommerTag { ancien, texte }) => {
                 self.ouvrir_page_menu(Page::OptionsTag(ancien.clone()));
-                self.ouvrir_saisie("Renommer le tag", texte, Saisie::RenommerTag(ancien));
+                self.ouvrir_saisie("Renommer la collection", texte, Saisie::RenommerTag(ancien));
             }
             autre => self.dialogue = autre,
         }

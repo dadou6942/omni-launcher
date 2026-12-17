@@ -192,12 +192,12 @@ impl App {
                 Action::AllerSection(Section::Collection(tag.clone())),
             ));
             e.push(entree(
-                format!("Tag : renommer « {tag} » partout"),
+                format!("Collection : renommer « {tag} »"),
                 "",
                 Action::RenommerTagPartout(tag.clone()),
             ));
             e.push(entree(
-                format!("Tag : supprimer « {tag} » partout"),
+                format!("Collection : supprimer « {tag} »"),
                 "",
                 Action::SupprimerTagPartout(tag),
             ));
@@ -344,7 +344,7 @@ impl App {
                 "",
                 Action::OuvrirEmplacement(id),
             ),
-            entree(format!("{nom} : tags"), "", Action::EditerTags(id)),
+            entree(format!("{nom} : collections"), "", Action::EditerTags(id)),
             entree(
                 format!("{nom} : statut et notes"),
                 "",
@@ -626,11 +626,11 @@ mod tests {
     fn la_palette_gere_les_tags_partout_et_la_restauration() {
         let mut app = app_de_test("palette_tags_sauv", config_de_reference());
         let tag = app.bib.config.tags()[0].0.clone();
-        lancer_entree(&mut app, &format!("Tag : renommer « {tag} » partout"));
+        lancer_entree(&mut app, &format!("Collection : renommer « {tag} »"));
         assert!(
             matches!(&app.dialogue, Some(Dialogue::RenommerTag { ancien, .. }) if *ancien == tag)
         );
-        lancer_entree(&mut app, &format!("Tag : supprimer « {tag} » partout"));
+        lancer_entree(&mut app, &format!("Collection : supprimer « {tag} »"));
         assert!(matches!(&app.dialogue, Some(Dialogue::SupprimerTag(t)) if *t == tag));
 
         app.sauvegardes = vec![

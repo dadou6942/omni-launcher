@@ -61,9 +61,9 @@ impl App {
 
                     let par_tag = stats::temps_par_tag(jeux);
                     if !par_tag.is_empty() {
-                        carte(ui, "Temps par tag", |ui| {
+                        carte(ui, "Temps par collection", |ui| {
                             ui.label(
-                                RichText::new("Un jeu qui a plusieurs tags compte dans chacun d'eux.")
+                                RichText::new("Un jeu rangé dans plusieurs collections compte dans chacune.")
                                     .small()
                                     .color(p.fg_muted),
                             );

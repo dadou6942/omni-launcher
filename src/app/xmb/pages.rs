@@ -322,7 +322,7 @@ impl App {
                     "Clé SteamGridDB, images manquantes",
                     Page::Images,
                 ),
-                page("🏷", "Tags", "Renommer ou supprimer", Page::Tags),
+                page("🏷", "Collections", "Renommer ou supprimer", Page::Tags),
                 el(
                     "🗁",
                     "Sauvegardes",
@@ -387,7 +387,7 @@ impl App {
         if e.is_empty() {
             e.push(info(
                 "Aucune collection",
-                "Bouton d'options sur un jeu, puis Tags",
+                "Bouton d'options sur un jeu, puis Collections",
             ));
         }
         // Sans aucun jeu, quatre collections vides n'apprennent rien.
@@ -540,14 +540,14 @@ impl App {
             Page::OptionsTag(t) => vec![
                 saisir(
                     "✏",
-                    "Renommer le tag",
+                    "Renommer la collection",
                     "",
                     t.clone(),
                     Saisie::RenommerTag(t.clone()),
                 ),
                 interne(
                     "🗑",
-                    "Supprimer le tag",
+                    "Supprimer la collection",
                     "Les jeux ne sont pas touchés",
                     Interne::SupprimerTag(t.clone()),
                 ),
@@ -607,7 +607,7 @@ impl App {
             Page::Recherche => format!("Recherche\u{a0}: {}", self.recherche),
             Page::OptionsJeu(id) => nom(id),
             Page::StatutJeu(id) => format!("{}\u{a0}: statut", nom(id)),
-            Page::TagsJeu(id) => format!("{}\u{a0}: tags", nom(id)),
+            Page::TagsJeu(id) => format!("{}\u{a0}: collections", nom(id)),
             Page::ImagesJeu(id) => format!("{}\u{a0}: images", nom(id)),
             Page::Tri => "Trier par".to_string(),
             Page::Bibliotheque => "Bibliothèque".to_string(),
@@ -621,7 +621,7 @@ impl App {
             Page::ChoixGlyphes => "Boutons affichés".to_string(),
             Page::TaillesInterface => "Taille de l'interface".to_string(),
             Page::Images => "Jaquettes et bannières".to_string(),
-            Page::Tags => "Tags".to_string(),
+            Page::Tags => "Collections".to_string(),
             Page::OptionsTag(t) => t.clone(),
             Page::Sauvegardes => "Sauvegardes".to_string(),
             Page::Donnees => "Données".to_string(),

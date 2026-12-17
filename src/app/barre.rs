@@ -41,7 +41,7 @@ fn libelle_court(libelle: &str) -> &str {
     match libelle {
         "Omni Launcher" => "",
         "Bibliothèque" => "Jeux",
-        "Collections" => "Tags",
+        "Collections" => "Collections",
         "Statistiques" => "Stats",
         "Paramètres" => "Réglages",
         "Raccourcis clavier" => "Aide",
@@ -57,6 +57,7 @@ fn entree(
     compte: Option<usize>,
     actif: bool,
     replie: bool,
+    cliquable: bool,
 ) -> egui::Response {
     let p = theme::p();
     let largeur = ui.available_width();
@@ -65,12 +66,17 @@ fn entree(
     } else {
         HAUTEUR_ENTREE
     };
-    let (rect, reponse) = ui.allocate_exact_size(Vec2::new(largeur, hauteur), Sense::click());
+    let sens = if cliquable {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, reponse) = ui.allocate_exact_size(Vec2::new(largeur, hauteur), sens);
     let arrondi = CornerRadius::same(theme::RAYON_L);
     let peintre = ui.painter_at(rect);
     if actif {
         peintre.rect_filled(rect, arrondi, p.accent.gamma_multiply(0.14));
-    } else if reponse.hovered() {
+    } else if reponse.hovered() && cliquable {
         peintre.rect_filled(rect, arrondi, p.bg_btn);
     }
     let couleur = if actif { p.accent } else { p.fg };
@@ -118,7 +124,11 @@ fn entree(
             );
         }
     }
-    let reponse = reponse.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let reponse = if cliquable {
+        reponse.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        reponse
+    };
     if replie {
         reponse.on_hover_text(libelle)
     } else {
@@ -167,7 +177,7 @@ impl App {
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = theme::ESPACE_XS;
                 ui.add_space(theme::ESPACE_S);
-                if entree(ui, "☰", "Omni Launcher", None, false, replie)
+                if entree(ui, "☰", "Omni Launcher", None, false, replie, true)
                     .on_hover_text("Replier ou déplier la barre (Ctrl+B)")
                     .clicked()
                 {
@@ -191,7 +201,7 @@ impl App {
                 ];
                 for (icone, libelle, section, n) in sections {
                     let actif = self.section_active(&section);
-                    if entree(ui, icone, libelle, Some(n), actif, replie).clicked() {
+                    if entree(ui, icone, libelle, Some(n), actif, replie, true).clicked() {
                         actions.push(Action::AllerSection(section));
                     }
                 }
@@ -199,15 +209,16 @@ impl App {
                 let tags = self.bib.config.tags();
                 let dans_collection = matches!(self.section, Section::Collection(_));
                 let actif = self.vue == Vue::Bibliotheque && dans_collection;
-                if entree(ui, "🏷", "Collections", Some(tags.len()), actif, replie).clicked() {
-                    match tags.first() {
-                        Some(_) if replie => actions.push(Action::BasculerBarre),
-                        Some((t, _)) => {
-                            actions.push(Action::AllerSection(Section::Collection(t.clone())));
-                        }
-                        None => self.notifier(
-                            "Aucune collection. Clic droit sur un jeu ➔ Tags… pour en créer une.",
-                        ),
+                // Déplié, c'est le titre de la liste qui suit : il n'ouvre rien.
+                let cliquable = replie || tags.is_empty();
+                let titre = entree(ui, "🏷", "Collections", Some(tags.len()), actif, replie, cliquable);
+                if titre.clicked() {
+                    if tags.is_empty() {
+                        self.notifier(
+                            "Aucune collection. Clic droit sur un jeu ➔ Collections… pour en créer une.",
+                        );
+                    } else {
+                        actions.push(Action::BasculerBarre);
                     }
                 }
 
@@ -222,7 +233,7 @@ impl App {
                                 let n = self.nombre_intelligente(i);
                                 let section = Section::Intelligente(i);
                                 let actif = self.section_active(&section);
-                                if entree(ui, "✨", i.libelle(), Some(n), actif, replie).clicked()
+                                if entree(ui, "✨", i.libelle(), Some(n), actif, replie, true).clicked()
                                 {
                                     actions.push(Action::AllerSection(section));
                                 }
@@ -230,7 +241,7 @@ impl App {
                             for (tag, n) in tags {
                                 let section = Section::Collection(tag.clone());
                                 let actif = self.section_active(&section);
-                                if entree(ui, " ", &tag, Some(n), actif, replie).clicked() {
+                                if entree(ui, " ", &tag, Some(n), actif, replie, true).clicked() {
                                     actions.push(Action::AllerSection(section));
                                 }
                             }
@@ -240,15 +251,15 @@ impl App {
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                     ui.spacing_mut().item_spacing.y = theme::ESPACE_XS;
                     ui.add_space(theme::ESPACE_XS);
-                    if entree(ui, "❓", "Raccourcis clavier", None, false, replie).clicked() {
+                    if entree(ui, "❓", "Raccourcis clavier", None, false, replie, true).clicked() {
                         actions.push(Action::Aide);
                     }
                     let actif = self.vue == Vue::Parametres;
-                    if entree(ui, "⚙", "Paramètres", None, actif, replie).clicked() {
+                    if entree(ui, "⚙", "Paramètres", None, actif, replie, true).clicked() {
                         actions.push(Action::Ouvrir(Vue::Parametres));
                     }
                     let actif = self.vue == Vue::Statistiques;
-                    if entree(ui, "📊", "Statistiques", None, actif, replie).clicked() {
+                    if entree(ui, "📊", "Statistiques", None, actif, replie, true).clicked() {
                         actions.push(Action::Ouvrir(Vue::Statistiques));
                     }
                 });
@@ -395,5 +406,43 @@ pub(super) fn libelle_tri(t: Tri) -> &'static str {
         Tri::DernierLancement => "Récents",
         Tri::DateAjout => "Date d'ajout",
         Tri::TempsDeJeu => "Temps de jeu",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn les_libelles_du_rail_tiennent_sous_leur_icone() {
+        let ctx = egui::Context::default();
+        theme::initialiser(&ctx);
+        // La case du rail, moins deux pixels de chaque côté.
+        let place = LARGEUR_REPLIEE - 2.0 * theme::ESPACE_S - 4.0;
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            let libelles = [
+                "Bibliothèque",
+                "Récents",
+                "Favoris",
+                "Collections",
+                "Statistiques",
+                "Paramètres",
+                "Raccourcis clavier",
+            ];
+            for libelle in libelles {
+                let court = libelle_court(libelle).to_string();
+                let police = FontId::proportional(theme::POLICE_MINUSCULE);
+                let texte = ui
+                    .painter()
+                    .layout_no_wrap(court.clone(), police, Color32::WHITE);
+                assert!(
+                    texte.size().x <= place,
+                    "{court} : {} pour {place}",
+                    texte.size().x
+                );
+            }
+        })
+        .textures_delta
+        .clear();
     }
 }

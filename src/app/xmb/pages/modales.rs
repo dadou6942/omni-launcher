@@ -175,14 +175,14 @@ impl App {
                 vec![
                     info(
                         format!(
-                            "Retirer le tag «\u{a0}{t}\u{a0}» de {}\u{a0}?",
+                            "Retirer la collection «\u{a0}{t}\u{a0}» de {}\u{a0}?",
                             crate::texte::nb_jeux(n)
                         ),
                         "Les jeux eux-mêmes ne sont pas touchés",
                     ),
                     interne(
                         "🗑",
-                        "Supprimer le tag",
+                        "Supprimer la collection",
                         "",
                         Interne::ConfirmerSuppressionTag(t.clone()),
                     ),

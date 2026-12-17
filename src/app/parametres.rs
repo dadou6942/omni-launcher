@@ -33,7 +33,7 @@ impl App {
                         self.carte_visuels(ui, &ctx)
                     });
 
-                    carte(ui, "Tags", |ui| self.carte_tags(ui));
+                    carte(ui, "Collections", |ui| self.carte_tags(ui));
 
                     carte(ui, "Sauvegardes", |ui| self.carte_sauvegardes(ui));
 
@@ -285,14 +285,16 @@ impl App {
         let tags = self.bib.config.tags();
         if tags.is_empty() {
             ui.label(
-                RichText::new("Aucun tag. Clic droit sur un jeu ➔ Tags… pour en créer (ex. Coop, Rétro, À finir).")
+                RichText::new("Aucune collection. Clic droit sur un jeu ➔ Collections… pour en créer (ex. Coop, Rétro, À finir).")
                     .color(p.fg_muted),
             );
             return;
         }
         ui.label(
-            RichText::new("Les tags servent à filtrer la bibliothèque et le mode plein écran.")
-                .color(p.fg_muted),
+            RichText::new(
+                "Les collections servent à filtrer la bibliothèque et le mode plein écran.",
+            )
+            .color(p.fg_muted),
         );
         for (tag, n) in tags {
             ui.horizontal(|ui| {

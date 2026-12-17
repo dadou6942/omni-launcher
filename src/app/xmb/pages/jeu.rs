@@ -44,7 +44,7 @@ impl App {
             ),
             page(
                 "🏷",
-                "Tags",
+                "Collections",
                 &ou(&j.tags.join(", "), "Aucun"),
                 Page::TagsJeu(id),
             ),
@@ -144,7 +144,7 @@ impl App {
         };
         let mut e = vec![saisir(
             "+",
-            "Nouveau tag",
+            "Nouvelle collection",
             "",
             String::new(),
             Saisie::NouveauTag(id),

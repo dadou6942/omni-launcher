@@ -20,7 +20,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 |---|---|---|---|
 | Vue icônes | Menu de vue | [x] | n/a |
 | Vue jaquettes | Menu de vue | [x] | n/a |
-| Vue liste (nom, tags, statut, temps de jeu, dernier lancement) | Menu de vue | [x] | n/a |
+| Vue liste (nom, collections, statut, temps de jeu, dernier lancement) | Menu de vue | [x] | n/a |
 | Colonnes de liste masquées quand la fenêtre rétrécit | Vue liste | [~] | n/a |
 | Section Favoris en tête de bibliothèque | Bibliothèque | [x] | [x] |
 | Bannière « Reprendre » : dernier jeu lancé, bouton Jouer | Bibliothèque | [x] | [~] |
@@ -32,15 +32,15 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Tri par dernier lancement | Menu de tri | [~] | [~] |
 | Tri par date d'ajout | Menu de tri | [~] | [~] |
 | Tri par temps de jeu | Menu de tri | [~] | [~] |
-| Recherche instantanée sur le nom et les tags | En-tête | [~] | [x] |
+| Recherche instantanée sur le nom et les collections | En-tête | [~] | [x] |
 | `Ctrl+F` place le curseur dans la recherche | Clavier | [~] | n/a |
 | `Entrée` lance le premier résultat | Recherche | [~] | [~] |
 | Flèches : déplacer la sélection dans la grille et la liste, `Entrée` lance | Bibliothèque | [~] | n/a |
 | `Échap` efface la recherche | Recherche | [~] | [~] |
-| Filtre par tag | Étiquettes | [x] | [x] |
+| Filtre par collection | Étiquettes | [x] | [x] |
 | Filtre par statut | Étiquettes | [~] | [x] |
 | Filtre « Favoris » | Plein écran | [~] | [x] |
-| Infobulle du jeu (résumé, statut, tags, notes, chemin) | Survol | [~] | [~] |
+| Infobulle du jeu (résumé, statut, collections, notes, chemin) | Survol | [~] | [~] |
 | Pastille de statut sur la tuile | Tuile | [x] | [x] |
 | Jeu introuvable signalé | Tuile, liste | [x] | [x] |
 
@@ -71,7 +71,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Lancer (double-clic, UAC géré) | Tuile, menu | [~] | [x] |
 | Ouvrir l'emplacement | Menu du jeu | [~] | [~] |
 | Favori : ajouter ou retirer | Menu du jeu, Y | [~] | [~] |
-| Tags : ajouter, retirer, reprendre un tag existant | Menu du jeu | [~] | [~] |
+| Collections : y ranger un jeu, l'en retirer, reprendre une collection existante | Menu du jeu | [~] | [~] |
 | Statut et notes | Menu du jeu | [~] | [~] |
 | Renommer | Menu du jeu | [~] | [~] |
 | Icône personnalisée et retour à l'icône d'origine | Menu du jeu | [~] | [~] |
@@ -98,15 +98,15 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Statistiques : total, 7 jours, parties, jeux joués | Vue Statistiques | [x] | [~] |
 | Activité des 14 derniers jours | Vue Statistiques | [x] | [~] |
 | Jeux les plus joués | Vue Statistiques | [x] | [~] |
-| Temps par tag | Vue Statistiques | [x] | [~] |
+| Temps par collection | Vue Statistiques | [x] | [~] |
 | Jeux jamais lancés | Vue Statistiques | [~] | [~] |
 
-### Tags, images et apparence
+### Collections, images et apparence
 
 | Fonctionnalité | Aujourd'hui | Bureau | Manette |
 |---|---|---|---|
-| Renommer un tag sur tous les jeux | Paramètres | [~] | [~] |
-| Supprimer un tag partout | Paramètres | [~] | [~] |
+| Renommer une collection | Paramètres | [~] | [~] |
+| Supprimer une collection | Paramètres | [~] | [~] |
 | Icônes extraites des exe, cache disque, chargement en arrière-plan | Automatique | [~] | [~] |
 | Vider le cache d'icônes | Paramètres | [~] | [~] |
 | Recherche SteamGridDB et choix du bon jeu | Jaquette et bannière | [~] | [~] |
@@ -119,7 +119,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Couleur d'accent libre et retour à celle du thème | Paramètres | [~] | [~] |
 | Taille de l'interface (automatique selon l'écran en plein écran, ou 100 à 200 %) | Paramètres, Ctrl+K | [~] | [~] |
 | Ouvrir le journal, copier le rapport de diagnostic, rejouer le dernier message | Paramètres, Données | [~] | [~] |
-| Réglages dans la palette : interrupteurs, style, boutons, accent prédéfini, taille des icônes prédéfinie, tags partout, restauration, clé SteamGridDB | Ctrl+K | [~] | n/a |
+| Réglages dans la palette : interrupteurs, style, boutons, accent prédéfini, taille des icônes prédéfinie, collections, restauration, clé SteamGridDB | Ctrl+K | [~] | n/a |
 
 ### Données, système et mises à jour
 
@@ -163,7 +163,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Horloge | En-tête | n/a | [x] |
 | Tuiles portrait dès qu'un jeu a une jaquette | Plein écran | n/a | [x] |
 | Bannière du jeu sélectionné | Panneau bas | n/a | [x] |
-| Détails : résumé, statut, tags, notes | Panneau bas | n/a | [x] |
+| Détails : résumé, statut, collections, notes | Panneau bas | n/a | [x] |
 | Glyphes Xbox ou clavier selon l'entrée | Barre d'aide | n/a | [x] |
 
 ## 2. Nouveautés demandées
@@ -182,7 +182,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - [x] Recherche toujours visible
 - [x] Palette de commandes `Ctrl+K` avec toutes les actions
 - [~] `Ctrl+K` ouvre aussi la palette en plein écran (clavier branché) ; `F1` et `Ctrl+F` restent au bureau
-- [x] En plein écran XMB, la palette ouvre dans le menu les tags, le statut et les notes, les arguments, les images d'un jeu et le renommage d'un tag
+- [x] En plein écran XMB, la palette ouvre dans le menu les collections, le statut et les notes, les arguments, les images d'un jeu et le renommage d'une collection
 - [x] Panneau de détail du jeu : lancer, ouvrir le dossier, modifier, retirer
 - [x] Panneau de détail toujours en place (fenêtre assez large) : la grille ne bouge plus au clic
 - [~] Doublons signalés dans l'aperçu du scan (aujourd'hui ils sont masqués)

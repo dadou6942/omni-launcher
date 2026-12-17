@@ -24,7 +24,7 @@
   🖼 | Apparence | Thème et couleur d'accent | Ouvrir(Apparence)
   🎮 | Plein écran et manette | Style, boutons, fond, sons, démarrage | Ouvrir(PleinEcran)
   🖼 | Jaquettes et bannières | Clé SteamGridDB, images manquantes | Ouvrir(Images)
-  🏷 | Tags | Renommer ou supprimer | Ouvrir(Tags)
+  🏷 | Collections | Renommer ou supprimer | Ouvrir(Tags)
   🗁 | Sauvegardes | Restaurer, exporter, importer | OuvrirSauvegardes
   ⬆ | Mises à jour | Version <version> | Ouvrir(MisesAJour)
   🗁 | Données | Dossier des données, cache d'icônes | Ouvrir(Donnees)
@@ -48,7 +48,7 @@
   ⭐ | Retirer des favoris |  | BasculerFavori(1)
   • | Statut | En cours | Ouvrir(StatutJeu(1))
   📝 | Notes | Reprendre au chapitre 3 | Saisir("Notes", "Reprendre au chapitre 3", Notes(1))
-  🏷 | Tags | Coop, Rétro | Ouvrir(TagsJeu(1))
+  🏷 | Collections | Coop, Rétro | Ouvrir(TagsJeu(1))
   ✏ | Renommer | Cité Néon | Saisir("Renommer", "Cité Néon", Renommer(1))
   🖼 | Jaquette et bannière | Aucune | Ouvrir(ImagesJeu(1))
   🖼 | Modifier l'icône | Celle de l'exécutable | Ouvrir(Fichiers(Icone(1), None))
@@ -63,7 +63,7 @@
   ⭐ | Ajouter aux favoris |  | BasculerFavori(3)
   • | Statut | À jouer | Ouvrir(StatutJeu(3))
   📝 | Notes | Aucune | Saisir("Notes", "", Notes(3))
-  🏷 | Tags | Aucun | Ouvrir(TagsJeu(3))
+  🏷 | Collections | Aucun | Ouvrir(TagsJeu(3))
   ✏ | Renommer | Forêt Perdue | Saisir("Renommer", "Forêt Perdue", Renommer(3))
   🖼 | Jaquette et bannière | Aucune | Ouvrir(ImagesJeu(3))
   🖼 | Modifier l'icône | Celle de l'exécutable | Ouvrir(Fichiers(Icone(3), None))
@@ -79,8 +79,8 @@
   ● | En cours |  | Statut(1, EnCours)
   ○ | Terminé |  | Statut(1, Termine)
   ○ | Abandonné |  | Statut(1, Abandonne)
-[TagsJeu(1) : Cité Néon : tags]
-  + | Nouveau tag |  | Saisir("Nouveau tag", "", NouveauTag(1))
+[TagsJeu(1) : Cité Néon : collections]
+  + | Nouvelle collection |  | Saisir("Nouvelle collection", "", NouveauTag(1))
   ● | Coop | 2 jeux | BasculerTag(1, "Coop")
   ● | Rétro | 1 jeu | BasculerTag(1, "Rétro")
 [ImagesJeu(1) : Cité Néon : images]
@@ -158,12 +158,12 @@
   ✏ | Clé d'API SteamGridDB | Aucune clé | Saisir("Clé d'API SteamGridDB", "", CleApi)
   🗁 | Obtenir une clé | Ouvre SteamGridDB dans le navigateur : il faudra la souris | OuvrirPageCle
   ⬇ | Récupérer les images manquantes | Prend le premier résultat de chaque jeu | RecupererImages
-[Tags : Tags]
+[Tags : Collections]
   🏷 | Coop | 2 jeux | Ouvrir(OptionsTag("Coop"))
   🏷 | Rétro | 1 jeu | Ouvrir(OptionsTag("Rétro"))
 [OptionsTag("Coop") : Coop]
-  ✏ | Renommer le tag |  | Saisir("Renommer le tag", "Coop", RenommerTag("Coop"))
-  🗑 | Supprimer le tag | Les jeux ne sont pas touchés | SupprimerTag("Coop")
+  ✏ | Renommer la collection |  | Saisir("Renommer la collection", "Coop", RenommerTag("Coop"))
+  🗑 | Supprimer la collection | Les jeux ne sont pas touchés | SupprimerTag("Coop")
 [Sauvegardes : Sauvegardes]
   ⬆ | Exporter la bibliothèque | Choisir un dossier | Ouvrir(Fichiers(Exporter, None))
   ⬇ | Importer une bibliothèque | Choisir un fichier .json | Ouvrir(Fichiers(Importer, None))
@@ -187,8 +187,8 @@
   • | 14 derniers jours | 0 min | -
   • | Plus joué : Cité Néon | 2 h | -
   • | Plus joué : aventure polaire | 10 min | -
-  • | Tag : Coop | 2 h 10 | -
-  • | Tag : Rétro | 2 h | -
+  • | Collection : Coop | 2 h 10 | -
+  • | Collection : Rétro | 2 h | -
   • | Jeux jamais lancés | 2 | -
 [Astuces : Astuces]
   • | Lancer un jeu | Double-clic ou Entrée au bureau, bouton A en plein écran | -

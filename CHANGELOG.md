@@ -26,6 +26,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Statuts : l'infobulle d'un jeu nomme toujours sa pastille, et « À jouer » n'a plus la même couleur que « Aucun statut ».
 - Menu XMB : les lignes qui ouvrent une fenêtre Windows ou le navigateur préviennent qu'il faudra la souris.
 - « Jeu au hasard » propose le jeu tiré, avec « Jouer », « Un autre » et « Annuler », au lieu de le lancer aussitôt.
+- Un seul mot, « Collections », au lieu de « Tags » et « Collections ». Déplié, le titre « Collections » de la barre latérale n'ouvre plus la première collection.
 
 ### Corrigé
 

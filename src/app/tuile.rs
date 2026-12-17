@@ -396,7 +396,7 @@ pub(super) fn entrees_modifier(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<A
             ui.close();
         }
     };
-    entree(ui, "🏷  Tags…", Action::EditerTags(id));
+    entree(ui, "🏷  Collections…", Action::EditerTags(id));
     entree(ui, "📝  Statut et notes…", Action::EditerNotes(id));
     entree(ui, "✏  Renommer", Action::DebuterRenommage(id));
     entree(ui, "🖼  Modifier l'icône…", Action::ChangerIcone(id));

@@ -215,7 +215,10 @@ impl App {
     pub(super) fn elements_tags(&self) -> Vec<Element> {
         let tags = self.bib.config.tags();
         if tags.is_empty() {
-            return vec![info("Aucun tag", "Bouton d'options sur un jeu, puis Tags")];
+            return vec![info(
+                "Aucune collection",
+                "Bouton d'options sur un jeu, puis Collections",
+            )];
         }
         tags.into_iter()
             .map(|(t, n)| {
@@ -322,7 +325,7 @@ impl App {
         e.extend(
             stats::temps_par_tag(jeux)
                 .into_iter()
-                .map(|(t, s)| info(format!("Tag\u{a0}: {t}"), stats::duree(s))),
+                .map(|(t, s)| info(format!("Collection\u{a0}: {t}"), stats::duree(s))),
         );
         let jamais = jeux
             .iter()

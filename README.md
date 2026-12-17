@@ -38,9 +38,9 @@ Prises sur une bibliothèque fictive, avec la skill `tester-interface`.
 - **Plein écran à la manette** : carrousel de jaquettes, catégories, clavier virtuel, navigateur de dossiers, boutons Xbox ou PlayStation selon la manette. Un style en grille est aussi proposé : lancement, favoris et filtres, avec le menu complet à un bouton.
 - **Scan de dossier** : propose les exécutables trouvés, pré-coche le plus probable, écarte désinstalleurs et redistribuables, reconnaît les bibliothèques Steam (`steamapps\common`) et les dossiers qui regroupent plusieurs jeux.
 - **Trois vues** : icônes, jaquettes ou liste détaillée. Tri par nom, dernier lancement, date d'ajout ou temps de jeu.
-- **Organisation** : favoris, tags (qui servent de collections), statut et notes par jeu, recherche sur le nom et les tags.
+- **Organisation** : favoris, collections, statut et notes par jeu, recherche sur le nom et les collections.
 - **Jaquettes et bannières** : téléchargées depuis [SteamGridDB](https://www.steamgriddb.com) avec votre clé d'API, ou choisies parmi vos images.
-- **Temps de jeu** : mesuré automatiquement, avec statistiques (total, 7 jours, activité des 14 derniers jours, jeux les plus joués, temps par tag).
+- **Temps de jeu** : mesuré automatiquement, avec statistiques (total, 7 jours, activité des 14 derniers jours, jeux les plus joués, temps par collection).
 - **Sauvegardes** : une copie par jour (10 conservées), restauration, export et import, images comprises.
 - **Suppression sécurisée** : le jeu part à la corbeille, avec des garde-fous.
 - **Apparence** : 7 thèmes, couleur d'accent libre, taille des tuiles réglable.
