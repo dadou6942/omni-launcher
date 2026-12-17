@@ -277,7 +277,7 @@ impl App {
                     interne(
                         "↺",
                         "Tout remplacer",
-                        "Bibliothèque et réglages",
+                        "Bibliothèque et paramètres",
                         Interne::ImportRemplacer,
                     ),
                     annuler,

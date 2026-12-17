@@ -547,7 +547,7 @@ impl App {
         self.sauvegarde_differee = false;
         if let Err(e) = self.bib.sauver() {
             self.notifier_erreur(format!(
-                "Impossible d'enregistrer la configuration\u{a0}: {e}"
+                "Impossible d'enregistrer la bibliothèque et les paramètres\u{a0}: {e}"
             ));
         }
     }

@@ -629,7 +629,7 @@ fn dialogue_restaurer(ui: &mut egui::Ui, info: &mut InfoSauvegarde, issue: &mut 
     let p = theme::p();
     ui.heading("Restaurer une sauvegarde");
     ui.label(format!(
-        "Remplacer la bibliothèque et les réglages actuels par la sauvegarde du {}\u{a0}?",
+        "Remplacer la bibliothèque et les paramètres actuels par la sauvegarde du {}\u{a0}?",
         sauvegarde::libelle_date(info.date)
     ));
     if let Some(n) = info.nb_jeux {
@@ -739,7 +739,7 @@ fn dialogue_importer(
             }));
         }
         if ui
-            .button("Tout remplacer (bibliothèque et réglages)")
+            .button("Tout remplacer (bibliothèque et paramètres)")
             .clicked()
         {
             let (c, images) = ((**config).clone(), images.clone());

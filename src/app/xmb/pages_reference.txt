@@ -42,7 +42,7 @@
   jeu 2 | aventure polaire |  | Lancer(2)
   jeu 1 | Cité Néon |  | Lancer(1)
 [OptionsJeu(1) : Cité Néon]
-  ▶ | Lancer |  | Lancer(1)
+  ▶ | Jouer |  | Lancer(1)
   ⭐ | Retirer des favoris |  | BasculerFavori(1)
   • | Statut | En cours | Ouvrir(StatutJeu(1))
   📝 | Notes | Reprendre au chapitre 3 | Saisir("Notes", "Reprendre au chapitre 3", Notes(1))
@@ -58,7 +58,7 @@
   ➖ | Retirer du launcher | Le jeu reste installé | DemanderRetrait(1)
   🗑 | Supprimer le jeu du disque | Envoi à la corbeille | DemanderSuppression(1)
 [OptionsJeu(3) : Forêt Perdue]
-  ▶ | Lancer |  | Lancer(3)
+  ▶ | Jouer |  | Lancer(3)
   ⭐ | Ajouter aux favoris |  | BasculerFavori(3)
   • | Statut | À jouer | Ouvrir(StatutJeu(3))
   📝 | Notes | Aucune | Saisir("Notes", "", Notes(3))
@@ -88,11 +88,11 @@
   🖼 | Jaquette : choisir une image | Aucune | Ouvrir(Fichiers(Image(1, Jaquette), None))
   🖼 | Bannière : choisir une image | Aucune | Ouvrir(Fichiers(Image(1, Banniere), None))
 [Selection : Sélection]
-  • | Aucun jeu sélectionné | Bouton d'options sur un jeu, puis Ajouter à la sélection | -
+  • | Aucun jeu sélectionné | Touche F sur un jeu, puis Ajouter à la sélection | -
 [StatutSelection : Sélection : statut]
-  • | Aucun jeu sélectionné | Bouton d'options sur un jeu, puis Ajouter à la sélection | -
+  • | Aucun jeu sélectionné | Touche F sur un jeu, puis Ajouter à la sélection | -
 [TagsSelection : Sélection : collections]
-  • | Aucun jeu sélectionné | Bouton d'options sur un jeu, puis Ajouter à la sélection | -
+  • | Aucun jeu sélectionné | Touche F sur un jeu, puis Ajouter à la sélection | -
 [Tri : Trier par]
   ● | Nom |  | ChangerTri(Nom)
   ○ | Récents |  | ChangerTri(DernierLancement)
@@ -197,8 +197,8 @@
   • | Collection : Rétro | 2 h | -
   • | Jeux jamais lancés | 2 | -
 [Astuces : Astuces]
-  • | Lancer un jeu | Double-clic ou Entrée au bureau, bouton A en plein écran | -
-  • | Options d'un jeu | Clic droit au bureau, bouton d'options au menu XMB. Dans la Grille, il met en favori | -
+  • | Jouer | Double-clic ou Entrée au bureau, bouton A en plein écran | -
+  • | Actions d'un jeu | Clic droit au bureau, Y ou Triangle au menu XMB (F au clavier). Dans la Grille : favori | -
   • | Recherche | Ctrl+F au bureau, bouton de recherche au menu XMB. Depuis la Grille, ouvrez le menu | -
   • | Palette de commandes | Ctrl+K ouvre toutes les actions, au bureau comme en plein écran | -
   • | Affichage | Au bureau, le menu à côté du tri passe des icônes aux jaquettes ou à la liste | -

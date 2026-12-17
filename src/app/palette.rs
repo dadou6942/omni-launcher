@@ -11,7 +11,7 @@ const LARGEUR_PALETTE: f32 = 620.0;
 pub(super) const RACCOURCIS: &[(&str, &str)] = &[
     ("Ctrl+K", "Palette de commandes"),
     ("Ctrl+F", "Rechercher un jeu"),
-    ("Entrée", "Lancer le jeu sélectionné ou le premier résultat"),
+    ("Entrée", "Jouer au jeu sélectionné ou au premier résultat"),
     (
         "Échap",
         "Tout désélectionner, effacer la recherche ou fermer le panneau",
@@ -314,7 +314,7 @@ impl App {
         }
         for taille in theme::TAILLES_TUILE {
             e.push(entree(
-                format!("Taille des icônes : {taille:.0} px"),
+                format!("Taille des tuiles : {taille:.0} px"),
                 "",
                 Action::Regler(Parametre::TailleTuile(taille)),
             ));
@@ -392,7 +392,7 @@ impl App {
             "ajouter à la sélection"
         };
         let mut entrees = vec![
-            entree(format!("{nom} : lancer"), "Entrée", Action::Lancer(id)),
+            entree(format!("{nom} : jouer"), "Entrée", Action::Lancer(id)),
             entree(
                 format!("{nom} : {favori}"),
                 "Ctrl+D",
@@ -482,7 +482,7 @@ impl App {
                     .config
                     .jeux
                     .iter()
-                    .map(|j| entree(format!("Lancer {}", j.nom), "", Action::Lancer(j.id))),
+                    .map(|j| entree(format!("Jouer à {}", j.nom), "", Action::Lancer(j.id))),
             );
         }
         toutes
@@ -695,7 +695,7 @@ mod tests {
         assert_eq!(app.bib.config.accent_perso, Some([0x5a, 0xa9, 0xff]));
         lancer_entree(&mut app, "Couleur d'accent : celle du thème");
         assert_eq!(app.bib.config.accent_perso, None);
-        lancer_entree(&mut app, "Taille des icônes : 180 px");
+        lancer_entree(&mut app, "Taille des tuiles : 180 px");
         assert_eq!(app.bib.config.taille_tuile, 180.0);
     }
 
@@ -739,11 +739,11 @@ mod tests {
     /// Nom du jeu dont la palette propose les actions, juste ouverte.
     fn jeu_de_la_palette(app: &mut App) -> Option<String> {
         app.executer(Action::Palette, &egui::Context::default());
-        let premiere = app.resultats_palette("lancer").into_iter().next()?;
+        let premiere = app.resultats_palette("jouer").into_iter().next()?;
         app.palette = None;
         premiere
             .libelle
-            .strip_suffix(" : lancer")
+            .strip_suffix(" : jouer")
             .map(str::to_string)
     }
 
@@ -877,5 +877,29 @@ mod tests {
         let renommer = app.resultats_palette("renommer");
         assert_eq!(renommer.len(), 1);
         assert_eq!(renommer[0].raccourci, "F2");
+    }
+
+    #[test]
+    fn la_palette_dit_jouer_et_parametres() {
+        let mut app = app_de_test("palette_mots", config_de_reference());
+        app.selection = Some(1);
+        app.executer(Action::Palette, &egui::Context::default());
+        let mut textes: Vec<String> = app
+            .resultats_palette("a")
+            .into_iter()
+            .map(|e| e.libelle)
+            .collect();
+        textes.extend(RACCOURCIS.iter().map(|(_, effet)| effet.to_string()));
+        for mot in [
+            "Lancer",
+            "lancer",
+            "Réglages",
+            "réglages",
+            "Configuration",
+            "Options",
+        ] {
+            let fautifs: Vec<&String> = textes.iter().filter(|t| t.contains(mot)).collect();
+            assert!(fautifs.is_empty(), "{mot} : {fautifs:?}");
+        }
     }
 }

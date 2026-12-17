@@ -135,7 +135,7 @@ fn lire_avec_plafond(chemin: &Path, plafond: u64) -> Result<Config, String> {
         ));
     }
     Config::depuis_json(&texte)
-        .map_err(|e| format!("Ce fichier n'est pas une configuration valide : {e}"))
+        .map_err(|e| format!("Ce fichier n'est pas une bibliothèque Omni Launcher valide : {e}"))
 }
 
 pub fn exporter(config: &Config, chemin: &Path) -> Result<(), String> {

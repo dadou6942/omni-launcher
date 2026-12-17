@@ -6,15 +6,15 @@ use super::*;
 /// Noms montrés sous « 3 jeux sélectionnés » : les premiers seulement.
 const NOMS_MONTRES: usize = 3;
 
-/// Une page de la sélection quand elle est vide : comment la remplir.
-fn aucun_jeu_selectionne() -> Vec<Element> {
-    vec![info(
-        "Aucun jeu sélectionné",
-        "Bouton d'options sur un jeu, puis Ajouter à la sélection",
-    )]
-}
-
 impl App {
+    /// Une page de la sélection quand elle est vide : comment la remplir.
+    fn aucun_jeu_selectionne(&self) -> Vec<Element> {
+        vec![info(
+            "Aucun jeu sélectionné",
+            self.sur_un_jeu("Ajouter à la sélection"),
+        )]
+    }
+
     /// Lignes des options d'un jeu : le mettre dans la sélection ou l'en
     /// sortir, puis ouvrir la sélection quand elle n'est pas vide.
     pub(super) fn elements_selection_du_jeu(&self, id: u64) -> Vec<Element> {
@@ -46,7 +46,7 @@ impl App {
     pub(super) fn elements_selection(&self) -> Vec<Element> {
         let groupe = self.groupe();
         if groupe.is_empty() {
-            return aucun_jeu_selectionne();
+            return self.aucun_jeu_selectionne();
         }
         let jeux: Vec<&Jeu> = groupe.iter().filter_map(|&id| self.bib.jeu(id)).collect();
         let mut noms: Vec<&str> = jeux
@@ -75,7 +75,7 @@ impl App {
     pub(super) fn elements_statut_selection(&self) -> Vec<Element> {
         let groupe = self.groupe();
         if groupe.is_empty() {
-            return aucun_jeu_selectionne();
+            return self.aucun_jeu_selectionne();
         }
         let tous = |s: Statut| {
             groupe
@@ -91,7 +91,7 @@ impl App {
     pub(super) fn elements_tags_selection(&self) -> Vec<Element> {
         let (n, tags) = self.tags_du_groupe();
         if n == 0 {
-            return aucun_jeu_selectionne();
+            return self.aucun_jeu_selectionne();
         }
         let mut e = vec![saisir(
             "+",

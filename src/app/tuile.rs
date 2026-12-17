@@ -433,7 +433,7 @@ pub(super) fn menu_jeu(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) 
     ui.label(RichText::new(resume_jeu(jeu)).small().color(p.fg_muted));
     ui.separator();
     if ui
-        .add(egui::Button::new("▶  Lancer").shortcut_text("Entrée"))
+        .add(egui::Button::new("▶  Jouer").shortcut_text("Entrée"))
         .clicked()
     {
         actions.push(Action::Lancer(id));
@@ -626,5 +626,14 @@ mod tests {
             clic(avec(false, true)),
             Action::EtendreSelection(7)
         ));
+    }
+
+    #[test]
+    fn le_menu_d_un_jeu_dit_jouer() {
+        let app = app_de_test("menu_jouer", config_de_reference());
+        let jeu = app.bib.jeu(1).cloned().expect("jeu 1");
+        let textes = crate::app::essais::textes_dessines(|ui| menu_jeu(ui, &jeu, &mut Vec::new()));
+        assert!(textes.iter().any(|t| t.contains("Jouer")), "{textes:?}");
+        assert!(!textes.iter().any(|t| t.contains("Lancer")), "{textes:?}");
     }
 }

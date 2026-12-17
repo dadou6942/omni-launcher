@@ -392,10 +392,7 @@ impl App {
             )
         }));
         if e.is_empty() {
-            e.push(info(
-                "Aucune collection",
-                "Bouton d'options sur un jeu, puis Collections",
-            ));
+            e.push(info("Aucune collection", self.sur_un_jeu("Collections")));
         }
         // Sans aucun jeu, des collections vides n'apprennent rien. Celles qui
         // reprennent un statut doubleraient sa liste, juste au-dessus.

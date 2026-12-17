@@ -61,19 +61,19 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Revue : tout cocher, tout décocher, uniquement les principaux | Revue du scan | [~] | [x] |
 | Revue : corriger les noms avant import | Revue du scan | [~] | [~] |
 | Rescanner le dernier dossier | Barre du haut, Paramètres | [x] | [x] |
-| Lancer un jeu au hasard (parmi les jeux affichés) | Paramètres, palette Ctrl+K, XMB : Paramètres > Bibliothèque | [~] | [~] |
+| Tirer un jeu au hasard (parmi les jeux affichés) | Paramètres, palette Ctrl+K, XMB : Paramètres > Bibliothèque | [~] | [~] |
 | Dernier dossier scanné affiché | Paramètres | [~] | [~] |
 
 ### Actions sur un jeu
 
 | Fonctionnalité | Aujourd'hui | Bureau | Manette |
 |---|---|---|---|
-| Lancer (double-clic, UAC géré) | Tuile, menu | [~] | [x] |
+| Jouer (double-clic, UAC géré) | Tuile, menu | [~] | [x] |
 | Ouvrir l'emplacement | Menu du jeu | [~] | [~] |
 | Favori : ajouter ou retirer | Menu du jeu, Y | [~] | [~] |
 | Collections : y ranger un jeu, l'en retirer, reprendre une collection existante | Menu du jeu | [~] | [~] |
 | Raccourcis du jeu sélectionné : F2 renommer, Suppr retirer, Ctrl+D favori, Menu ou Maj+F10 ses actions | Clavier, aide F1 | [~] | n/a |
-| Sélection de plusieurs jeux : statut et collections d'un coup | Ctrl+clic et Maj+clic, bandeau, palette, XMB : options du jeu > Ajouter à la sélection | [~] | [~] |
+| Sélection de plusieurs jeux : statut et collections d'un coup | Ctrl+clic et Maj+clic, bandeau, palette, XMB : actions du jeu > Ajouter à la sélection | [~] | [~] |
 | Statut et notes | Menu du jeu | [~] | [~] |
 | Renommer | Menu du jeu | [~] | [~] |
 | Icône personnalisée et retour à l'icône d'origine | Menu du jeu | [~] | [~] |
@@ -121,7 +121,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Couleur d'accent libre et retour à celle du thème | Paramètres | [~] | [~] |
 | Taille de l'interface (automatique en plein écran : 125 % sur un écran 1080p, jusqu'à 250 % ; ou 100 à 200 %) | Paramètres, Ctrl+K | [~] | [~] |
 | Ouvrir le journal, copier le rapport de diagnostic, rejouer le dernier message | Paramètres, Données | [~] | [~] |
-| Réglages dans la palette : interrupteurs, style, boutons, accent prédéfini, taille des icônes prédéfinie, collections, restauration, clé SteamGridDB | Ctrl+K | [~] | n/a |
+| Paramètres dans la palette : interrupteurs, style, boutons, accent prédéfini, taille des tuiles prédéfinie, collections, restauration, clé SteamGridDB | Ctrl+K | [~] | n/a |
 
 ### Données, système et mises à jour
 
@@ -198,7 +198,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - [x] Fond en vagues lié au thème, désactivable
 - [~] Le fond s'immobilise après une minute sans entrée (clavier, souris, manette) et repart à la première
 - [x] Horloge et barre d'aide des boutons
-- [~] Mapping : A lancer, B retour, Y options, X recherche, LB/RB catégories, LT/RT saut de lettre en lettre (ou de page en page hors du tri par nom), Start paramètres
+- [~] Mapping : A jouer, B retour, Y actions du jeu, X recherche, LB/RB catégories, LT/RT saut de lettre en lettre (ou de page en page hors du tri par nom), Start paramètres
 - [x] Clavier virtuel
 - [~] Clavier virtuel : touche « 123 » pour les chiffres et symboles (@ # / \ : _ …), « abc » pour revenir
 - [x] Navigateur de dossiers interne pour scanner à la manette

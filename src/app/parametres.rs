@@ -13,7 +13,7 @@ impl App {
                     ui.set_max_width(theme::LARGEUR_PARAMETRES);
                     ui.add_space(10.0);
                     ui.label(
-                        RichText::new("Configuration du launcher")
+                        RichText::new("Paramètres")
                             .size(theme::POLICE_VUE)
                             .family(theme::gras()),
                     );
@@ -52,7 +52,7 @@ impl App {
         let p = theme::p();
         ui.horizontal(|ui| {
             ui.spacing_mut().slider_width = 260.0;
-            ui.label("Taille des icônes");
+            ui.label("Taille des tuiles");
             let r = ui.add(
                 egui::Slider::new(
                     &mut self.bib.config.taille_tuile,
@@ -162,8 +162,10 @@ impl App {
     fn carte_donnees(&mut self, ui: &mut egui::Ui) {
         let p = theme::p();
         ui.label(
-            RichText::new("Configuration, icônes personnalisées, sauvegardes et cache\u{a0}:")
-                .color(p.fg_muted),
+            RichText::new(
+                "Paramètres et bibliothèque, icônes personnalisées, sauvegardes et cache\u{a0}:",
+            )
+            .color(p.fg_muted),
         );
         ui.label(
             RichText::new(self.bib.dossiers.racine.display().to_string())

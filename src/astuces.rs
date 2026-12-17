@@ -5,12 +5,12 @@
 /// détail nomme la commande de chacun quand elle diffère.
 pub const ASTUCES: [(&str, &str); 9] = [
     (
-        "Lancer un jeu",
+        "Jouer",
         "Double-clic ou Entrée au bureau, bouton A en plein écran",
     ),
     (
-        "Options d'un jeu",
-        "Clic droit au bureau, bouton d'options au menu XMB. Dans la Grille, il met en favori",
+        "Actions d'un jeu",
+        "Clic droit au bureau, Y ou Triangle au menu XMB (F au clavier). Dans la Grille : favori",
     ),
     (
         "Recherche",

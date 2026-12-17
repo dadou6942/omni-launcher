@@ -72,18 +72,18 @@
   Couleur d'accent : Rose |  | Regler(Accent(Some([255, 126, 182])))
   Couleur d'accent : Orange |  | Regler(Accent(Some([255, 168, 90])))
   Couleur d'accent : Rouge |  | Regler(Accent(Some([255, 107, 107])))
-  Taille des icônes : 90 px |  | Regler(TailleTuile(90.0))
-  Taille des icônes : 120 px |  | Regler(TailleTuile(120.0))
-  Taille des icônes : 140 px |  | Regler(TailleTuile(140.0))
-  Taille des icônes : 180 px |  | Regler(TailleTuile(180.0))
-  Taille des icônes : 220 px |  | Regler(TailleTuile(220.0))
+  Taille des tuiles : 90 px |  | Regler(TailleTuile(90.0))
+  Taille des tuiles : 120 px |  | Regler(TailleTuile(120.0))
+  Taille des tuiles : 140 px |  | Regler(TailleTuile(140.0))
+  Taille des tuiles : 180 px |  | Regler(TailleTuile(180.0))
+  Taille des tuiles : 220 px |  | Regler(TailleTuile(220.0))
   Obtenir une clé SteamGridDB |  | OuvrirPageCle
   Saisir la clé SteamGridDB (Paramètres) |  | SaisirCle
 [jeu 1 sélectionné, « favoris »]
   Cité Néon : Retirer des favoris | Ctrl+D | BasculerFavori(1)
   Aller à : Favoris |  | AllerSection(Favoris)
 [« foret »]
-  Lancer Forêt Perdue |  | Lancer(3)
+  Jouer à Forêt Perdue |  | Lancer(3)
 [« theme o »]
   Thème : Omni |  | ChangerTheme(Omni)
   Thème : OLED noir |  | ChangerTheme(OledNoir)

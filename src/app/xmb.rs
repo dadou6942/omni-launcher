@@ -337,6 +337,19 @@ impl App {
         }
     }
 
+    /// « Bouton Y sur un jeu, puis {suite} », avec le nom du bouton
+    /// d'actions de la manette branchée, ou de sa touche au clavier.
+    pub(super) fn sur_un_jeu(&self, suite: &str) -> String {
+        let famille = self.famille_glyphes();
+        let bouton = crate::manette::noms_boutons(famille).options;
+        let genre = if famille.is_some() {
+            "Bouton"
+        } else {
+            "Touche"
+        };
+        format!("{genre} {bouton} sur un jeu, puis {suite}")
+    }
+
     pub(super) fn famille_glyphes(&self) -> Option<FamilleManette> {
         match self.bib.config.glyphes {
             Glyphes::Xbox => Some(FamilleManette::Xbox),

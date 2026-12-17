@@ -29,7 +29,7 @@ fn une_erreur_n_est_pas_recouverte_dans_la_meme_image() {
     assert!(n.erreur, "{}", n.texte);
     assert!(
         n.texte
-            .starts_with("Impossible d'enregistrer la configuration")
+            .starts_with("Impossible d'enregistrer la bibliothèque")
     );
 
     // À l'image suivante, les messages ordinaires reprennent leur place.

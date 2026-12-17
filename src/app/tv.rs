@@ -423,7 +423,7 @@ impl App {
         let mut aides = Vec::new();
         if self.tv.selection.is_some() {
             aides.extend([
-                (noms.valider, "Lancer"),
+                (noms.valider, "Jouer"),
                 (noms.options, "Favori"),
                 (noms.sauts, "Sauter"),
             ]);
@@ -733,7 +733,7 @@ mod tests {
         app.executer(Action::JeuAuHasard, &egui::Context::default());
         assert_eq!(
             app.notification.as_ref().map(|n| n.texte.as_str()),
-            Some("Aucun jeu à lancer au hasard.")
+            Some("Aucun jeu à tirer au hasard.")
         );
         assert!(app.parties.is_empty());
     }

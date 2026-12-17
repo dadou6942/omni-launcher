@@ -215,10 +215,7 @@ impl App {
     pub(super) fn elements_tags(&self) -> Vec<Element> {
         let tags = self.bib.config.tags();
         if tags.is_empty() {
-            return vec![info(
-                "Aucune collection",
-                "Bouton d'options sur un jeu, puis Collections",
-            )];
+            return vec![info("Aucune collection", self.sur_un_jeu("Collections"))];
         }
         tags.into_iter()
             .map(|(t, n)| {

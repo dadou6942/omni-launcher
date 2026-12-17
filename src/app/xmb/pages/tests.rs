@@ -299,3 +299,28 @@ fn un_jeu_selectionne_le_dit_sous_son_nom() {
     let marque = "Sélectionné\u{a0}· ";
     assert!(textes.iter().any(|t| t.starts_with(marque)), "{textes:?}");
 }
+
+#[test]
+fn le_menu_dit_jouer_et_parametres() {
+    let mut app = app_de_test("pages_mots", config_de_reference());
+    let options = app.elements_page(&Page::OptionsJeu(1));
+    let jeu = app.elements_categorie(Categorie::Jeux).into_iter().next();
+    let mut textes: Vec<String> = options.into_iter().map(|e| e.titre).collect();
+    textes.extend(
+        app.aides(jeu.as_ref())
+            .into_iter()
+            .map(|(_, t)| t.to_string()),
+    );
+    for mot in [
+        "Lancer",
+        "lancer",
+        "Réglages",
+        "réglages",
+        "Configuration",
+        "Options",
+    ] {
+        let fautifs: Vec<&String> = textes.iter().filter(|t| t.contains(mot)).collect();
+        assert!(fautifs.is_empty(), "{mot} : {fautifs:?}");
+    }
+    assert!(textes.iter().any(|t| t == "Jouer"), "{textes:?}");
+}

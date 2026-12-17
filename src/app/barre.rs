@@ -43,7 +43,6 @@ fn libelle_court(libelle: &str) -> &str {
         "Bibliothèque" => "Jeux",
         "Collections" => "Collections",
         "Statistiques" => "Stats",
-        "Paramètres" => "Réglages",
         "Raccourcis clavier" => "Aide",
         autre => autre,
     }
@@ -429,6 +428,7 @@ mod tests {
                 "Paramètres",
                 "Raccourcis clavier",
             ];
+            assert_eq!(libelle_court("Paramètres"), "Paramètres", "un seul mot");
             for libelle in libelles {
                 let court = libelle_court(libelle).to_string();
                 let police = FontId::proportional(theme::POLICE_MINUSCULE);

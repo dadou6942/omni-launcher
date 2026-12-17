@@ -58,13 +58,13 @@ Pour mettre à jour, remplacez l'ancien exécutable sans toucher au dossier `don
 
 | Action | Geste |
 |---|---|
-| Lancer un jeu | Double-clic sur sa tuile |
+| Jouer à un jeu | Double-clic sur sa tuile |
 | Voir le détail d'un jeu | Clic sur sa tuile |
 | Ouvrir le menu d'un jeu | Clic droit sur sa tuile |
 | Donner un statut ou une collection à plusieurs jeux | `Ctrl+clic` ou `Maj+clic` sur les jeux, puis le bandeau au-dessus de la liste |
 | Ajouter un jeu | **+ Ajouter un jeu**, ou glisser-déposer un `.exe` |
 | Importer un dossier de jeux | **Scanner un dossier**, ou glisser-déposer le dossier |
-| Lancer n'importe quelle action | `Ctrl+K`, puis taper son nom |
+| Trouver n'importe quelle action | `Ctrl+K`, puis taper son nom |
 | Changer de vue ou de tri | Menus à droite de la recherche |
 | Ouvrir une collection | Barre latérale, sous **Collections** |
 | Passer en plein écran | `F11`, ou **Start** sur la manette |
@@ -75,7 +75,7 @@ Pour mettre à jour, remplacez l'ancien exécutable sans toucher au dossier `don
 |---|---|
 | `Ctrl+K` | Palette de commandes |
 | `Ctrl+F` | Rechercher un jeu |
-| `Entrée` | Lancer le jeu sélectionné ou le premier résultat |
+| `Entrée` | Jouer au jeu sélectionné ou au premier résultat |
 | `Échap` | Tout désélectionner, effacer la recherche ou fermer le panneau |
 | Flèches | Passer d'un jeu à l'autre |
 | `F2` | Renommer le jeu sélectionné |
@@ -95,21 +95,21 @@ Pour mettre à jour, remplacez l'ancien exécutable sans toucher au dossier `don
 
 Le style par défaut (XMB) se pilote entièrement à la manette, paramètres, scan et saisie de texte compris. La catégorie **Quitter** ramène au mode bureau ou ferme le launcher.
 
-Le style en grille sert à lancer un jeu, à le mettre en favori et à filtrer. Le bouton Menu y ouvre le menu XMB pour le reste (paramètres, scan, recherche, options d'un jeu), et Retour ramène à la grille.
+Le style en grille sert à jouer, à le mettre en favori et à filtrer. Le bouton Menu y ouvre le menu XMB pour le reste (paramètres, scan, recherche, actions d'un jeu), et Retour ramène à la grille.
 
 | Action | Xbox | PlayStation | Clavier |
 |---|---|---|---|
 | Parcourir les jeux | Gauche / droite | Gauche / droite | Flèches gauche et droite |
 | Parcourir un menu | Haut / bas | Haut / bas | Flèches haut et bas |
-| Lancer ou valider | A | Croix | `Entrée` |
+| Jouer ou valider | A | Croix | `Entrée` |
 | Retour | B | Rond | `Échap` |
-| Options du jeu (favori dans la grille) | Y | Triangle | `F` |
+| Actions du jeu (favori dans la grille) | Y | Triangle | `F` |
 | Recherche (menu XMB) | X | Carré | `R` |
 | Changer de catégorie ou de filtre | LB / RB | L1 / R1 | `Q` / `E` |
 | Sauter à la lettre suivante | LT / RT | L2 / R2 | `Page préc.` / `Page suiv.` |
 | Paramètres (menu XMB depuis la grille) | Menu | Options | `P` |
 
-Sur le clavier virtuel : le bouton de validation tape la touche, Recherche efface, Options ajoute un espace, les gâchettes passent en majuscule, Paramètres valide et Retour annule.
+Sur le clavier virtuel : le bouton de validation tape la touche, Recherche efface, le bouton d'actions ajoute un espace, les gâchettes passent en majuscule, Paramètres valide et Retour annule.
 
 ### Jaquettes et bannières
 
@@ -131,7 +131,7 @@ Tout est rangé dans `donnees\` à côté de l'exécutable, ou dans `%APPDATA%\O
 
 ```
 donnees/
-├── config.json          Bibliothèque, temps de jeu et réglages
+├── config.json          Bibliothèque, temps de jeu et paramètres
 ├── cle_steamgriddb.txt  Clé d'API SteamGridDB, si vous en avez ajouté une
 ├── omni_launcher.log    Journal de diagnostic
 ├── icones/              Icônes personnalisées

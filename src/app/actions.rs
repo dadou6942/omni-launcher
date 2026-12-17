@@ -691,7 +691,7 @@ impl App {
         let graine = crate::bibliotheque::graine_aleatoire();
         match crate::bibliotheque::tirer_au_hasard(&ids, graine) {
             Some(id) => self.dialogue = Some(Dialogue::Hasard(id)),
-            None => self.notifier("Aucun jeu à lancer au hasard."),
+            None => self.notifier("Aucun jeu à tirer au hasard."),
         }
     }
 

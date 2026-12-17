@@ -359,10 +359,10 @@ impl App {
         let a_la_racine = self.xmb.pile.is_empty();
         let mut aides = Vec::new();
         if actif {
-            aides.push((Bouton::A, if est_jeu { "Lancer" } else { "Valider" }));
+            aides.push((Bouton::A, if est_jeu { "Jouer" } else { "Valider" }));
         }
         if est_jeu {
-            aides.push((Bouton::Y, "Options"));
+            aides.push((Bouton::Y, "Actions"));
         } else if self.candidat_a_renommer(self.xmb.focus_courant()).is_some() {
             aides.push((Bouton::Y, "Renommer"));
         }

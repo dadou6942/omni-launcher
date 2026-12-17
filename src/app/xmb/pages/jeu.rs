@@ -23,7 +23,7 @@ impl App {
             v => v.to_string(),
         };
         let mut e = vec![
-            action("▶", "Lancer", "", Action::Lancer(id)),
+            action("▶", "Jouer", "", Action::Lancer(id)),
             action(
                 "⭐",
                 if j.favori {

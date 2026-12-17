@@ -259,7 +259,7 @@ impl App {
     pub(super) fn choisir_import(&mut self) {
         let Some(chemin) = rfd::FileDialog::new()
             .set_title("Importer une bibliothèque")
-            .add_filter("Configuration Omni Launcher", &["json"])
+            .add_filter("Bibliothèque Omni Launcher", &["json"])
             .pick_file()
         else {
             return;
