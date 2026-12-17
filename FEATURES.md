@@ -119,7 +119,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Jaquette et bannière récupérées après un scan, si une clé est enregistrée | Revue du scan | [~] | [~] |
 | 7 thèmes avec aperçu | Paramètres | [~] | [~] |
 | Couleur d'accent libre et retour à celle du thème | Paramètres | [~] | [~] |
-| Taille de l'interface (automatique selon l'écran en plein écran, ou 100 à 200 %) | Paramètres, Ctrl+K | [~] | [~] |
+| Taille de l'interface (automatique en plein écran : 125 % sur un écran 1080p, jusqu'à 250 % ; ou 100 à 200 %) | Paramètres, Ctrl+K | [~] | [~] |
 | Ouvrir le journal, copier le rapport de diagnostic, rejouer le dernier message | Paramètres, Données | [~] | [~] |
 | Réglages dans la palette : interrupteurs, style, boutons, accent prédéfini, taille des icônes prédéfinie, collections, restauration, clé SteamGridDB | Ctrl+K | [~] | n/a |
 

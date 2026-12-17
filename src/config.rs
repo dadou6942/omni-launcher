@@ -328,13 +328,20 @@ impl Echelle {
         }
     }
 
-    /// Facteur automatique d'un écran de `hauteur` points (avant tout zoom) :
-    /// 1080 points ou moins ne changent rien, au-delà l'interface grandit par
-    /// quarts, jusqu'à 200 %.
+    /// Facteur automatique du plein écran, sur un écran de `hauteur` points
+    /// (avant tout zoom). Un téléviseur se regarde de loin : 1080 points
+    /// donnent 125 %, puis l'interface grandit par quarts, jusqu'à 250 %.
     pub fn facteur_auto(hauteur: f32) -> f32 {
-        ((hauteur / 1080.0 * 4.0).floor() / 4.0).clamp(1.0, 2.0)
+        let facteur = hauteur / HAUTEUR_DE_REFERENCE * AGRANDISSEMENT_TELEVISEUR;
+        ((facteur * 4.0).floor() / 4.0).clamp(1.0, FACTEUR_AUTO_MAX)
     }
 }
+
+/// Hauteur d'écran, en points, des tailles de `theme`.
+const HAUTEUR_DE_REFERENCE: f32 = 1080.0;
+/// Agrandissement du plein écran, lu de plus loin qu'un bureau.
+const AGRANDISSEMENT_TELEVISEUR: f32 = 1.25;
+const FACTEUR_AUTO_MAX: f32 = 2.5;
 
 pub const VERSION_CONFIG: u32 = 6;
 /// Avant cette version, un dossier regroupant plusieurs jeux pouvait être pris
@@ -964,10 +971,10 @@ mod tests {
     #[test]
     fn facteur_automatique_selon_la_hauteur_de_l_ecran() {
         assert_eq!(Echelle::facteur_auto(720.0), 1.0);
-        assert_eq!(Echelle::facteur_auto(1080.0), 1.0);
-        assert_eq!(Echelle::facteur_auto(1440.0), 1.25);
-        assert_eq!(Echelle::facteur_auto(2160.0), 2.0);
-        assert_eq!(Echelle::facteur_auto(4320.0), 2.0);
+        assert_eq!(Echelle::facteur_auto(1080.0), 1.25);
+        assert_eq!(Echelle::facteur_auto(1440.0), 1.5);
+        assert_eq!(Echelle::facteur_auto(2160.0), 2.5);
+        assert_eq!(Echelle::facteur_auto(4320.0), 2.5);
         assert_eq!(Echelle::Auto.facteur(), None);
         assert_eq!(Echelle::Pct125.facteur(), Some(1.25));
     }

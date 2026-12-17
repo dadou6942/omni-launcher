@@ -620,7 +620,7 @@ fn la_migration_des_dossiers_de_collection_ne_bloque_pas_le_demarrage() {
 
 #[test]
 fn l_echelle_automatique_se_stabilise_sur_la_taille_de_l_ecran() {
-    for (physique, attendu) in [(1080.0_f32, 1.0), (1440.0, 1.25), (2160.0, 2.0)] {
+    for (physique, attendu) in [(1080.0_f32, 1.25), (1440.0, 1.5), (2160.0, 2.5)] {
         let ctx = egui::Context::default();
         let mut app = app_de_test("echelle_stable", config_de_reference());
         app.mode_tv = true;

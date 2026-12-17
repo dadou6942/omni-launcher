@@ -28,6 +28,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - « Jeu au hasard » propose le jeu tiré, avec « Jouer », « Un autre » et « Annuler », au lieu de le lancer aussitôt.
 - Un seul mot, « Collections », au lieu de « Tags » et « Collections ». Déplié, le titre « Collections » de la barre latérale n'ouvre plus la première collection.
 - Menu XMB : les collections « À finir » et « Terminés » ne doublent plus les listes des statuts « En cours » et « Terminé ».
+- Plein écran : avec la taille « Automatique », tout est 25 % plus grand pour être lu de loin (125 % sur un écran 1080p, jusqu'à 250 % en 4K).
 
 ### Corrigé
 
