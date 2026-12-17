@@ -281,7 +281,7 @@ pub enum Glyphes {
 }
 
 /// Taille de l'interface. « Auto » ne change rien au bureau et, en plein écran,
-/// agrandit l'interface sur un écran plus haut que 1080 points (télé 4K).
+/// agrandit l'interface selon la hauteur de l'écran (voir `facteur_auto`).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub enum Echelle {
     #[default]

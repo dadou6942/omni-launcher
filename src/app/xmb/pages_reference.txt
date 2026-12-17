@@ -156,7 +156,7 @@
   ○ | Xbox | A, B, X, Y | Glyphes(Xbox)
   ○ | PlayStation | Croix, rond, carré, triangle | Glyphes(PlayStation)
 [TaillesInterface : Taille de l'interface]
-  ● | Automatique | Plus grande en plein écran sur un écran 4K | ChangerEchelle(Auto)
+  ● | Automatique | En plein écran, plus grande pour être lue de loin | ChangerEchelle(Auto)
   ○ | 100 % |  | ChangerEchelle(Pct100)
   ○ | 125 % |  | ChangerEchelle(Pct125)
   ○ | 150 % |  | ChangerEchelle(Pct150)

@@ -484,7 +484,7 @@ impl App {
                         coche(self.bib.config.echelle == e),
                         e.libelle(),
                         if e == crate::config::Echelle::Auto {
-                            "Plus grande en plein écran sur un écran 4K"
+                            "En plein écran, plus grande pour être lue de loin"
                         } else {
                             ""
                         },
