@@ -16,10 +16,11 @@ impl App {
     pub(super) fn fenetre_revue(&mut self, ctx: &egui::Context) {
         let Some(revue) = &mut self.revue else { return };
         let fenetre = egui::Modal::new(egui::Id::unique("revue")).show(ctx, |ui| {
-            ui.set_width(720.0f32.min(ctx.content_rect().width() - 60.0));
+            ui.set_width(theme::LARGEUR_REVUE.min(ctx.content_rect().width() - theme::MARGE_REVUE));
             entete(ui, &mut revue.candidats);
             ui.separator();
-            let hauteur = (ctx.content_rect().height() - 260.0).max(160.0);
+            let hauteur = (ctx.content_rect().height() - theme::HAUTEUR_HORS_LISTE_REVUE)
+                .max(theme::HAUTEUR_MIN_LISTE_REVUE);
             egui::ScrollArea::vertical()
                 .max_height(hauteur)
                 .auto_shrink([false, true])
@@ -86,7 +87,7 @@ fn entete(ui: &mut egui::Ui, candidats: &mut [Candidat]) {
         )
         .color(theme::p().fg_muted),
     );
-    ui.add_space(6.0);
+    ui.add_space(theme::ESPACE_REVUE);
     ui.horizontal(|ui| {
         if ui.button("Tout cocher").clicked() {
             scan::cocher_tout(candidats, true);
@@ -107,7 +108,7 @@ fn lignes(ui: &mut egui::Ui, candidats: &mut [Candidat]) {
     for (i, c) in jeux {
         if c.groupe != groupe_courant {
             groupe_courant = c.groupe.clone();
-            ui.add_space(6.0);
+            ui.add_space(theme::ESPACE_REVUE);
             let titre = RichText::new(&c.groupe).strong().color(theme::p().accent);
             ui.label(titre);
         }
@@ -139,7 +140,7 @@ fn ligne(ui: &mut egui::Ui, index: usize, c: &mut Candidat) {
             ui.add_enabled(!c.doublon, egui::Checkbox::new(&mut c.coche, ""));
             ui.add_enabled(
                 c.coche,
-                egui::TextEdit::singleline(&mut c.nom).desired_width(220.0),
+                egui::TextEdit::singleline(&mut c.nom).desired_width(theme::LARGEUR_NOM_REVUE),
             );
             ui.label(RichText::new(c.fichier()).small().color(p.fg_muted))
                 .on_hover_text(c.exe.display().to_string());

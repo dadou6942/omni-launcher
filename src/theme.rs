@@ -7,6 +7,7 @@
 use crate::config::{Statut, Theme};
 use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke};
 use std::sync::{Arc, RwLock};
+use std::time::Duration;
 
 /// Espacements.
 pub const ESPACE_XS: f32 = 4.0;
@@ -79,10 +80,26 @@ pub const LARGEUR_VIGNETTE: f32 = 72.0;
 pub const LARGEUR_CARTE_RESULTAT: f32 = 118.0;
 /// Part de la hauteur de la fenêtre laissée aux résultats avant de défiler.
 pub const PART_RESULTATS: f32 = 0.35;
+pub const HAUTEUR_MIN_RESULTATS: f32 = 120.0;
 /// Fenêtres de progression (scan, récupération des images).
 pub const LARGEUR_PROGRESSION: f32 = 420.0;
 pub const LARGEUR_CHAMP_LONG: f32 = 440.0;
 pub const LARGEUR_CHAMP_COURT: f32 = 300.0;
+/// Champ « Nouvelle collection ».
+pub const LARGEUR_CHAMP_COLLECTION: f32 = 280.0;
+/// Fenêtre « Jeux trouvés » d'un scan : largeur, marge gardée autour, place
+/// prise par l'en-tête et les boutons, hauteur minimale de la liste, champ du
+/// nom, petit espace entre deux blocs.
+pub const LARGEUR_REVUE: f32 = 720.0;
+pub const MARGE_REVUE: f32 = 60.0;
+pub const HAUTEUR_HORS_LISTE_REVUE: f32 = 260.0;
+pub const HAUTEUR_MIN_LISTE_REVUE: f32 = 160.0;
+pub const LARGEUR_NOM_REVUE: f32 = 220.0;
+pub const ESPACE_REVUE: f32 = 6.0;
+/// Messages au bas de la fenêtre : distance au bas, marges intérieures, rayon.
+pub const MARGE_NOTIFICATION: f32 = 20.0;
+pub const MARGE_INTERIEURE_NOTIFICATION: [i8; 2] = [16, 10];
+pub const RAYON_NOTIFICATION: u8 = 8;
 /// Colonne centrale des vues Paramètres et Statistiques.
 pub const LARGEUR_PARAMETRES: f32 = 680.0;
 pub const LARGEUR_STATISTIQUES: f32 = 820.0;
@@ -90,6 +107,10 @@ pub const LARGEUR_STATISTIQUES: f32 = 820.0;
 /// Durées d'animation, en secondes.
 pub const DUREE_RAPIDE: f32 = 0.15;
 pub const DUREE_NORMALE: f32 = 0.25;
+/// Durée d'un message au bas de la fenêtre ; celui qui propose une action
+/// reste le temps de la choisir.
+pub const DUREE_NOTIFICATION: Duration = Duration::from_secs(4);
+pub const DUREE_NOTIFICATION_ACTION: Duration = Duration::from_secs(8);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Palette {

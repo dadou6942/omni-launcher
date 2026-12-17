@@ -74,7 +74,7 @@ pub(super) fn nouvelle_collection(ui: &mut egui::Ui, saisie: &mut String) -> Opt
         let r = ui.add(
             egui::TextEdit::singleline(saisie)
                 .hint_text("Coop, Rétro, À finir…")
-                .desired_width(280.0),
+                .desired_width(theme::LARGEUR_CHAMP_COLLECTION),
         );
         if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             ajouter = true;

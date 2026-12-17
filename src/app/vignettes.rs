@@ -81,7 +81,8 @@ pub(super) fn cartes_resultats(
     vignettes: &Vignettes,
     actif: bool,
 ) -> Option<u64> {
-    let hauteur_max = (ui.ctx().content_rect().height() * theme::PART_RESULTATS).max(120.0);
+    let hauteur_max = (ui.ctx().content_rect().height() * theme::PART_RESULTATS)
+        .max(theme::HAUTEUR_MIN_RESULTATS);
     egui::ScrollArea::vertical()
         .max_height(hauteur_max)
         .show(ui, |ui| {

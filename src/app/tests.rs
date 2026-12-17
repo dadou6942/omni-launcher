@@ -2,8 +2,9 @@
 
 use super::*;
 
+use crate::theme::DUREE_NOTIFICATION as DUREE_NOTIF;
 use essais::{app_de_test, config_de_reference};
-use notifications::{DUREE_NOTIF, marge_basse_notification};
+use notifications::marge_basse_notification;
 
 #[test]
 fn une_config_invalide_est_signalee_avec_le_moyen_de_la_restaurer() {

@@ -2,10 +2,6 @@
 
 use super::*;
 
-pub(super) const DUREE_NOTIF: Duration = Duration::from_secs(4);
-/// Un message qui propose une action reste le temps de la choisir.
-const DUREE_NOTIF_BOUTON: Duration = Duration::from_secs(8);
-
 pub(super) struct Notification {
     pub(super) texte: String,
     pub(super) erreur: bool,
@@ -24,9 +20,9 @@ impl Notification {
 
     fn duree(&self) -> Duration {
         if self.bouton.is_some() {
-            DUREE_NOTIF_BOUTON
+            theme::DUREE_NOTIFICATION_ACTION
         } else {
-            DUREE_NOTIF
+            theme::DUREE_NOTIFICATION
         }
     }
 }
@@ -158,8 +154,11 @@ impl App {
                             p.accent.linear_multiply(0.5)
                         },
                     ))
-                    .corner_radius(CornerRadius::same(8))
-                    .inner_margin(egui::Margin::symmetric(16, 10))
+                    .corner_radius(CornerRadius::same(theme::RAYON_NOTIFICATION))
+                    .inner_margin(egui::Margin::symmetric(
+                        theme::MARGE_INTERIEURE_NOTIFICATION[0],
+                        theme::MARGE_INTERIEURE_NOTIFICATION[1],
+                    ))
                     .show(ui, |ui| {
                         ui.label(RichText::new(&n.texte).color(if n.erreur {
                             p.danger
@@ -189,7 +188,7 @@ impl App {
 /// pose au-dessus de ce qui occupe le bas : la barre d'aide du XMB, ou le
 /// panneau de détails de la Grille (`panneau_bas`).
 pub(super) fn marge_basse_notification(mode_tv: bool, xmb: bool, panneau_bas: f32) -> f32 {
-    const MARGE: f32 = 20.0;
+    const MARGE: f32 = theme::MARGE_NOTIFICATION;
     match (mode_tv, xmb) {
         (false, _) => MARGE,
         (true, true) => MARGE + xmb::HAUTEUR_BARRE_AIDE,
