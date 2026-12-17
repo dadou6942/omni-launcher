@@ -59,11 +59,18 @@ impl App {
         self.ids_visibles().contains(&id).then_some(id)
     }
 
+    /// À la fin d'une image : un champ de texte a-t-il le focus ? egui le lui
+    /// retire au début de l'image où Échap arrive, avant les raccourcis, qui
+    /// doivent pourtant laisser cette touche au champ.
+    pub(super) fn retenir_champ_actif(&mut self, ctx: &egui::Context) {
+        self.champ_actif = ctx.memory(|m| m.focused().is_some());
+    }
+
     pub(super) fn raccourcis_bureau(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         if !self.interface_libre() {
             return;
         }
-        let saisie = ctx.memory(|m| m.focused().is_some());
+        let saisie = self.champ_actif || ctx.memory(|m| m.focused().is_some());
         let mut fleche = None;
         ctx.input(|i| {
             if i.modifiers.command {
@@ -560,6 +567,39 @@ mod tests {
         assert!(matches!(echap(&mut app)[..], [Action::ViderSelection]));
         app.selectionnes.clear();
         assert!(matches!(echap(&mut app)[..], [Action::FermerDetail]));
+    }
+
+    #[test]
+    fn echap_dans_un_champ_ne_ferme_pas_aussi_la_fiche() {
+        let ctx = egui::Context::default();
+        let mut app = app_de_test("echap_champ", config_de_reference());
+        app.selection = Some(1);
+        let mut texte = String::from("Cité");
+        let mut image = |app: &mut App, events: Vec<egui::Event>, focus: bool| {
+            let mut actions = Vec::new();
+            let entree = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            ctx.run_ui(entree, |ui| {
+                app.raccourcis_bureau(&ctx, &mut actions);
+                let champ = ui.text_edit_singleline(&mut texte);
+                if focus {
+                    champ.request_focus();
+                }
+                app.retenir_champ_actif(&ctx);
+            })
+            .textures_delta
+            .clear();
+            actions
+        };
+        image(&mut app, Vec::new(), true);
+        // egui retire le focus au champ dès le début de l'image où Échap arrive.
+        let actions = image(&mut app, vec![touche(Key::Escape, false)], false);
+        assert!(actions.is_empty(), "{actions:?}");
+        // Champ quitté : Échap ferme la fiche.
+        let actions = image(&mut app, vec![touche(Key::Escape, false)], false);
+        assert!(matches!(actions[..], [Action::FermerDetail]), "{actions:?}");
     }
 
     #[test]

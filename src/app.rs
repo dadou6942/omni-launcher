@@ -315,6 +315,8 @@ pub struct App {
     /// Section, recherche et filtre du bureau quand la sélection a été vue :
     /// s'ils changent, les jeux choisis ne sont plus tous affichés.
     vue_du_groupe: Option<(Section, String, Option<Statut>)>,
+    /// Un champ de texte avait le focus à la fin de l'image précédente.
+    champ_actif: bool,
     /// Colonnes de la dernière image de la bibliothèque (1 en liste), pour
     /// déplacer la sélection aux flèches.
     colonnes_bureau: usize,
@@ -463,6 +465,7 @@ impl App {
             selection: None,
             selectionnes: Vec::new(),
             vue_du_groupe: None,
+            champ_actif: false,
             dernier_message: None,
             colonnes_bureau: 1,
             defiler_bureau: false,
@@ -696,6 +699,7 @@ impl eframe::App for App {
         self.fenetres(&ctx);
         self.fenetre_palette(&ctx, &mut actions);
         self.fenetre_aide(&ctx);
+        self.retenir_champ_actif(&ctx);
 
         for a in actions {
             self.executer(a, &ctx);
