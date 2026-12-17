@@ -8,7 +8,10 @@ impl App {
             return;
         };
         match action {
-            Action::Selectionner(id) => self.selection = Some(id),
+            Action::Selectionner(id) => {
+                self.selection = Some(id);
+                self.selectionnes.clear();
+            }
             Action::FermerDetail => self.selection = None,
             Action::AllerSection(section) => self.aller_section(section),
             Action::Ouvrir(vue) => self.ouvrir_vue(vue),
@@ -67,6 +70,15 @@ impl App {
             Action::EditerArguments(id) => self.editer_arguments(id),
             Action::EditerTemps(id) => self.editer_temps(id),
             Action::EditerTags(id) => self.editer_tags(id),
+            Action::BasculerSelection(id) => self.basculer_selection(id),
+            Action::EtendreSelection(id) => self.etendre_selection(id),
+            Action::ViderSelection => self.selectionnes.clear(),
+            Action::StatutSelection(statut) => self.statut_selection(statut),
+            Action::CollectionsSelection => {
+                self.dialogue = Some(Dialogue::TagsSelection {
+                    saisie: String::new(),
+                });
+            }
             Action::EditerNotes(id) => self.editer_notes(id),
             Action::EditerVisuels(id) => self.editer_visuels(id),
             Action::DemanderRetrait(id) => self.dialogue = Some(Dialogue::Retirer(id)),

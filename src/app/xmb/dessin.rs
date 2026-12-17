@@ -152,9 +152,7 @@ impl App {
             let galley = ui.painter().layout_job(job);
             let hauteur = galley.size().y;
             let detail = match e.visuel {
-                Visuel::Jeu(id) if proximite > 0.3 => {
-                    self.bib.jeu(id).map(resume_jeu).unwrap_or_default()
-                }
+                Visuel::Jeu(id) if proximite > 0.3 => self.resume_xmb(id),
                 _ => e.detail.clone(),
             };
             let visibilite = if details_partout {
@@ -321,14 +319,23 @@ impl App {
             FontId::new(theme::POLICE_TITRE, theme::gras()),
             p.fg,
         );
-        if let Some(jeu) = self.bib.jeu(*id) {
-            peintre.text(
-                egui::pos2(centre.x, bas + 40.0),
-                Align2::CENTER_TOP,
-                resume_jeu(jeu),
-                FontId::proportional(theme::POLICE_CORPS),
-                p.fg_muted,
-            );
+        peintre.text(
+            egui::pos2(centre.x, bas + 40.0),
+            Align2::CENTER_TOP,
+            self.resume_xmb(*id),
+            FontId::proportional(theme::POLICE_CORPS),
+            p.fg_muted,
+        );
+    }
+
+    /// Ligne sous le nom d'un jeu : son résumé, précédé de « Sélectionné » s'il
+    /// fait partie de la sélection.
+    fn resume_xmb(&self, id: u64) -> String {
+        let resume = self.bib.jeu(id).map(resume_jeu).unwrap_or_default();
+        if self.selectionnes.contains(&id) {
+            format!("Sélectionné\u{a0}· {resume}")
+        } else {
+            resume
         }
     }
 

@@ -68,6 +68,9 @@ fn contenu_des_pages_fige() {
         Page::StatutJeu(1),
         Page::TagsJeu(1),
         Page::ImagesJeu(1),
+        Page::Selection,
+        Page::StatutSelection,
+        Page::TagsSelection,
         Page::Tri,
         Page::Bibliotheque,
         Page::DossiersDeJeux,
@@ -235,4 +238,64 @@ fn les_collections_du_menu_ne_se_repetent_pas() {
         );
     }
     assert!(titres.iter().any(|t| t == "Jamais lancés"));
+}
+
+#[test]
+fn la_selection_se_compose_et_s_edite_dans_le_menu() {
+    let ctx = egui::Context::default();
+    let mut app = app_de_test("pages_selection", config_de_reference());
+    app.mode_tv = true;
+    app.selection = Some(1);
+    let titres = |app: &mut App, page: Page| -> Vec<String> {
+        app.elements_page(&page)
+            .into_iter()
+            .map(|e| e.titre)
+            .collect()
+    };
+    let options = titres(&mut app, Page::OptionsJeu(3));
+    assert!(
+        options.iter().any(|t| t == "Ajouter à la sélection"),
+        "{options:?}"
+    );
+    assert!(!options.iter().any(|t| t == "Sélection"));
+    app.executer(Action::BasculerSelection(3), &ctx);
+    app.executer(Action::BasculerSelection(2), &ctx);
+    assert_eq!(
+        app.groupe(),
+        [3, 2],
+        "le jeu choisi au bureau n'en fait pas partie"
+    );
+    let options = titres(&mut app, Page::OptionsJeu(3));
+    assert!(
+        options.iter().any(|t| t == "Retirer de la sélection"),
+        "{options:?}"
+    );
+    assert!(options.iter().any(|t| t == "Sélection"));
+    let lot = titres(&mut app, Page::Selection);
+    assert_eq!(lot[1..], ["Statut", "Collections", "Tout désélectionner"]);
+    let tags = app.elements_page(&Page::TagsSelection);
+    let coop = tags.iter().find(|e| e.titre == "Coop").expect("Coop");
+    assert_eq!(coop.detail, "1 sur 2");
+    app.appliquer_interne(Interne::BasculerTagSelection("Coop".into()), &ctx);
+    assert_eq!(app.bib.compte_tag(&[2, 3], "Coop"), 2);
+    let statuts = app.elements_page(&Page::StatutSelection);
+    assert_eq!(statuts.len(), Statut::TOUS.len());
+    app.executer(Action::ViderSelection, &ctx);
+    assert_eq!(titres(&mut app, Page::Selection), ["Aucun jeu sélectionné"]);
+}
+
+#[test]
+fn un_jeu_selectionne_le_dit_sous_son_nom() {
+    let mut app = app_de_test("pages_marque", config_de_reference());
+    app.mode_tv = true;
+    let Visuel::Jeu(premier) = app.elements_courants()[0].visuel else {
+        panic!("la catégorie Jeux commence par un jeu");
+    };
+    app.executer(
+        Action::BasculerSelection(premier),
+        &egui::Context::default(),
+    );
+    let textes = crate::app::essais::textes_dessines(|ui| app.vue_xmb(ui));
+    let marque = "Sélectionné\u{a0}· ";
+    assert!(textes.iter().any(|t| t.starts_with(marque)), "{textes:?}");
 }

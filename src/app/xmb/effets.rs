@@ -74,6 +74,7 @@ impl App {
             }
             Interne::Statut(id, statut) => self.definir_statut(id, statut),
             Interne::BasculerTag(id, tag) => self.basculer_tag(id, &tag),
+            Interne::BasculerTagSelection(tag) => self.basculer_tag_selection(&tag),
             Interne::SupprimerTag(tag) => self.dialogue = Some(Dialogue::SupprimerTag(tag)),
             Interne::ConfirmerSuppressionTag(tag) => self.confirmer_suppression_tag(&tag),
             Interne::RetirerImage(id, genre) => self.retirer_image(id, genre),
@@ -304,6 +305,10 @@ impl App {
                 if let Some(j) = self.bib.config.jeu_mut(id) {
                     j.ajouter_tag(&texte);
                 }
+            }
+            Saisie::NouveauTagSelection => {
+                let groupe = self.groupe();
+                self.bib.ajouter_tag_groupe(&groupe, &texte);
             }
             Saisie::RenommerTag(ancien) => {
                 self.renommer_tag_partout(&ancien, &texte);

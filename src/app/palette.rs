@@ -202,6 +202,7 @@ impl App {
                 Action::SupprimerTagPartout(tag),
             ));
         }
+        e.extend(self.entrees_selection());
         e.extend(self.entrees_reglages());
         e.extend(self.entrees_sauvegardes());
         e
@@ -305,6 +306,29 @@ impl App {
         e
     }
 
+    /// Ce qu'on peut donner d'un coup aux jeux sélectionnés, s'il y en a.
+    fn entrees_selection(&self) -> Vec<EntreePalette> {
+        if self.groupe().is_empty() {
+            return Vec::new();
+        }
+        let statuts = Statut::TOUS.into_iter().map(|s| {
+            let libelle = format!("Sélection : statut « {} »", s.libelle());
+            entree(libelle, "", Action::StatutSelection(s))
+        });
+        let mut e: Vec<EntreePalette> = statuts.collect();
+        e.push(entree(
+            "Sélection : collections",
+            "",
+            Action::CollectionsSelection,
+        ));
+        e.push(entree(
+            "Tout désélectionner",
+            "Échap",
+            Action::ViderSelection,
+        ));
+        e
+    }
+
     /// Une entrée par sauvegarde connue, pour restaurer sans passer par les Paramètres.
     fn entrees_sauvegardes(&self) -> Vec<EntreePalette> {
         self.sauvegardes
@@ -336,6 +360,11 @@ impl App {
         } else {
             "Ajouter aux favoris"
         };
+        let lot = if self.selectionnes.contains(&id) {
+            "retirer de la sélection"
+        } else {
+            "ajouter à la sélection"
+        };
         let mut entrees = vec![
             entree(format!("{nom} : lancer"), "Entrée", Action::Lancer(id)),
             entree(format!("{nom} : {favori}"), "", Action::BasculerFavori(id)),
@@ -345,6 +374,11 @@ impl App {
                 Action::OuvrirEmplacement(id),
             ),
             entree(format!("{nom} : collections"), "", Action::EditerTags(id)),
+            entree(
+                format!("{nom} : {lot}"),
+                "Ctrl+clic",
+                Action::BasculerSelection(id),
+            ),
             entree(
                 format!("{nom} : statut et notes"),
                 "",
@@ -752,5 +786,30 @@ mod tests {
         assert!(correspond("Thème : Clair", "theme"));
         assert!(!correspond("Vérifier les mises à jour", "mises tags"));
         assert!(correspond("Quitter", ""));
+    }
+
+    #[test]
+    fn la_selection_se_retrouve_dans_la_palette() {
+        let ctx = egui::Context::default();
+        let mut app = app_de_test("palette_selection", config_de_reference());
+        app.selection = Some(3);
+        app.executer(Action::Palette, &ctx);
+        let nom = app.bib.jeu(3).unwrap().nom.clone();
+        lancer_entree(&mut app, &format!("{nom} : ajouter à la sélection"));
+        assert_eq!(app.groupe(), [3]);
+        lancer_entree(&mut app, "Sélection : statut « Abandonné »");
+        assert_eq!(app.bib.jeu(3).unwrap().statut, Statut::Abandonne);
+        lancer_entree(&mut app, "Sélection : collections");
+        assert!(matches!(app.dialogue, Some(Dialogue::TagsSelection { .. })));
+        app.dialogue = None;
+        lancer_entree(&mut app, "Tout désélectionner");
+        assert!(app.groupe().is_empty());
+        let restes: Vec<String> = app
+            .resultats_palette("Sélection")
+            .into_iter()
+            .map(|e| e.libelle)
+            .filter(|l| l.starts_with("Sélection :"))
+            .collect();
+        assert!(restes.is_empty(), "{restes:?}");
     }
 }

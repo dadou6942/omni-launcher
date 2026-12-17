@@ -19,6 +19,7 @@ mod parametres;
 mod retraits;
 mod revue;
 mod saut;
+mod selection;
 mod statistiques;
 mod tuile;
 mod tv;
@@ -43,7 +44,7 @@ use crate::stats;
 use crate::steamgriddb;
 use crate::theme;
 use crate::verif_import;
-use composants::{carte, ligne_tronquee, puce, titre_section};
+use composants::{carte, ligne_tronquee, nouvelle_collection, puce, titre_section};
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Key, RichText, Sense, Stroke, Vec2,
 };
@@ -158,6 +159,15 @@ enum Action {
     EditerArguments(u64),
     EditerTemps(u64),
     EditerTags(u64),
+    /// Ctrl+clic : ajoute le jeu à la sélection, ou l'en retire.
+    BasculerSelection(u64),
+    /// Maj+clic : ajoute tous les jeux depuis le dernier cliqué.
+    EtendreSelection(u64),
+    ViderSelection,
+    /// Donne ce statut à tous les jeux sélectionnés.
+    StatutSelection(Statut),
+    /// Collections de tous les jeux sélectionnés.
+    CollectionsSelection,
     EditerNotes(u64),
     EditerVisuels(u64),
     DemanderRetrait(u64),
@@ -193,6 +203,9 @@ enum Dialogue {
     },
     Tags {
         id: u64,
+        saisie: String,
+    },
+    TagsSelection {
         saisie: String,
     },
     /// Un résultat de SteamGridDB est choisi pour un jeu qui a déjà des images.
@@ -291,6 +304,8 @@ pub struct App {
     filtre_statut: Option<Statut>,
     /// Jeu sélectionné, montré dans le panneau de détail.
     selection: Option<u64>,
+    /// Jeux sélectionnés ensemble, dans l'ordre où on les a pris.
+    selectionnes: Vec<u64>,
     /// Colonnes de la dernière image de la bibliothèque (1 en liste), pour
     /// déplacer la sélection aux flèches.
     colonnes_bureau: usize,
@@ -437,6 +452,7 @@ impl App {
             section: Section::Tout,
             filtre_statut: None,
             selection: None,
+            selectionnes: Vec::new(),
             dernier_message: None,
             colonnes_bureau: 1,
             defiler_bureau: false,

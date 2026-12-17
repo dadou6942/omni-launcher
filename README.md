@@ -61,6 +61,7 @@ Pour mettre à jour, remplacez l'ancien exécutable sans toucher au dossier `don
 | Lancer un jeu | Double-clic sur sa tuile |
 | Voir le détail d'un jeu | Clic sur sa tuile |
 | Ouvrir le menu d'un jeu | Clic droit sur sa tuile |
+| Donner un statut ou une collection à plusieurs jeux | `Ctrl+clic` ou `Maj+clic` sur les jeux, puis le bandeau au-dessus de la liste |
 | Ajouter un jeu | **+ Ajouter un jeu**, ou glisser-déposer un `.exe` |
 | Importer un dossier de jeux | **Scanner un dossier**, ou glisser-déposer le dossier |
 | Lancer n'importe quelle action | `Ctrl+K`, puis taper son nom |
@@ -75,7 +76,7 @@ Pour mettre à jour, remplacez l'ancien exécutable sans toucher au dossier `don
 | `Ctrl+K` | Palette de commandes |
 | `Ctrl+F` | Rechercher un jeu |
 | `Entrée` | Lancer le jeu sélectionné ou le premier résultat |
-| `Échap` | Effacer la recherche ou fermer le panneau |
+| `Échap` | Tout désélectionner, effacer la recherche ou fermer le panneau |
 | `Ctrl+N` | Ajouter un jeu |
 | `Ctrl+O` | Scanner un dossier |
 | `Ctrl+B` | Replier la barre latérale |

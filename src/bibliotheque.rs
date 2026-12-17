@@ -2,9 +2,11 @@
 //! pas de l'interface : le mode bureau et le mode plein écran appellent les
 //! mêmes fonctions.
 
+mod groupe;
 mod retrait;
 mod scans;
 
+pub use groupe::plage;
 pub use retrait::{Retrait, resume_pertes};
 
 use crate::config::{Config, Dossiers, Jeu, Statut, Tri, cle_chemin, maintenant};

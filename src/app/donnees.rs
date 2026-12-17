@@ -123,6 +123,7 @@ impl App {
         self.section = Section::Tout;
         self.filtre_statut = None;
         self.selection = None;
+        self.selectionnes.clear();
         self.renommage = None;
         self.icones.tout_invalider();
         self.bib.verifier_manquants();

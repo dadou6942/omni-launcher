@@ -72,6 +72,14 @@ impl App {
                 Page::Fichiers(But::Icone(id), None),
             ),
         ];
+        let apres_collections = e
+            .iter()
+            .position(|x| matches!(x.effet, Effet::Ouvrir(Page::TagsJeu(_))))
+            .map_or(e.len(), |i| i + 1);
+        e.splice(
+            apres_collections..apres_collections,
+            self.elements_selection_du_jeu(id),
+        );
         if j.icone_perso.is_some() {
             e.push(action(
                 "↺",

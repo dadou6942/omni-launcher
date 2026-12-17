@@ -4,6 +4,7 @@
 mod jeu;
 mod modales;
 mod reglages;
+mod selection;
 
 pub(super) use modales::ACTIONS_REVUE;
 
@@ -49,6 +50,10 @@ pub(super) enum Page {
     StatutJeu(u64),
     TagsJeu(u64),
     ImagesJeu(u64),
+    /// Jeux sélectionnés ensemble, et ce qu'on peut leur donner d'un coup.
+    Selection,
+    StatutSelection,
+    TagsSelection,
     Tri,
     Bibliotheque,
     DossiersDeJeux,
@@ -84,6 +89,7 @@ pub(super) enum Saisie {
     Arguments(u64),
     TempsDeJeu(u64),
     NouveauTag(u64),
+    NouveauTagSelection,
     RenommerTag(String),
     CleApi,
     RechercheImages(u64),
@@ -101,6 +107,7 @@ pub(super) enum Interne {
     Taille(f32),
     Statut(u64, Statut),
     BasculerTag(u64, String),
+    BasculerTagSelection(String),
     SupprimerTag(String),
     ConfirmerSuppressionTag(String),
     RetirerImage(u64, Genre),
@@ -438,6 +445,9 @@ impl App {
             Page::StatutJeu(id) => self.elements_statut(*id),
             Page::TagsJeu(id) => self.elements_tags_jeu(*id),
             Page::ImagesJeu(id) => self.elements_images_jeu(*id),
+            Page::Selection => self.elements_selection(),
+            Page::StatutSelection => self.elements_statut_selection(),
+            Page::TagsSelection => self.elements_tags_selection(),
             Page::Tri => [
                 Tri::Nom,
                 Tri::DernierLancement,
@@ -613,6 +623,9 @@ impl App {
             Page::StatutJeu(id) => format!("{}\u{a0}: statut", nom(id)),
             Page::TagsJeu(id) => format!("{}\u{a0}: collections", nom(id)),
             Page::ImagesJeu(id) => format!("{}\u{a0}: images", nom(id)),
+            Page::Selection => "Sélection".to_string(),
+            Page::StatutSelection => "Sélection\u{a0}: statut".to_string(),
+            Page::TagsSelection => "Sélection\u{a0}: collections".to_string(),
             Page::Tri => "Trier par".to_string(),
             Page::Bibliotheque => "Bibliothèque".to_string(),
             Page::DossiersDeJeux => "Dossiers de jeux".to_string(),

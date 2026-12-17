@@ -10,6 +10,7 @@ impl App {
     pub(super) fn transposer_fenetres(&mut self) {
         match self.dialogue.take() {
             Some(Dialogue::Tags { id, .. }) => self.ouvrir_page_menu(Page::TagsJeu(id)),
+            Some(Dialogue::TagsSelection { .. }) => self.ouvrir_page_menu(Page::TagsSelection),
             Some(Dialogue::Notes { id, .. }) => {
                 self.ouvrir_options_sur(id, |e| matches!(e, Effet::Ouvrir(Page::StatutJeu(_))));
             }

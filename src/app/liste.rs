@@ -116,7 +116,7 @@ impl App {
             return;
         };
         let peintre = ui.painter_at(rect);
-        if self.selection == Some(id) {
+        if self.est_selectionne(id) {
             peintre.rect_filled(
                 rect,
                 CornerRadius::same(theme::RAYON_S),

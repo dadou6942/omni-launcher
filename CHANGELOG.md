@@ -69,6 +69,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Fiche d'un jeu : ses arguments de lancement sont affichés.
 - Bibliothèque vide : « Restaurer ma bibliothèque » reprend une sauvegarde ou un export, au bureau et au menu XMB.
 - Un jeu ajouté à la main reçoit aussi sa jaquette et sa bannière, si une clé SteamGridDB est enregistrée.
+- Sélection de plusieurs jeux (Ctrl+clic, Maj+clic) pour leur donner un statut ou une collection d'un coup : bandeau au bureau, palette, et « Ajouter à la sélection » dans les options d'un jeu en plein écran.
 
 ### Interne
 

@@ -91,7 +91,11 @@ impl App {
                     actions.push(Action::Lancer(id));
                 }
                 if i.key_pressed(Key::Escape) {
-                    actions.push(Action::FermerDetail);
+                    actions.push(if self.selectionnes.is_empty() {
+                        Action::FermerDetail
+                    } else {
+                        Action::ViderSelection
+                    });
                 }
                 if self.vue == Vue::Bibliotheque && !i.modifiers.alt && !i.modifiers.shift {
                     fleche = [
@@ -499,5 +503,27 @@ mod tests {
             repeat: false,
             modifiers: egui::Modifiers::default(),
         }
+    }
+
+    #[test]
+    fn echap_vide_la_selection_avant_de_fermer_le_detail() {
+        let mut app = app_de_test("echap_selection", config_de_reference());
+        app.selection = Some(1);
+        app.selectionnes = vec![1, 3];
+        let echap = |app: &mut App| {
+            let ctx = egui::Context::default();
+            let entree = egui::RawInput {
+                events: vec![touche(Key::Escape, false)],
+                ..Default::default()
+            };
+            let mut actions = Vec::new();
+            ctx.run_ui(entree, |_| app.raccourcis_bureau(&ctx, &mut actions))
+                .textures_delta
+                .clear();
+            actions
+        };
+        assert!(matches!(echap(&mut app)[..], [Action::ViderSelection]));
+        app.selectionnes.clear();
+        assert!(matches!(echap(&mut app)[..], [Action::FermerDetail]));
     }
 }

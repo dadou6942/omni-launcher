@@ -5,17 +5,21 @@ use super::*;
 
 /// Ce qu'une boîte de dialogue demande pour la fin de l'image.
 #[derive(Default)]
-struct Issue {
-    fermer: bool,
+pub(super) struct Issue {
+    pub(super) fermer: bool,
     /// Appliquée après la fermeture de la boîte de dialogue.
     action: Option<ActionDialogue>,
     /// Appliquée sans fermer la boîte de dialogue (édition des tags).
-    modification: Option<ActionDialogue>,
+    pub(super) modification: Option<ActionDialogue>,
 }
 
 impl App {
     pub(super) fn fenetre_dialogue(&mut self, ctx: &egui::Context) {
         let jaquette = self.jaquette_proposee();
+        let lot = match self.dialogue {
+            Some(Dialogue::TagsSelection { .. }) => self.tags_du_groupe(),
+            _ => (0, Vec::new()),
+        };
         let Some(dialogue) = &mut self.dialogue else {
             return;
         };
@@ -33,6 +37,9 @@ impl App {
                     dialogue_suppression_refusee(ui, bibliotheque, id, raison, &mut issue)
                 }
                 Dialogue::Introuvable(id) => dialogue_introuvable(ui, bibliotheque, id, &mut issue),
+                Dialogue::TagsSelection { saisie } => {
+                    selection::dialogue_tags_selection(ui, &lot, saisie, &mut issue);
+                }
                 Dialogue::Hasard(id) => {
                     dialogue_hasard(ui, bibliotheque, *id, jaquette, &mut issue)
                 }
@@ -445,27 +452,7 @@ fn dialogue_tags(
     });
 
     ui.add_space(8.0);
-    ui.label(RichText::new("Nouvelle collection").strong());
-    let mut ajouter = false;
-    ui.horizontal(|ui| {
-        let r = ui.add(
-            egui::TextEdit::singleline(saisie)
-                .hint_text("Coop, Rétro, À finir…")
-                .desired_width(280.0),
-        );
-        if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-            ajouter = true;
-            r.request_focus();
-        }
-        if ui
-            .add_enabled(!saisie.trim().is_empty(), egui::Button::new("Ajouter"))
-            .clicked()
-        {
-            ajouter = true;
-        }
-    });
-    if ajouter && !saisie.trim().is_empty() {
-        let t = std::mem::take(saisie);
+    if let Some(t) = nouvelle_collection(ui, saisie) {
         issue.modification = Some(Box::new(move |app, _| app.ajouter_tag(id, &t)));
     }
 

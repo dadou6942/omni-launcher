@@ -236,6 +236,7 @@ impl App {
         let filtre_actif = recherche || self.filtre_statut.is_some();
         let accueil = self.section == Section::Tout && !filtre_actif;
 
+        self.barre_selection(ui, actions);
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {

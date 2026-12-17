@@ -64,3 +64,28 @@ pub(super) fn ligne_tronquee(
     job.wrap.overflow_character = Some('…');
     job
 }
+
+/// Champ « Nouvelle collection » et son bouton. Rend le nom à ajouter, une
+/// fois validé par Entrée ou par le bouton.
+pub(super) fn nouvelle_collection(ui: &mut egui::Ui, saisie: &mut String) -> Option<String> {
+    ui.label(RichText::new("Nouvelle collection").strong());
+    let mut ajouter = false;
+    ui.horizontal(|ui| {
+        let r = ui.add(
+            egui::TextEdit::singleline(saisie)
+                .hint_text("Coop, Rétro, À finir…")
+                .desired_width(280.0),
+        );
+        if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            ajouter = true;
+            r.request_focus();
+        }
+        if ui
+            .add_enabled(!saisie.trim().is_empty(), egui::Button::new("Ajouter"))
+            .clicked()
+        {
+            ajouter = true;
+        }
+    });
+    (ajouter && !saisie.trim().is_empty()).then(|| std::mem::take(saisie))
+}

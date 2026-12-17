@@ -187,7 +187,7 @@ impl App {
         // Sélection et survol : un contour autour de l'image, qui ne déplace rien.
         let contour = zone_icone.expand(ECART_CONTOUR);
         let arrondi = CornerRadius::same(theme::RAYON_TUILE + ECART_CONTOUR as u8);
-        if self.selection == Some(id) {
+        if self.est_selectionne(id) {
             peintre.rect_stroke(
                 contour,
                 arrondi,
@@ -470,11 +470,24 @@ pub(super) fn menu_jeu(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) 
 }
 
 /// Double-clic, infobulle et menu contextuel, communs à toutes les vues.
+/// Clic sur un jeu : Ctrl l'ajoute à la sélection ou l'en retire, Maj prend
+/// tous les jeux depuis le dernier cliqué.
+fn action_du_clic(id: u64, modificateurs: egui::Modifiers) -> Action {
+    if modificateurs.command {
+        Action::BasculerSelection(id)
+    } else if modificateurs.shift {
+        Action::EtendreSelection(id)
+    } else {
+        Action::Selectionner(id)
+    }
+}
+
 pub(super) fn interactions_jeu(reponse: egui::Response, jeu: &Jeu, actions: &mut Vec<Action>) {
     if reponse.double_clicked() {
         actions.push(Action::Lancer(jeu.id));
     } else if reponse.clicked() {
-        actions.push(Action::Selectionner(jeu.id));
+        let modificateurs = reponse.ctx.input(|i| i.modifiers);
+        actions.push(action_du_clic(jeu.id, modificateurs));
     }
     let survol = reponse.hovered() || reponse.context_menu_opened();
     let reponse = reponse.on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -593,5 +606,25 @@ mod tests {
         let champ = app.renommage.as_ref().expect("renommage en cours");
         assert!(!champ.premiere_frame, "le champ a été dessiné");
         assert!(ctx.memory(|m| m.focused().is_some()), "et il a la main");
+    }
+
+    #[test]
+    fn ctrl_et_maj_changent_ce_que_fait_un_clic() {
+        let avec = |command, shift| egui::Modifiers {
+            command,
+            ctrl: command,
+            shift,
+            ..Default::default()
+        };
+        let clic = |m| action_du_clic(7, m);
+        assert!(matches!(clic(avec(false, false)), Action::Selectionner(7)));
+        assert!(matches!(
+            clic(avec(true, false)),
+            Action::BasculerSelection(7)
+        ));
+        assert!(matches!(
+            clic(avec(false, true)),
+            Action::EtendreSelection(7)
+        ));
     }
 }
