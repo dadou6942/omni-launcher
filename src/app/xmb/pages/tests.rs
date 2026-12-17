@@ -216,3 +216,23 @@ fn le_jeu_tire_au_hasard_s_ouvre_sur_jouer() {
     assert_eq!(titres, ["Jouer", "Un autre", "Annuler"]);
     assert_eq!(super::super::focus_de_depart(&lignes), 1);
 }
+
+#[test]
+fn les_collections_du_menu_ne_se_repetent_pas() {
+    let app = app_de_test("pages_doublons", config_de_reference());
+    let titres: Vec<String> = app
+        .elements_collections()
+        .into_iter()
+        .map(|e| e.titre)
+        .collect();
+    for statut in ["En cours", "Terminé"] {
+        assert!(titres.iter().any(|t| t == statut), "{statut} : {titres:?}");
+    }
+    for doublon in ["À finir", "Terminés"] {
+        assert!(
+            !titres.iter().any(|t| t == doublon),
+            "{doublon} : {titres:?}"
+        );
+    }
+    assert!(titres.iter().any(|t| t == "Jamais lancés"));
+}

@@ -62,14 +62,23 @@ impl Intelligente {
         }
     }
 
+    /// Statut que la collection reprend tel quel, s'il y en a un : la liste
+    /// de ce statut montre déjà les mêmes jeux.
+    pub fn statut(self) -> Option<Statut> {
+        match self {
+            Intelligente::AFinir => Some(Statut::EnCours),
+            Intelligente::Terminees => Some(Statut::Termine),
+            Intelligente::JamaisLances | Intelligente::JoueesCetteSemaine => None,
+        }
+    }
+
     pub fn contient(self, jeu: &Jeu, maintenant: u64) -> bool {
         match self {
             Intelligente::JamaisLances => jeu.nb_lancements == 0 && jeu.dernier_lancement.is_none(),
-            Intelligente::AFinir => jeu.statut == Statut::EnCours,
+            Intelligente::AFinir | Intelligente::Terminees => Some(jeu.statut) == self.statut(),
             Intelligente::JoueesCetteSemaine => jeu
                 .dernier_lancement
                 .is_some_and(|t| maintenant.saturating_sub(t) <= SEMAINE),
-            Intelligente::Terminees => jeu.statut == Statut::Termine,
         }
     }
 }
@@ -740,6 +749,21 @@ fn correspond_a_la_recherche(jeu: &Jeu, termes: &[String]) -> bool {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn une_collection_calculee_sur_un_statut_le_dit() {
+        let mut jeu = Jeu::nouveau(1, "J".into(), PathBuf::from("C:/j.exe"), None);
+        for i in Intelligente::TOUTES {
+            let Some(statut) = i.statut() else { continue };
+            for s in Statut::TOUS {
+                jeu.statut = s;
+                assert_eq!(i.contient(&jeu, 0), s == statut, "{i:?} {s:?}");
+            }
+        }
+        assert_eq!(Intelligente::AFinir.statut(), Some(Statut::EnCours));
+        assert_eq!(Intelligente::Terminees.statut(), Some(Statut::Termine));
+        assert_eq!(Intelligente::JamaisLances.statut(), None);
+    }
 
     pub(super) fn bib_test(nom: &str, jeux: &[(&str, Statut, bool, Option<u64>)]) -> Bibliotheque {
         let dir = std::env::temp_dir().join(format!("omni_bib_{nom}_{}", std::process::id()));

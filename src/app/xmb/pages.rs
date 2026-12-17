@@ -390,9 +390,13 @@ impl App {
                 "Bouton d'options sur un jeu, puis Collections",
             ));
         }
-        // Sans aucun jeu, quatre collections vides n'apprennent rien.
+        // Sans aucun jeu, des collections vides n'apprennent rien. Celles qui
+        // reprennent un statut doubleraient sa liste, juste au-dessus.
         if !self.bib.config.jeux.is_empty() {
-            e.extend(Intelligente::TOUTES.into_iter().map(|i| {
+            let utiles = Intelligente::TOUTES
+                .into_iter()
+                .filter(|i| i.statut().is_none());
+            e.extend(utiles.map(|i| {
                 el(
                     "✨",
                     i.libelle(),

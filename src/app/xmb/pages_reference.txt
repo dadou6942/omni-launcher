@@ -16,9 +16,7 @@
   • | En cours | 1 jeu | Ouvrir(ParStatut(EnCours))
   • | Terminé | 1 jeu | Ouvrir(ParStatut(Termine))
   ✨ | Jamais lancés | 2 jeux | Ouvrir(Intelligente(JamaisLances))
-  ✨ | À finir | 1 jeu | Ouvrir(Intelligente(AFinir))
   ✨ | Joués cette semaine | 0 jeu | Ouvrir(Intelligente(JoueesCetteSemaine))
-  ✨ | Terminés | 1 jeu | Ouvrir(Intelligente(Terminees))
 [Parametres]
   🏠 | Bibliothèque | Ajouter, scanner, trier, vérifier | Ouvrir(Bibliotheque)
   🖼 | Apparence | Thème et couleur d'accent | Ouvrir(Apparence)
