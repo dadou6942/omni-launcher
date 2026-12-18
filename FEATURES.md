@@ -116,7 +116,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Images personnelles (PNG, JPG, WebP) | Jaquette et bannière | [~] | [~] |
 | Retirer une jaquette ou une bannière | Jaquette et bannière | [~] | [~] |
 | Clé SteamGridDB, lien pour en obtenir une | Paramètres | [~] | [~] |
-| Récupération groupée avec progression et annulation | Paramètres | [~] | [~] |
+| Récupération groupée en tâche de fond : petite carte de progression, annulation (carte, palette, menu) ; rien ne bloque | Paramètres | [~] | [~] |
 | Jaquette et bannière récupérées après un scan, si une clé est enregistrée | Revue du scan | [~] | [~] |
 | 7 thèmes avec aperçu | Paramètres | [~] | [~] |
 | Couleur d'accent libre et retour à celle du thème | Paramètres | [~] | [~] |

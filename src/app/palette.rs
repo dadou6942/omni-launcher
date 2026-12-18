@@ -144,11 +144,19 @@ impl App {
                 "",
                 Action::RetirerIntrouvables,
             ),
-            entree(
-                "Récupérer les images manquantes",
-                "",
-                Action::RecupererImages,
-            ),
+            if self.lot_en_cours() {
+                entree(
+                    "Annuler la récupération des images",
+                    "",
+                    Action::AnnulerRecuperation,
+                )
+            } else {
+                entree(
+                    "Récupérer les images manquantes",
+                    "",
+                    Action::RecupererImages,
+                )
+            },
             entree("Exporter la bibliothèque", "", Action::Exporter),
             entree("Importer une bibliothèque", "", Action::Importer),
             entree("Ouvrir le dossier des données", "", Action::OuvrirDonnees),

@@ -140,6 +140,8 @@ enum Action {
     JeuAuHasard,
     RetirerIntrouvables,
     RecupererImages,
+    /// Arrête la récupération des images qui tourne en tâche de fond.
+    AnnulerRecuperation,
     VerifierMaj,
     OuvrirDonnees,
     OuvrirJournal,

@@ -31,6 +31,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Plein écran : avec la taille « Automatique », tout est 25 % plus grand pour être lu de loin (125 % sur un écran 1080p, jusqu'à 250 % en 4K).
 - Un seul mot par chose : « Jouer » (plus « Lancer »), « Paramètres » (plus « Réglages » ni « Configuration »), « tuiles » pour leur taille, et « Actions » pour le bouton Y, que les manettes PlayStation ne confondent plus avec leur bouton Options.
 - En Grille, les questions (jeu introuvable, retirer, déjà lancé…) et la revue d'un scan s'affichent dans le menu et se répondent à la croix et à A ; Retour demande confirmation avant de quitter le plein écran.
+- La récupération des images (SteamGridDB) tourne en tâche de fond : une petite carte en bas à droite remplace la fenêtre qui bloquait tout. Elle s'annule depuis la carte, la palette ou le menu plein écran.
 
 ### Corrigé
 

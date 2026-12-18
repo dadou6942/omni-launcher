@@ -219,7 +219,6 @@ impl App {
             && self.palette.is_none()
             && !self.aide_ouverte
             && self.scan.is_none()
-            && !self.lot_en_cours()
             && self.revue.is_none()
             && self.edition_visuels.is_none()
     }

@@ -371,3 +371,14 @@ fn la_question_jeu_deja_lance_propose_de_lancer_quand_meme_ou_d_annuler() {
     );
     assert!(titres.iter().any(|t| t == "Annuler"), "{titres:?}");
 }
+
+#[test]
+fn le_menu_propose_d_annuler_la_recuperation_des_images_tant_qu_elle_tourne() {
+    let mut app = app_de_test("images_lot_xmb", config_de_reference());
+    let titres =
+        |app: &App| -> Vec<String> { app.elements_images().into_iter().map(|e| e.titre).collect() };
+    assert!(titres(&app).contains(&"Récupérer les images manquantes".to_string()));
+    app.lot_visuels = Some(crate::app::visuels::lot_factice());
+    assert!(titres(&app).contains(&"Annuler la récupération des images".to_string()));
+    assert!(!titres(&app).contains(&"Récupérer les images manquantes".to_string()));
+}

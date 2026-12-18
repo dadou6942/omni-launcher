@@ -354,7 +354,7 @@ impl App {
                 (Bouton::B, "Annuler"),
             ];
         }
-        if self.scan.is_some() || self.lot_en_cours() {
+        if self.scan.is_some() {
             return vec![(Bouton::B, "Annuler")];
         }
         let est_jeu = matches!(e.map(|e| e.visuel), Some(Visuel::Jeu(_)));

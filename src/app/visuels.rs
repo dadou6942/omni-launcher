@@ -1,6 +1,7 @@
 //! Jaquettes et bannières : boîte de dialogue d'un jeu, récupération groupée
 //! depuis SteamGridDB et réglage de la clé d'API.
 
+use super::notifications::marge_basse_notification;
 use super::vignettes::{self, Vignettes};
 use super::*;
 use crate::steamgriddb::{self, ResultatJeu, Telecharges};
@@ -69,6 +70,21 @@ pub(super) struct LotVisuels {
     total: usize,
     nom: String,
     trouves: usize,
+}
+
+/// Un lot sans fil derrière lui, pour les tests des autres modules.
+#[cfg(test)]
+pub(super) fn lot_factice() -> LotVisuels {
+    let (tx, reception) = channel();
+    std::mem::forget(tx);
+    LotVisuels {
+        reception,
+        annule: Arc::new(AtomicBool::new(false)),
+        fait: 0,
+        total: 1,
+        nom: String::new(),
+        trouves: 0,
+    }
 }
 
 /// Ce que l'utilisateur a demandé dans la boîte de dialogue.
@@ -531,26 +547,30 @@ impl App {
         }
     }
 
+    /// Petite carte discrète en bas à droite : la récupération tourne en tâche
+    /// de fond, sans rien bloquer. Au menu plein écran, on l'annule par son
+    /// entrée du menu ou de la palette.
     pub(super) fn fenetre_lot(&mut self, ctx: &egui::Context) {
         let Some(lot) = &self.lot_visuels else { return };
         let p = theme::p();
-        let annuler = egui::Modal::new(egui::Id::unique("lot_visuels")).show(ctx, |ui| {
-            ui.set_width(theme::LARGEUR_PROGRESSION);
-            ui.heading("Récupération des images…");
-            ui.add_space(8.0);
-            let progression = lot.fait as f32 / lot.total.max(1) as f32;
-            ui.add(
-                egui::ProgressBar::new(progression)
-                    .show_percentage()
-                    .fill(p.accent.linear_multiply(0.6)),
-            );
-            ui.label(RichText::new(&lot.nom).color(p.fg_muted));
-            ui.add_space(8.0);
-            let annule = lot.annule.load(Ordering::Relaxed);
-            ui.add_enabled(!annule, egui::Button::new("Annuler"))
-                .clicked()
-        });
-        if annuler.inner {
+        let marge = marge_basse_notification(self.mode_tv, self.style_xmb(), self.tv.hauteur_bas);
+        let annuler = egui::Area::new(egui::Id::unique("lot_visuels"))
+            .anchor(Align2::RIGHT_BOTTOM, [-theme::MARGE_NOTIFICATION, -marge])
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
+                egui::Frame::new()
+                    .fill(p.bg_menu)
+                    .stroke(Stroke::new(1.0, p.accent.linear_multiply(0.5)))
+                    .corner_radius(CornerRadius::same(theme::RAYON_NOTIFICATION))
+                    .inner_margin(egui::Margin::symmetric(
+                        theme::MARGE_INTERIEURE_NOTIFICATION[0],
+                        theme::MARGE_INTERIEURE_NOTIFICATION[1],
+                    ))
+                    .show(ui, |ui| carte_lot(ui, lot))
+                    .inner
+            })
+            .inner;
+        if annuler {
             lot.annule.store(true, Ordering::Relaxed);
         }
     }
@@ -591,6 +611,24 @@ impl App {
             self.lancer_lot(ctx);
         }
     }
+}
+
+/// Contenu de la carte : titre, progression, nom du jeu en cours et Annuler.
+/// Renvoie `true` si l'utilisateur demande d'arrêter.
+fn carte_lot(ui: &mut egui::Ui, lot: &LotVisuels) -> bool {
+    let p = theme::p();
+    ui.set_width(theme::LARGEUR_CARTE_LOT);
+    ui.label(RichText::new("Récupération des images…").strong());
+    let progression = lot.fait as f32 / lot.total.max(1) as f32;
+    ui.add(
+        egui::ProgressBar::new(progression)
+            .text(format!("{} sur {}", lot.fait, lot.total))
+            .fill(p.accent.linear_multiply(0.6)),
+    );
+    ui.label(RichText::new(&lot.nom).small().color(p.fg_muted));
+    let annule = lot.annule.load(Ordering::Relaxed);
+    ui.add_enabled(!annule, egui::Button::new("Annuler"))
+        .clicked()
 }
 
 fn ligne_visuel(
@@ -693,6 +731,18 @@ mod tests {
             erreur_d_arret(ERREURS_MAX, Some("réseau".into())),
             Some("réseau".into())
         );
+    }
+
+    #[test]
+    fn la_recuperation_des_images_ne_bloque_pas_l_interface_et_s_annule() {
+        let mut app = app_de_test("lot_discret", config_de_reference());
+        app.lot_visuels = Some(lot_avec(Vec::new()));
+        assert!(app.interface_libre(), "le lot tourne en tâche de fond");
+
+        let ctx = egui::Context::default();
+        app.executer(Action::AnnulerRecuperation, &ctx);
+        let lot = app.lot_visuels.as_ref().unwrap();
+        assert!(lot.annule.load(Ordering::Relaxed));
     }
 
     #[test]

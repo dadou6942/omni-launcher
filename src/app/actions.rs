@@ -47,6 +47,7 @@ impl App {
             Action::JeuAuHasard => self.proposer_au_hasard(),
             Action::RetirerIntrouvables => self.proposer_retrait_introuvables(),
             Action::RecupererImages => self.recuperer_images(ctx),
+            Action::AnnulerRecuperation => self.annuler_lot(),
             Action::VerifierMaj => self.verifier_maj_a_la_demande(ctx),
             Action::OuvrirDonnees => self.ouvrir_dossier(self.bib.dossiers.racine.clone()),
             Action::OuvrirSauvegardes => self.ouvrir_dossier(self.bib.dossiers.sauvegardes.clone()),

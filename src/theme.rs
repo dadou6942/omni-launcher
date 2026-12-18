@@ -83,6 +83,8 @@ pub const PART_RESULTATS: f32 = 0.35;
 pub const HAUTEUR_MIN_RESULTATS: f32 = 120.0;
 /// Fenêtres de progression (scan, récupération des images).
 pub const LARGEUR_PROGRESSION: f32 = 420.0;
+/// Carte discrète de la récupération des images, en bas à droite.
+pub const LARGEUR_CARTE_LOT: f32 = 280.0;
 pub const LARGEUR_CHAMP_LONG: f32 = 440.0;
 pub const LARGEUR_CHAMP_COURT: f32 = 300.0;
 /// Champ « Nouvelle collection ».

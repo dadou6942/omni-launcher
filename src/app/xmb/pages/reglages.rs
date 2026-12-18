@@ -203,12 +203,21 @@ impl App {
                 "Ouvre SteamGridDB dans le navigateur\u{a0}: il faudra la souris",
                 Action::OuvrirPageCle,
             ),
-            action(
-                "⬇",
-                "Récupérer les images manquantes",
-                "Prend le premier résultat de chaque jeu",
-                Action::RecupererImages,
-            ),
+            if self.lot_en_cours() {
+                action(
+                    "×",
+                    "Annuler la récupération des images",
+                    "Les images déjà trouvées sont gardées",
+                    Action::AnnulerRecuperation,
+                )
+            } else {
+                action(
+                    "⬇",
+                    "Récupérer les images manquantes",
+                    "Prend le premier résultat de chaque jeu",
+                    Action::RecupererImages,
+                )
+            },
         ]
     }
 

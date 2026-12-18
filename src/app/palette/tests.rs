@@ -282,3 +282,21 @@ fn l_historique_d_un_jeu_joue_est_dans_la_palette() {
         assert_eq!(trouve, attendu, "jeu {id}");
     }
 }
+
+#[test]
+fn la_palette_propose_d_annuler_la_recuperation_des_images_tant_qu_elle_tourne() {
+    let app = app_de_test("palette_lot", config_de_reference());
+    let libelles = |app: &App| -> Vec<String> {
+        app.entrees_generales()
+            .into_iter()
+            .map(|e| e.libelle)
+            .collect()
+    };
+    assert!(libelles(&app).contains(&"Récupérer les images manquantes".to_string()));
+    assert!(!libelles(&app).contains(&"Annuler la récupération des images".to_string()));
+
+    let mut app = app;
+    app.lot_visuels = Some(crate::app::visuels::lot_factice());
+    assert!(libelles(&app).contains(&"Annuler la récupération des images".to_string()));
+    assert!(!libelles(&app).contains(&"Récupérer les images manquantes".to_string()));
+}

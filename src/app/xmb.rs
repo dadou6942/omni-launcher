@@ -476,8 +476,9 @@ impl App {
             }
             return;
         }
-        // Scan ou récupération en cours : seul Retour agit, pour annuler.
-        if self.scan.is_some() || self.lot_en_cours() {
+        // Scan en cours : seul Retour agit, pour l'annuler. La récupération des
+        // images tourne en tâche de fond, sans rien bloquer.
+        if self.scan.is_some() {
             if c == Commande::Retour {
                 self.annuler_taches();
             }
