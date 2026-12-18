@@ -30,6 +30,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Menu XMB : les collections « À finir » et « Terminés » ne doublent plus les listes des statuts « En cours » et « Terminé ».
 - Plein écran : avec la taille « Automatique », tout est 25 % plus grand pour être lu de loin (125 % sur un écran 1080p, jusqu'à 250 % en 4K).
 - Un seul mot par chose : « Jouer » (plus « Lancer »), « Paramètres » (plus « Réglages » ni « Configuration »), « tuiles » pour leur taille, et « Actions » pour le bouton Y, que les manettes PlayStation ne confondent plus avec leur bouton Options.
+- En Grille, les questions (jeu introuvable, retirer, déjà lancé…) et la revue d'un scan s'affichent dans le menu et se répondent à la croix et à A ; Retour demande confirmation avant de quitter le plein écran.
 
 ### Corrigé
 

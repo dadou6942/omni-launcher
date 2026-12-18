@@ -36,6 +36,38 @@ impl App {
         self.fermer_images_sans_page();
     }
 
+    /// En Grille, une question ou la revue d'un scan s'affiche dans le menu XMB,
+    /// où la croix et A y répondent. Le menu se referme quand tout est réglé,
+    /// sauf s'il a été ouvert à la main.
+    pub(in crate::app) fn suivre_fenetres_grille(&mut self) {
+        let grille = self.mode_tv && self.bib.config.style_plein_ecran == StylePleinEcran::Grille;
+        if !grille {
+            return;
+        }
+        let fenetre = self.dialogue.is_some() || self.revue.is_some();
+        if fenetre && !self.tv.menu_ouvert() {
+            self.tv.ouvrir_menu_ephemere();
+            self.xmb.reveiller();
+            return;
+        }
+        let rien_a_montrer = self
+            .xmb
+            .pile
+            .iter()
+            .all(|n| matches!(n.page, Page::Dialogue | Page::Revue));
+        if !fenetre && self.tv.menu_ephemere() && rien_a_montrer {
+            self.fermer_menu_grille();
+        }
+    }
+
+    /// B sur la grille : demande avant de quitter le plein écran, comme le menu.
+    pub(in crate::app) fn demander_a_quitter_la_grille(&mut self) {
+        self.tv.ouvrir_menu_ephemere();
+        self.xmb.reveiller();
+        self.ouvrir_categorie(Categorie::Jeux);
+        self.xmb.ouvrir(Page::Quitter);
+    }
+
     /// « Jaquette et bannière » : la fenêtre au bureau, la page en plein écran XMB.
     pub(in crate::app) fn editer_visuels(&mut self, id: u64) {
         self.ouvrir_visuels(id);

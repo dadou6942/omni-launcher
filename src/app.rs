@@ -675,6 +675,7 @@ impl eframe::App for App {
         self.corriger_section();
         let mut actions = Vec::new();
         self.raccourcis_clavier(&ctx, &mut actions);
+        self.suivre_fenetres_grille();
         if self.mode_tv && (self.dialogue.is_none() || self.style_xmb()) {
             self.clavier_tv(&ctx);
         }

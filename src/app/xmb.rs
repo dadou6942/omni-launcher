@@ -792,3 +792,5 @@ fn focus_de_depart(elements: &[Element]) -> usize {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_grille;

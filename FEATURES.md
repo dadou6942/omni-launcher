@@ -221,5 +221,5 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - **Fenêtres externes** : « Ouvrir l'emplacement », « Ouvrir le dossier » et « Obtenir une clé » ouvrent l'Explorateur ou le navigateur, qui se pilotent à la souris.
 - **Mode bureau à la manette** : seul Start est actif, il ouvre le plein écran.
 - **Palette Ctrl+K** : la couleur d'accent libre (sélecteur ou code hexadécimal), le curseur de taille des icônes et la saisie de la clé SteamGridDB ne s'y font pas : la palette propose les valeurs prédéfinies et mène aux Paramètres pour la clé.
-- **Style Grille à la manette** : il reste simple (lancement, favoris, filtres). Le bouton Menu (`P` au clavier) ouvre le menu XMB par-dessus, pour les paramètres, le scan, les options d'un jeu et les collections intelligentes ; Retour ramène à la grille.
+- **Style Grille à la manette** : il reste simple (lancement, favoris, filtres). Le bouton Menu (`P` au clavier) ouvre le menu XMB par-dessus, pour les paramètres, le scan, les options d'un jeu et les collections intelligentes ; Retour ramène à la grille. Les questions (jeu introuvable, retirer, déjà lancé…) et la revue d'un scan s'y affichent aussi, pour y répondre à la croix et à A. Retour sur la grille demande confirmation avant de quitter le plein écran.
 - **SteamGridDB** : le téléchargement avec une vraie clé n'a pas été essayé.
