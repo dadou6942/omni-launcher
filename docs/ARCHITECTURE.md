@@ -18,6 +18,7 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 | `instance.rs` | Une seule instance par dossier de données : une seconde ouverture ramène la fenêtre existante |
 | `stats.rs` | Calculs des statistiques, historique d'un jeu, libellés de durée et de date |
 | `astuces.rs`, `texte.rs` | Astuces communes aux deux modes ; accord en nombre des textes |
+| `corbeille.rs`, `raccourci.rs` | Capacité de la corbeille Windows (registre) pour avertir avant une suppression ; lecture de la cible d'un raccourci `.lnk` sans API système |
 | `steamgriddb.rs`, `maj.rs`, `reseau.rs` | Images SteamGridDB, version publiée sur GitHub, HTTP bloquant |
 | `platform.rs` | Appels Windows : lancement, icônes, processus, corbeille. Seul fichier avec du code `unsafe` |
 | `manette.rs`, `sons.rs` | Lecture de la manette (fil dédié), sons générés |
@@ -45,11 +46,11 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 | `saut.rs` | Sauts dans une longue liste à la manette : de lettre en lettre, ou de page en page |
 | `barre.rs`, `contenu.rs`, `liste.rs`, `detail.rs` | Barres, grille virtualisée, vue liste, panneau de détail |
 | `palette.rs`, `parametres.rs`, `statistiques.rs`, `visuels.rs`, `mises_a_jour.rs` | Palette `Ctrl+K` (et menu d'un jeu au clavier), vues et fenêtres correspondantes. Tests de la palette dans `palette/tests.rs` |
-| `tv.rs` | Plein écran en grille, et aiguillage des commandes vers le style choisi |
+| `tv.rs`, `tv/tests.rs` | Plein écran en grille, et aiguillage des commandes vers le style choisi ; ses tests |
 | `xmb.rs` | Plein écran XMB : état, navigation, cadence d'affichage |
 | `xmb/dessin.rs`, `xmb/effets.rs` | Dessin du menu, effets des éléments |
 | `xmb/fenetres.rs` | Fenêtres du bureau transposées en pages ou saisies du menu |
-| `xmb/mouvement.rs`, `xmb/glyphes_boutons.rs`, `xmb/tests.rs` | Ressort de défilement et placement du carrousel, glyphes des boutons, tests |
+| `xmb/mouvement.rs`, `xmb/glyphes_boutons.rs`, `xmb/tests.rs`, `xmb/tests_grille.rs` | Ressort de défilement et placement du carrousel, glyphes des boutons, tests |
 | `xmb/pages.rs`, `xmb/pages/` | Contenu des pages : types, puis `jeu`, `reglages`, `modales`, `selection`, et leurs tests |
 | `xmb/clavier.rs`, `xmb/fichiers.rs`, `xmb/fond.rs` | Clavier virtuel, navigateur de dossiers, vagues |
 

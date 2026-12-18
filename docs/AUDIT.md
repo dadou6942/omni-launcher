@@ -108,3 +108,31 @@ Toujours ouverts :
   recherche ignore les accents.
 
 En attente d'une décision : étape 13 de `PLAN.md` (écriture de `config.json` dans un fil, cache par révision), licence du dépôt.
+
+## Suite donnée au second audit (18 décembre 2026)
+
+Les 27 points retenus du second audit sont faits sur `refactor/optimisation`, un commit par
+catégorie et par priorité. Les points de priorité haute sont dans la version 3.1.0 publiée ;
+les autres sont dans « Non publié » du `CHANGELOG.md`.
+
+| Catégorie | Points | Commit |
+|---|---|---|
+| Données | D1 à D5 (corbeille trop petite, partie non détectée, annulation de la revue, import, réparation) | `a8a3fc6`, `f5aa2e8` |
+| Jouer | J1, J2 (jeu déjà lancé, rappel du launcher) ; J3, J4 (programme suivi, voisins déplacés) | `0f708e6`, `1361258` |
+| Plein écran | P1, P2 (questions en Grille, sortie confirmée) ; P3, P4 (Y ouvre les actions, clavier qui confirme) ; P6 (Récents) ; P8 sans autre changement | `1be3334`, `23c4bc7`, `83a1f23` |
+| Ajouter | A1 (images en tâche de fond) ; A2 à A5 (sélection, retraits mémorisés, dossier retenu après import, images douteuses) ; A6 (`.lnk`) ; A7 (erreurs dites) | `297f83d`, `9d993ba`, `83a1f23` |
+| Trouver et ranger | R7 (statistiques cliquables) | `83a1f23` |
+| Finitions | F1, F2 (titre « Collections », taille entière) | `83a1f23` |
+| La suite | S1 (essais à la manette), S2 (version 3.1.0) | `9f7077c`, `359eb6a` |
+
+Bugs du second audit : B4 est couvert par D2, J2 et J3 ; B5, B7, B8 et B10 sont confirmés et corrigés
+(D5) ; B6 bis est couvert par D1.
+
+`config.json` : un champ facultatif `suivi` par jeu, absent tant qu'il n'est pas choisi. Le
+mémoire des jeux retirés (A3) réutilise `fichiers_ecartes`, sans nouveau champ.
+
+Vérifié par les tests (467 réussis, clippy et fmt propres). Non vérifié à l'écran ni avec une vraie
+manette : tout ce qui touche au plein écran (questions en Grille, Y, Récents, clavier), la carte
+des images en tâche de fond, la boîte « Les réparer », l'avertissement de la corbeille sur un
+dossier réellement trop gros, et les raccourcis `.lnk` réels. Le test `une_image_en_echec_est_retentee_apres_le_delai`
+(icons.rs) dépend du temps et a échoué une fois sous charge.
