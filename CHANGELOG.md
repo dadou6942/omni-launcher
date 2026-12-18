@@ -82,6 +82,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Historique des parties d'un jeu : les cinq dernières et le temps joué sur 7 et 30 jours dans sa fiche, toutes dans une fenêtre (palette, lien de la fiche) ou dans ses actions au menu XMB.
 - Un jeu lancé depuis le launcher est marqué « Lancé » (tuile, liste, fiche, menu XMB, Grille), et le relancer demande d'abord confirmation au lieu d'ouvrir une seconde copie.
 - Quand un jeu lancé d'ici est fermé, le bouton Guide ou Select et Start ensemble ramènent le launcher devant sans attendre la fin de la détection.
+- docs/ESSAIS_MANETTE.md : liste d'essais à faire à la manette sur la télévision (veille, droits administrateur, manette muette au retour d'un jeu, nouveautés).
 
 ### Interne
 
