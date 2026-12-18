@@ -49,6 +49,29 @@ fn le_menu_ouvert_par_l_utilisateur_reste_ouvert_apres_une_question() {
 }
 
 #[test]
+fn y_en_grille_ouvre_les_actions_du_jeu_comme_au_menu() {
+    let ctx = egui::Context::default();
+    let mut app = app_en_grille("tv_actions");
+    app.tv.retrouver_jeu(1);
+    let favori = app.bib.jeu(1).unwrap().favori;
+    let mut actions = Vec::new();
+    app.commande_tv(Commande::Options, &ctx, &mut actions);
+    assert!(
+        actions.is_empty(),
+        "Y ne bascule plus le favori : {actions:?}"
+    );
+    assert!(app.style_xmb(), "le menu s'ouvre par-dessus la grille");
+    app.synchroniser_xmb();
+    assert_eq!(page_courante(&app), Some(Page::OptionsJeu(1)));
+    assert_eq!(app.bib.jeu(1).unwrap().favori, favori);
+
+    // B ferme la page puis ramène à la grille, sans quitter le plein écran.
+    app.commande_tv(Commande::Retour, &ctx, &mut Vec::new());
+    app.suivre_fenetres_grille();
+    assert!(app.mode_tv && !app.style_xmb());
+}
+
+#[test]
 fn b_en_grille_demande_avant_de_quitter_le_plein_ecran() {
     let ctx = egui::Context::default();
     let mut app = app_en_grille("tv_quitter");

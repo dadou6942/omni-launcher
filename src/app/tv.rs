@@ -256,8 +256,7 @@ impl App {
             }
             Commande::Options => {
                 if let Some(&id) = ids.get(i) {
-                    actions.push(Action::BasculerFavori(id));
-                    self.tv.defiler = true;
+                    self.ouvrir_actions_en_grille(id);
                 }
             }
             Commande::FiltrePrecedent | Commande::FiltreSuivant => {
@@ -439,7 +438,7 @@ impl App {
         if self.tv.selection.is_some() {
             aides.extend([
                 (noms.valider, "Jouer"),
-                (noms.options, "Favori"),
+                (noms.options, "Actions"),
                 (noms.sauts, "Sauter"),
             ]);
         }

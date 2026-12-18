@@ -10,6 +10,11 @@ Points de priorité moyenne et basse du second audit (18 décembre 2026).
 - Jeu relocalisé : si d'autres jeux introuvables du même ancien dossier se trouvent au même endroit relatif du nouveau, le launcher propose de les réparer d'un coup.
 - Fiche d'un jeu jamais détecté : « Programme suivi » et « Dossier suivi » (menu du jeu, palette, menu plein écran) choisissent ce qui compte comme « le jeu tourne » ; « Suivi automatique » revient au réglage par défaut. Un champ facultatif « suivi » apparaît alors dans config.json.
 
+### Modifié
+
+- Grille : Y (F au clavier) ouvre les actions du jeu, comme au menu XMB, au lieu de basculer le favori ; le favori s'y règle depuis cette page.
+- Clavier virtuel : Retour demande avant de jeter un texte modifié (un second Retour abandonne, tout autre bouton continue).
+
 ### Corrigé
 - Une partie non détectée ne ferme plus le launcher quand « Fermer le launcher à la fin de la partie » est coché : le message qui l'explique reste lisible.
 - « Jeux trouvés » : le bouton Annuler pose la même question qu'Échap avant de perdre des noms corrigés.

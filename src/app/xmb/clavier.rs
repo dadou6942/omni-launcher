@@ -76,6 +76,10 @@ pub(super) struct Clavier {
     pub(super) titre: String,
     pub(super) texte: String,
     pub(super) saisie: Saisie,
+    /// Texte à l'ouverture : Retour ne demande rien tant qu'il n'a pas changé.
+    initial: String,
+    /// Retour a été pressé sur un texte modifié : un second Retour l'abandonne.
+    pub(super) abandon_demande: bool,
     masque: bool,
     ligne: usize,
     colonne: usize,
@@ -89,6 +93,8 @@ impl Clavier {
         let masque = saisie == Saisie::CleApi;
         Self {
             titre: titre.into(),
+            initial: texte.clone(),
+            abandon_demande: false,
             texte,
             saisie,
             masque,
@@ -166,11 +172,15 @@ impl Clavier {
     }
 
     pub(super) fn commande(&mut self, c: Commande) -> IssueClavier {
+        let confirmait = std::mem::take(&mut self.abandon_demande);
         match c {
             Commande::Haut | Commande::Bas | Commande::Gauche | Commande::Droite => {
                 self.deplacer(c)
             }
             Commande::Valider => return self.appuyer(),
+            Commande::Retour if self.texte != self.initial && !confirmait => {
+                self.abandon_demande = true;
+            }
             Commande::Retour => return IssueClavier::Annuler,
             Commande::Recherche => {
                 self.texte.pop();
@@ -224,6 +234,15 @@ impl Clavier {
             FontId::proportional(theme::POLICE_XMB),
             p.fg,
         );
+        if self.abandon_demande {
+            peintre.text(
+                champ.left_bottom() + Vec2::new(0.0, theme::ESPACE_S),
+                Align2::LEFT_TOP,
+                "Jeter le texte modifié\u{a0}? Retour de nouveau pour abandonner, un autre bouton pour continuer.",
+                FontId::proportional(theme::POLICE_CORPS),
+                p.danger,
+            );
+        }
         y = champ.bottom() + theme::ESPACE_L;
 
         for (l, rangee) in self.lignes().iter().enumerate() {
@@ -366,6 +385,31 @@ mod tests {
         for page in [&LIGNES, &LIGNES_SYMBOLES] {
             assert!(page.iter().all(|r| r.chars().count() == 10));
         }
+    }
+
+    #[test]
+    fn retour_demande_avant_de_jeter_un_texte_modifie() {
+        let mut c = Clavier::nouveau("Test", "Zelda".into(), Saisie::Recherche);
+        // Rien n'a changé : Retour abandonne tout de suite.
+        assert_eq!(c.commande(Commande::Retour), IssueClavier::Annuler);
+
+        let mut c = Clavier::nouveau("Test", "Zelda".into(), Saisie::Recherche);
+        c.commande(Commande::Valider); // tape une lettre
+        assert_eq!(c.commande(Commande::Retour), IssueClavier::Continuer);
+        assert!(c.abandon_demande);
+        // Un autre bouton retire la question ; Retour la repose.
+        c.commande(Commande::Droite);
+        assert!(!c.abandon_demande);
+        assert_eq!(c.commande(Commande::Retour), IssueClavier::Continuer);
+        // Un second Retour confirme.
+        assert_eq!(c.commande(Commande::Retour), IssueClavier::Annuler);
+
+        // Revenir au texte de départ n'a rien à perdre.
+        let mut c = Clavier::nouveau("Test", "ab".into(), Saisie::Recherche);
+        c.commande(Commande::Recherche); // efface « b »
+        c.commande(Commande::Valider); // retape « a » ou la touche visée
+        c.texte = "ab".into();
+        assert_eq!(c.commande(Commande::Retour), IssueClavier::Annuler);
     }
 
     #[test]

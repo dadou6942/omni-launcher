@@ -96,7 +96,7 @@ Pour mettre à jour, remplacez l'ancien exécutable sans toucher au dossier `don
 
 Le style par défaut (XMB) se pilote entièrement à la manette, paramètres, scan et saisie de texte compris. La catégorie **Quitter** ramène au mode bureau ou ferme le launcher.
 
-Le style en grille sert à jouer, à le mettre en favori et à filtrer. Le bouton Menu y ouvre le menu XMB pour le reste (paramètres, scan, recherche, actions d'un jeu), et Retour ramène à la grille. Les questions s'y répondent aussi à la croix et à A, et Retour sur la grille demande confirmation avant de quitter le plein écran.
+Le style en grille sert à jouer, à filtrer et à ouvrir les actions d'un jeu (Y : favori, statut, notes…). Le bouton Menu y ouvre le menu XMB pour le reste (paramètres, scan, recherche, actions d'un jeu), et Retour ramène à la grille. Les questions s'y répondent aussi à la croix et à A, et Retour sur la grille demande confirmation avant de quitter le plein écran.
 
 | Action | Xbox | PlayStation | Clavier |
 |---|---|---|---|
@@ -104,7 +104,7 @@ Le style en grille sert à jouer, à le mettre en favori et à filtrer. Le bouto
 | Parcourir un menu | Haut / bas | Haut / bas | Flèches haut et bas |
 | Jouer ou valider | A | Croix | `Entrée` |
 | Retour | B | Rond | `Échap` |
-| Actions du jeu (favori dans la grille) | Y | Triangle | `F` |
+| Actions du jeu (favori, statut, notes…) | Y | Triangle | `F` |
 | Recherche (menu XMB) | X | Carré | `R` |
 | Changer de catégorie ou de filtre | LB / RB | L1 / R1 | `Q` / `E` |
 | Sauter à la lettre suivante | LT / RT | L2 / R2 | `Page préc.` / `Page suiv.` |

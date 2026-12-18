@@ -266,3 +266,12 @@ fn navigation_dans_la_grille() {
     assert_eq!(deplacer(1, 7, 3, Commande::Haut), 1);
     assert_eq!(deplacer(0, 0, 3, Commande::Bas), 0);
 }
+
+#[test]
+fn l_aide_de_la_grille_nomme_y_actions() {
+    let mut app = app_en_grille("tv_aide_actions", config_de_reference());
+    app.tv.retrouver_jeu(1);
+    let aides: Vec<&str> = app.aides_grille().into_iter().map(|(_, t)| t).collect();
+    assert!(aides.contains(&"Actions"), "{aides:?}");
+    assert!(!aides.contains(&"Favori"), "{aides:?}");
+}

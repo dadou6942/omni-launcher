@@ -60,6 +60,14 @@ impl App {
         }
     }
 
+    /// Y sur un jeu de la grille : ses actions, dans le menu, comme au menu XMB.
+    pub(in crate::app) fn ouvrir_actions_en_grille(&mut self, id: u64) {
+        self.tv.ouvrir_menu_ephemere();
+        self.xmb.reveiller();
+        self.ouvrir_categorie(Categorie::Jeux);
+        self.xmb.ouvrir(Page::OptionsJeu(id));
+    }
+
     /// B sur la grille : demande avant de quitter le plein écran, comme le menu.
     pub(in crate::app) fn demander_a_quitter_la_grille(&mut self) {
         self.tv.ouvrir_menu_ephemere();
