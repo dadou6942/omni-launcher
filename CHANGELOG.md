@@ -1,8 +1,8 @@
 # Journal des modifications
 
-## Non publié
+## 3.1.0
 
-Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre 2026.
+Optimisation interne, les points retenus de l'audit d'usage du 16 décembre 2026, puis ceux de priorité haute du second audit (18 décembre).
 
 ### Plus rapide
 

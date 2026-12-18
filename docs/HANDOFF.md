@@ -4,8 +4,8 @@
 
 ## État actuel
 
-- Version **3.0.0** publiée : [release](https://github.com/dadou6942/omni-launcher/releases/tag/v3.0.0), tag `v3.0.0`, commit `603b832`, branche `main`.
-- Le code est entièrement commité, branche `refactor/optimisation` (pas encore fusionnée dans `main`, rien n'est publié depuis la v3.0.0). 409 tests passent, 5 sont ignorés par défaut (réseau et mesures).
+- Version **3.1.0** publiée : [release](https://github.com/dadou6942/omni-launcher/releases/tag/v3.1.0), tag `v3.1.0`, branche `main`. La branche `refactor/optimisation` continue avec les points de priorité moyenne et basse du second audit.
+- 424 tests passent, 5 sont ignorés par défaut (réseau et mesures).
 - `gh` est installé et connecté au compte `dadou6942`.
 
 ## Ce qui vient d'être fait
@@ -45,4 +45,4 @@
 
 `src/app.rs`, `src/app/xmb.rs`, `src/app/xmb/pages.rs`, `src/bibliotheque.rs`, `src/theme.rs`, `FEATURES.md`, `README.md`, `docs/ARCHITECTURE.md`.
 
-Les notes de la release sont dans `../RELEASE_NOTES_v3.0.0.md`, hors du dépôt.
+Les notes de la release sont dans `../RELEASE_NOTES_v3.1.0.md`, hors du dépôt.
