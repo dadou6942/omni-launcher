@@ -98,6 +98,29 @@ pub enum MsgManette {
     Commande(Commande),
     Connectee(String, FamilleManette),
     Deconnectee,
+    /// Guide, ou Select et Start ensemble : ramener le launcher devant.
+    Rappel,
+}
+
+/// Détecte le geste qui rappelle le launcher quand un jeu est fermé : le
+/// bouton Guide, ou Select et Start tenus ensemble, dans un ordre ou l'autre.
+#[derive(Default)]
+struct AccordRappel {
+    select: bool,
+    start: bool,
+}
+
+impl AccordRappel {
+    /// Note l'état d'un bouton. Vrai quand cet appui déclenche le rappel.
+    fn maj(&mut self, b: Button, appuye: bool) -> bool {
+        match b {
+            Button::Mode => return appuye,
+            Button::Select => self.select = appuye,
+            Button::Start => self.start = appuye,
+            _ => return false,
+        }
+        appuye && self.select && self.start
+    }
 }
 
 /// Démarre la lecture de la manette. Si aucune API de manette n'est
@@ -134,6 +157,7 @@ fn boucle(tx: &Sender<MsgManette>, ctx: &egui::Context) {
     let mut stick = (0.0f32, 0.0f32);
     let mut croix: Option<Commande> = None;
     let mut repetition = Repetition::default();
+    let mut rappel = AccordRappel::default();
 
     loop {
         let attente = repetition
@@ -143,6 +167,7 @@ fn boucle(tx: &Sender<MsgManette>, ctx: &egui::Context) {
 
         if let Some(ev) = gilrs.next_event_blocking(Some(attente)) {
             let msg = match ev.event {
+                EventType::ButtonPressed(b, _) if rappel.maj(b, true) => Some(MsgManette::Rappel),
                 EventType::ButtonPressed(b, _) => match b {
                     Button::DPadUp => {
                         croix = Some(Commande::Haut);
@@ -163,6 +188,7 @@ fn boucle(tx: &Sender<MsgManette>, ctx: &egui::Context) {
                     autre => bouton(autre).map(MsgManette::Commande),
                 },
                 EventType::ButtonReleased(b, _) => {
+                    rappel.maj(b, false);
                     if croix.is_some() && croix == direction_croix(b) {
                         croix = None;
                     }
@@ -309,6 +335,21 @@ mod tests {
         assert_eq!(bouton(Button::RightTrigger2), Some(Commande::SautSuivant));
         assert_eq!(bouton(Button::Start), Some(Commande::Parametres));
         assert_eq!(bouton(Button::Select), None);
+    }
+
+    #[test]
+    fn select_et_start_ensemble_rappellent_le_launcher_dans_les_deux_ordres() {
+        let mut a = AccordRappel::default();
+        assert!(!a.maj(Button::Start, true), "Start seul ouvre le menu");
+        assert!(a.maj(Button::Select, true));
+        a.maj(Button::Select, false);
+        a.maj(Button::Start, false);
+        assert!(!a.maj(Button::Select, true));
+        assert!(a.maj(Button::Start, true));
+        // Le bouton Guide suffit, et un autre bouton ne compte pas.
+        assert!(AccordRappel::default().maj(Button::Mode, true));
+        assert!(!AccordRappel::default().maj(Button::South, true));
+        assert!(!AccordRappel::default().maj(Button::Mode, false));
     }
 
     #[test]

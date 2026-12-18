@@ -37,6 +37,7 @@ impl App {
                     dialogue_suppression_refusee(ui, bibliotheque, id, raison, &mut issue)
                 }
                 Dialogue::Introuvable(id) => dialogue_introuvable(ui, bibliotheque, id, &mut issue),
+                Dialogue::DejaLance(id) => dialogue_deja_lance(ui, bibliotheque, *id, &mut issue),
                 Dialogue::TagsSelection { saisie } => {
                     selection::dialogue_tags_selection(ui, &lot, saisie, &mut issue);
                 }
@@ -281,6 +282,25 @@ fn dialogue_suppression_refusee(
         }
         if ui.button("Fermer").clicked() {
             issue.fermer = true;
+        }
+    });
+}
+
+fn dialogue_deja_lance(ui: &mut egui::Ui, bibliotheque: &Config, id: u64, issue: &mut Issue) {
+    let p = theme::p();
+    ui.heading("Jeu déjà lancé");
+    ui.label(format!(
+        "«\u{a0}{}\u{a0}» tourne déjà. Le lancer de nouveau ouvrirait une seconde copie.",
+        nom(&id, &bibliotheque.jeux)
+    ));
+    ui.label(RichText::new("Le temps de jeu continue d'être compté.").color(p.fg_muted));
+    ui.add_space(theme::ESPACE_M);
+    ui.horizontal(|ui| {
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+        if ui.button("Lancer quand même").clicked() {
+            issue.action = Some(Box::new(move |app, ctx| app.lancer_sans_demander(id, ctx)));
         }
     });
 }

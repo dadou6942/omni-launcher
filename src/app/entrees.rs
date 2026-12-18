@@ -21,8 +21,29 @@ impl App {
                 MsgManette::Deconnectee => self.manette_connectee = None,
                 MsgManette::Commande(c) if actif => self.commandes.push(c),
                 MsgManette::Commande(_) => {}
+                MsgManette::Rappel if !actif && self.rappel_permis() => {
+                    self.reduire_a = None;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                MsgManette::Rappel => {}
             }
         }
+    }
+
+    /// Le launcher peut être rappelé à la manette quand aucun jeu lancé d'ici
+    /// ne tourne plus mais que la partie n'est pas finie : attente de la
+    /// détection, ou relais de 90 secondes. Tant que le jeu est vu, la manette
+    /// est à lui.
+    pub(super) fn rappel_permis(&self) -> bool {
+        let maintenant = maintenant();
+        self.parties.iter().any(|p| match p.debut {
+            None => p.dernier_point.elapsed() >= ATTENTE_RAPPEL,
+            Some(_) => {
+                maintenant.saturating_sub(p.dernier_vu.load(Ordering::Relaxed))
+                    >= ATTENTE_RAPPEL.as_secs()
+            }
+        })
     }
 
     pub(super) fn basculer_mode_tv(&mut self, ctx: &egui::Context) {

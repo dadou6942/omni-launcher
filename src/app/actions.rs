@@ -60,6 +60,7 @@ impl App {
             Action::ViderCache => self.vider_cache(),
             Action::Quitter => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Action::Lancer(id) => self.lancer(id, ctx),
+            Action::LancerQuandMeme(id) => self.lancer_sans_demander(id, ctx),
             Action::BasculerFavori(id) => self.basculer_favori(id),
             Action::ChangerExe(id) => self.choisir_autre_exe(id),
             Action::DebuterRenommage(id) => self.debuter_renommage(id),
@@ -427,8 +428,24 @@ impl App {
         });
     }
 
+    /// Le jeu a été lancé d'ici et sa partie n'est pas terminée.
+    pub(super) fn est_lance(&self, id: u64) -> bool {
+        self.parties.iter().any(|p| p.id == id)
+    }
+
     pub(super) fn lancer(&mut self, id: u64, ctx: &egui::Context) {
         // Un jeu vient de partir : une touche maintenue ne le relance pas.
+        if self.reduire_a.is_some() {
+            return;
+        }
+        if self.est_lance(id) {
+            self.dialogue = Some(Dialogue::DejaLance(id));
+            return;
+        }
+        self.lancer_sans_demander(id, ctx);
+    }
+
+    pub(super) fn lancer_sans_demander(&mut self, id: u64, ctx: &egui::Context) {
         if self.reduire_a.is_some() {
             return;
         }

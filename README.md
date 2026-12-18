@@ -68,6 +68,7 @@ Pour mettre à jour, remplacez l'ancien exécutable sans toucher au dossier `don
 | Changer de vue ou de tri | Menus à droite de la recherche |
 | Ouvrir une collection | Barre latérale, sous **Collections** |
 | Passer en plein écran | `F11`, ou **Start** sur la manette |
+| Ramener le launcher quand le jeu est fermé | **Guide**, ou **Select** + **Start** sur la manette |
 
 ### Raccourcis clavier
 

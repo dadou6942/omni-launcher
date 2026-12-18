@@ -200,6 +200,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - [~] Le fond s'immobilise après une minute sans entrée (clavier, souris, manette) et repart à la première
 - [x] Horloge et barre d'aide des boutons
 - [~] Mapping : A jouer, B retour, Y actions du jeu, X recherche, LB/RB catégories, LT/RT saut de lettre en lettre (ou de page en page hors du tri par nom), Start paramètres
+- [~] Jeu fermé, launcher en attente : Guide, ou Select et Start ensemble, le ramènent devant (inactif tant que le jeu tourne)
 - [x] Clavier virtuel
 - [~] Clavier virtuel : touche « 123 » pour les chiffres et symboles (@ # / \ : _ …), « abc » pour revenir
 - [x] Navigateur de dossiers interne pour scanner à la manette

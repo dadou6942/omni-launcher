@@ -585,7 +585,12 @@ impl App {
                             .size(theme::POLICE_VUE)
                             .family(theme::gras()),
                     );
-                    ui.label(RichText::new(resume_jeu(j)).size(16.0).color(p.fg_muted));
+                    let resume = if self.est_lance(j.id) {
+                        format!("Lancé\u{a0}· {}", resume_jeu(j))
+                    } else {
+                        resume_jeu(j)
+                    };
+                    ui.label(RichText::new(resume).size(16.0).color(p.fg_muted));
                     if j.statut != Statut::Aucun {
                         ui.label(RichText::new(j.statut.libelle()).color(couleur_statut(j.statut)));
                     }

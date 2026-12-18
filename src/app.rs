@@ -65,6 +65,9 @@ const POINT_DE_CONTROLE: Duration = Duration::from_secs(5 * 60);
 /// Délai entre le lancement d'un jeu et la réduction du launcher, le temps
 /// de lire la notification.
 const DELAI_REDUCTION: Duration = Duration::from_millis(1200);
+/// Depuis combien de temps un jeu n'est plus vu pour que la manette puisse
+/// rappeler le launcher (Guide, ou Select et Start).
+const ATTENTE_RAPPEL: Duration = Duration::from_secs(10);
 /// Proportions d'une jaquette : 600x900.
 const RATIO_JAQUETTE: f32 = 1.5;
 /// Longueur de l'aperçu des notes dans les infobulles.
@@ -149,6 +152,8 @@ enum Action {
     ViderCache,
     Quitter,
     Lancer(u64),
+    /// Après la question « déjà lancé ».
+    LancerQuandMeme(u64),
     BasculerFavori(u64),
     DebuterRenommage(u64),
     /// Choisir un autre exécutable pour un jeu.
@@ -192,6 +197,8 @@ enum Dialogue {
         raison: String,
     },
     Introuvable(u64),
+    /// Le jeu tourne déjà : le lancer de nouveau en ouvrirait une seconde copie.
+    DejaLance(u64),
     /// Jeu tiré au hasard, proposé avant d'être lancé.
     Hasard(u64),
     Historique(u64),

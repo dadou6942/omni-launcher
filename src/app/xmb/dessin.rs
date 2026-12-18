@@ -331,7 +331,10 @@ impl App {
     /// Ligne sous le nom d'un jeu : son résumé, précédé de « Sélectionné » s'il
     /// fait partie de la sélection.
     fn resume_xmb(&self, id: u64) -> String {
-        let resume = self.bib.jeu(id).map(resume_jeu).unwrap_or_default();
+        let mut resume = self.bib.jeu(id).map(resume_jeu).unwrap_or_default();
+        if self.est_lance(id) {
+            resume = format!("Lancé\u{a0}· {resume}");
+        }
         if self.selectionnes.contains(&id) {
             format!("Sélectionné\u{a0}· {resume}")
         } else {

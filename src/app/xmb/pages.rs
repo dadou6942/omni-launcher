@@ -148,6 +148,8 @@ pub(super) enum Interne {
     FermerDialogue,
     /// Lance le jeu tiré au hasard.
     JouerTirage(u64),
+    /// Lance un jeu qui tourne déjà, après la question.
+    LancerQuandMeme(u64),
     /// Ferme le jeu introuvable proposé et n'en propose plus d'autre.
     IntrouvablesPlusTard,
     ModeBureau,

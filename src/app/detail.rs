@@ -113,6 +113,8 @@ impl App {
         }
         if self.bib.manquants.contains(&id) {
             ui.label(RichText::new("Exécutable introuvable").color(p.danger));
+        } else if self.est_lance(id) {
+            ui.label(RichText::new("▶ Lancé").color(p.accent));
         }
         ui.add_space(theme::ESPACE_M);
 

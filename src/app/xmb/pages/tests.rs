@@ -355,3 +355,19 @@ fn la_palette_ouvre_l_historique_en_page_du_menu() {
     let page = app.xmb.pile.last().map(|n| n.page.clone());
     assert_eq!(page, Some(Page::Historique(1)));
 }
+
+#[test]
+fn la_question_jeu_deja_lance_propose_de_lancer_quand_meme_ou_d_annuler() {
+    let mut app = app_de_test("deja_lance_xmb", config_de_reference());
+    app.dialogue = Some(Dialogue::DejaLance(1));
+    let titres: Vec<String> = app
+        .elements_dialogue()
+        .into_iter()
+        .map(|e| e.titre)
+        .collect();
+    assert!(
+        titres.iter().any(|t| t == "Lancer quand même"),
+        "{titres:?}"
+    );
+    assert!(titres.iter().any(|t| t == "Annuler"), "{titres:?}");
+}

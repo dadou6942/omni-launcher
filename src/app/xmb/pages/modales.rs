@@ -146,6 +146,14 @@ impl App {
                     annuler,
                 ]
             }
+            Some(Dialogue::DejaLance(id)) => vec![
+                info(
+                    format!("«\u{a0}{}\u{a0}» tourne déjà", nom(*id)),
+                    "Le lancer de nouveau ouvrirait une seconde copie",
+                ),
+                interne("▶", "Lancer quand même", "", Interne::LancerQuandMeme(*id)),
+                annuler,
+            ],
             Some(Dialogue::Introuvable(id)) => vec![
                 info(
                     format!("«\u{a0}{}\u{a0}» est introuvable", nom(*id)),

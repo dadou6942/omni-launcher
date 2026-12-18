@@ -169,6 +169,8 @@ impl App {
         if let Some(x) = c.statut {
             if manquant {
                 colonne(x, "Introuvable", p.danger);
+            } else if self.est_lance(id) {
+                colonne(x, "▶ Lancé", p.accent);
             } else if jeu.statut != Statut::Aucun {
                 colonne(x, jeu.statut.libelle(), couleur_statut(jeu.statut));
             }

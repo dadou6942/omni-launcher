@@ -245,6 +245,8 @@ impl App {
             peintre.galley(zone_nom.left_top(), nom, p.fg);
             let (infos, couleur) = if manquant {
                 ("Introuvable".to_string(), p.danger)
+            } else if self.est_lance(id) {
+                ("▶ Lancé".to_string(), p.accent)
             } else {
                 (infos_tuile(&jeu), p.fg_muted)
             };

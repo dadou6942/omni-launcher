@@ -118,6 +118,30 @@ fn app_avec_partie(
 }
 
 #[test]
+fn lancer_un_jeu_deja_lance_demande_avant_de_le_rouvrir() {
+    let (mut app, _emetteur) = app_avec_partie("deja_lance", 600, Duration::ZERO);
+    let lancements = app.bib.jeu(1).unwrap().nb_lancements;
+    assert!(app.est_lance(1));
+    assert!(!app.est_lance(2));
+    app.lancer(1, &egui::Context::default());
+    assert!(matches!(app.dialogue, Some(Dialogue::DejaLance(1))));
+    assert_eq!(app.bib.jeu(1).unwrap().nb_lancements, lancements);
+    assert!(app.reduire_a.is_none(), "rien n'est parti");
+}
+
+#[test]
+fn le_rappel_du_launcher_n_est_permis_que_quand_le_jeu_ne_tourne_plus() {
+    // Vu il y a dix minutes : il est fermé, le launcher attend la fin de la partie.
+    let (app, _emetteur) = app_avec_partie("rappel_ferme", 600, Duration::ZERO);
+    assert!(app.rappel_permis());
+    // Vu à l'instant : le jeu tourne, la manette lui appartient.
+    let (app, _emetteur) = app_avec_partie("rappel_en_jeu", 0, Duration::ZERO);
+    assert!(!app.rappel_permis());
+    // Aucune partie : rien à rappeler.
+    assert!(!app_de_test("rappel_aucun", config_de_reference()).rappel_permis());
+}
+
+#[test]
 fn la_fermeture_du_launcher_compte_jusqu_au_dernier_releve_du_jeu() {
     // Le jeu s'est fermé il y a 5 minutes ; le launcher se ferme maintenant, avant
     // que la surveillance ait conclu : la durée s'arrête au dernier relevé.

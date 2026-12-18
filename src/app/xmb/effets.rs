@@ -124,6 +124,10 @@ impl App {
                 self.dialogue = None;
                 self.executer(Action::Lancer(id), ctx);
             }
+            Interne::LancerQuandMeme(id) => {
+                self.dialogue = None;
+                self.executer(Action::LancerQuandMeme(id), ctx);
+            }
             Interne::IntrouvablesPlusTard => self.reporter_introuvables(),
             Interne::ModeBureau => self.basculer_mode_tv(ctx),
         }
