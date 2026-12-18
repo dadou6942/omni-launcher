@@ -198,6 +198,51 @@ fn localiser_un_jeu_propose_de_reparer_ses_voisins_deplaces() {
 }
 
 #[test]
+fn un_clic_dans_les_statistiques_ouvre_la_fiche_du_jeu() {
+    let mut app = app_de_test("stats_fiche", config_de_reference());
+    let ctx = egui::Context::default();
+    app.vue = Vue::Statistiques;
+    app.section = Section::Favoris;
+    app.executer(Action::AllerAuJeu(2), &ctx);
+    assert_eq!(app.vue, Vue::Bibliotheque);
+    assert_eq!(app.selection, Some(2));
+    assert!(app.defiler_bureau);
+}
+
+#[test]
+fn vider_le_cache_dit_ce_qui_n_a_pas_pu_etre_efface() {
+    let mut app = app_de_test("cache_refus", config_de_reference());
+    let cache = app.bib.dossiers.cache.clone();
+    std::fs::create_dir_all(&cache).unwrap();
+    std::fs::write(cache.join("a.png"), b"x").unwrap();
+    app.vider_cache();
+    assert!(!cache.join("a.png").exists());
+    assert!(app.notification.as_ref().unwrap().texte.contains("vidé"));
+
+    // Un élément que `remove_file` ne peut pas retirer (ici un dossier) reste.
+    std::fs::create_dir_all(cache.join("verrou")).unwrap();
+    app.vider_cache();
+    let texte = app.notification.as_ref().unwrap().texte.clone();
+    assert!(!texte.contains("vidé"), "{texte}");
+    assert!(texte.contains("1 élément"), "{texte}");
+}
+
+#[test]
+fn un_dossier_illisible_au_scan_est_signale() {
+    let mut app = app_de_test("scan_illisible", config_de_reference());
+    let bilan = scan::Bilan {
+        illisibles: vec![PathBuf::from("D:/Jeux")],
+        ..Default::default()
+    };
+    app.signaler_problemes_de_scan(&bilan);
+    let texte = app.notification.as_ref().unwrap().texte.clone();
+    assert!(
+        texte.contains("illisible") && texte.contains("D:/Jeux"),
+        "{texte}"
+    );
+}
+
+#[test]
 fn le_rappel_du_launcher_n_est_permis_que_quand_le_jeu_ne_tourne_plus() {
     // Vu il y a dix minutes : il est fermé, le launcher attend la fin de la partie.
     let (app, _emetteur) = app_avec_partie("rappel_ferme", 600, Duration::ZERO);

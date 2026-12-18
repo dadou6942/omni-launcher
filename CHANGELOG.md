@@ -9,6 +9,9 @@ Points de priorité moyenne et basse du second audit (18 décembre 2026).
 - Supprimer un jeu : si la corbeille ne peut pas garder le dossier (disque sans corbeille, dossier plus gros qu'elle), la confirmation le dit et le bouton devient « Effacer définitivement ».
 - Jeu relocalisé : si d'autres jeux introuvables du même ancien dossier se trouvent au même endroit relatif du nouveau, le launcher propose de les réparer d'un coup.
 - Fiche d'un jeu jamais détecté : « Programme suivi » et « Dossier suivi » (menu du jeu, palette, menu plein écran) choisissent ce qui compte comme « le jeu tourne » ; « Suivi automatique » revient au réglage par défaut. Un champ facultatif « suivi » apparaît alors dans config.json.
+- Raccourcis .lnk : déposés ou choisis (bureau et plein écran), ils ajoutent le .exe qu'ils visent ; un raccourci sans .exe lisible est refusé avec un message.
+- Grille : filtre « Récents » (le dernier joué en tête), et la grille s'ouvre sur le dernier jeu joué.
+- Statistiques : un clic sur un jeu du classement ou de « Jamais lancés » ouvre sa fiche dans la bibliothèque.
 
 ### Modifié
 
@@ -16,6 +19,7 @@ Points de priorité moyenne et basse du second audit (18 décembre 2026).
 - Clavier virtuel : Retour demande avant de jeter un texte modifié (un second Retour abandonne, tout autre bouton continue).
 - Ajout d'un jeu (fichier, déposé ou revue d'un scan) : le jeu est sélectionné et amené à l'écran dans tous les modes, même si la section ou la recherche le cachait.
 - Récupération des images : si le nom du jeu ne donne rien, le nom de son dossier est essayé ; une image dont le titre ne ressemble pas au jeu est gardée mais signalée « À vérifier » dans le bilan.
+- Réglage de la taille des tuiles : valeur entière (« 140 px »), et le titre « Collections » de la barre latérale est discret quand il n'ouvre rien.
 
 ### Corrigé
 - Une partie non détectée ne ferme plus le launcher quand « Fermer le launcher à la fin de la partie » est coché : le message qui l'explique reste lisible.
@@ -26,6 +30,8 @@ Points de priorité moyenne et basse du second audit (18 décembre 2026).
 - Choisir une jaquette ou une bannière à la main ne fige plus l'interface : la lecture de l'image se fait dans un fil.
 - Un jeu retiré de la bibliothèque ne revient plus coché au prochain scan : il est rangé avec les fichiers ignorés (annuler le retrait ou le rajouter à la main l'en sort).
 - Un dossier scanné n'est retenu par « Rescanner » qu'une fois qu'un import en est issu : un scan sans import ne le mémorise plus.
+- Un dossier à scanner que le système refuse de lire est signalé (« Dossier illisible »), au lieu de passer pour « Aucun nouveau jeu trouvé ».
+- Vider le cache d'icônes dit combien d'éléments n'ont pas pu être effacés, au lieu d'annoncer un cache vidé.
 
 ## 3.1.0
 

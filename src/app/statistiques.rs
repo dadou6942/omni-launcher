@@ -6,7 +6,7 @@ const JOURS_ACTIVITE: usize = 14;
 const TOP: usize = 10;
 
 impl App {
-    pub(super) fn statistiques(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn statistiques(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         let p = theme::p();
         let jeux = &self.bib.config.jeux;
         let total = jeux
@@ -55,7 +55,10 @@ impl App {
                         let max = top.first().map(|t| t.1).unwrap_or(1);
                         for (id, temps) in &top {
                             let nom = jeux.iter().find(|j| j.id == *id).map(|j| j.nom.as_str()).unwrap_or("?");
-                            barre(ui, nom, *temps, max, total);
+                            let r = barre(ui, nom, *temps, max, total, true);
+                            if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                actions.push(Action::AllerAuJeu(*id));
+                            }
                         }
                     });
 
@@ -69,27 +72,33 @@ impl App {
                             );
                             let max = par_tag.first().map(|t| t.1).unwrap_or(1);
                             for (tag, temps) in &par_tag {
-                                barre(ui, tag, *temps, max, total);
+                                barre(ui, tag, *temps, max, total, false);
                             }
                         });
                     }
                 }
 
-                let jamais: Vec<&str> = jeux
+                let jamais: Vec<(u64, &str)> = jeux
                     .iter()
                     .filter(|j| j.nb_lancements == 0 && j.temps_jeu == 0)
-                    .map(|j| j.nom.as_str())
+                    .map(|j| (j.id, j.nom.as_str()))
                     .collect();
                 if !jamais.is_empty() {
                     carte(ui, &format!("Jamais lancés depuis le launcher ({})", jamais.len()), |ui| {
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
-                            for nom in jamais.iter().take(30) {
-                                ui.label(
-                                    RichText::new(format!(" {nom} "))
-                                        .background_color(p.bg_btn)
-                                        .color(p.fg),
+                            for (id, nom) in jamais.iter().take(30) {
+                                let pastille = ui.add(
+                                    egui::Label::new(
+                                        RichText::new(format!(" {nom} "))
+                                            .background_color(p.bg_btn)
+                                            .color(p.fg),
+                                    )
+                                    .sense(Sense::click()),
                                 );
+                                if pastille.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                    actions.push(Action::AllerAuJeu(*id));
+                                }
                             }
                             if jamais.len() > 30 {
                                 ui.label(RichText::new(format!("et {} autres", jamais.len() - 30)).color(p.fg_muted));
@@ -218,16 +227,35 @@ fn histogramme_jours(ui: &mut egui::Ui, jours: &[(chrono::NaiveDate, u64)]) {
 }
 
 /// Ligne de classement : libellé, barre proportionnelle, valeur.
-fn barre(ui: &mut egui::Ui, libelle: &str, valeur: u64, max: u64, total: u64) {
+/// Une ligne de classement. `cliquable` : la ligne répond au clic (fiche du jeu).
+fn barre(
+    ui: &mut egui::Ui,
+    libelle: &str,
+    valeur: u64,
+    max: u64,
+    total: u64,
+    cliquable: bool,
+) -> egui::Response {
     let p = theme::p();
     let largeur_libelle = 200.0;
     let largeur_valeur = 80.0;
     let hauteur = 22.0;
     let (rect, r) = ui.allocate_exact_size(
         Vec2::new(ui.available_width(), hauteur + 6.0),
-        Sense::hover(),
+        if cliquable {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
     );
     let peintre = ui.painter_at(rect);
+    if cliquable && r.hovered() {
+        peintre.rect_filled(
+            rect,
+            CornerRadius::same(theme::RAYON_M),
+            p.bg_btn.gamma_multiply(0.5),
+        );
+    }
 
     let galley = ui.painter().layout(
         libelle.to_string(),
@@ -284,11 +312,9 @@ fn barre(ui: &mut egui::Ui, libelle: &str, valeur: u64, max: u64, total: u64) {
         FontId::proportional(theme::POLICE_LISTE),
         p.fg_muted,
     );
-    if r.hovered() {
-        let part = valeur as f64 / total.max(1) as f64 * 100.0;
-        r.on_hover_text(format!(
-            "{libelle}\u{a0}: {} ({part:.0} % du temps total)",
-            stats::duree(valeur)
-        ));
-    }
+    let part = valeur as f64 / total.max(1) as f64 * 100.0;
+    r.on_hover_text(format!(
+        "{libelle}\u{a0}: {} ({part:.0} % du temps total)",
+        stats::duree(valeur)
+    ))
 }

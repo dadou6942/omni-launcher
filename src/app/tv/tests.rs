@@ -12,6 +12,7 @@ fn filtres_et_ordre_des_jeux_en_grille() {
         [
             "Tous",
             "Favoris",
+            "Recents",
             "Statut(AJouer)",
             "Statut(EnCours)",
             "Statut(Termine)",
@@ -21,9 +22,10 @@ fn filtres_et_ordre_des_jeux_en_grille() {
     );
     // Favoris en tête, puis les autres, chacun trié par nom. Un filtre
     // hors limites retombe sur « Tous ».
-    let attendus: [&[u64]; 8] = [
+    let attendus: [&[u64]; 9] = [
         &[1, 4, 2, 3],
         &[1, 4],
+        &[1, 2],
         &[3],
         &[1],
         &[2],
@@ -39,6 +41,21 @@ fn filtres_et_ordre_des_jeux_en_grille() {
             .unwrap_or(FiltreTv::Tag("Disparu".into()));
         assert_eq!(app.ids_tv(), *attendu, "filtre {i}");
     }
+}
+
+#[test]
+fn la_grille_s_ouvre_sur_le_dernier_jeu_joue() {
+    let mut app = app_de_test("tv_dernier", config_de_reference());
+    let ids = app.ids_tv();
+    assert_eq!(app.selection_par_defaut(&ids), Some(1), "joué à 9000");
+    app.bib.config.jeu_mut(3).unwrap().dernier_lancement = Some(20_000);
+    assert_eq!(app.selection_par_defaut(&ids), Some(3));
+    // Rien n'a jamais été lancé : le premier de la liste.
+    for j in &mut app.bib.config.jeux {
+        j.dernier_lancement = None;
+    }
+    assert_eq!(app.selection_par_defaut(&ids), ids.first().copied());
+    assert_eq!(app.selection_par_defaut(&[]), None);
 }
 
 #[test]

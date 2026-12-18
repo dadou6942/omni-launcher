@@ -113,6 +113,8 @@ enum Parametre {
 enum Action {
     Selectionner(u64),
     FermerDetail,
+    /// Ouvre la fiche d'un jeu dans la bibliothèque (clic dans les statistiques).
+    AllerAuJeu(u64),
     AllerSection(Section),
     Ouvrir(Vue),
     Ajouter,
@@ -725,7 +727,7 @@ impl eframe::App for App {
                 .show(ui, |ui| match self.vue {
                     Vue::Bibliotheque => self.bibliotheque(ui, &mut actions),
                     Vue::Parametres => self.parametres(ui),
-                    Vue::Statistiques => self.statistiques(ui),
+                    Vue::Statistiques => self.statistiques(ui, &mut actions),
                 });
         }
 

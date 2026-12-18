@@ -145,8 +145,9 @@ pub fn noter<T, E: Display>(contexte: &str, resultat: Result<T, E>) -> Result<T,
 
 /// Supprime un fichier dont l'absence ne gêne personne : un fichier déjà parti
 /// est normal, toute autre erreur (verrou, droits) est notée au journal.
-pub fn supprimer_fichier(chemin: &Path) {
-    let _ = noter_suppression(chemin);
+/// Renvoie `false` quand le fichier est resté, pour que l'appelant puisse le dire.
+pub fn supprimer_fichier(chemin: &Path) -> bool {
+    noter_suppression(chemin).is_ok()
 }
 
 fn noter_suppression(chemin: &Path) -> std::io::Result<()> {

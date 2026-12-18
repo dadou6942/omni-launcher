@@ -65,6 +65,8 @@ enum FiltreTv {
     #[default]
     Tous,
     Favoris,
+    /// Les jeux déjà lancés, le dernier joué en tête.
+    Recents,
     Statut(Statut),
     Tag(String),
 }
@@ -74,6 +76,7 @@ impl FiltreTv {
         match self {
             FiltreTv::Tous => "Tous".into(),
             FiltreTv::Favoris => "⭐ Favoris".into(),
+            FiltreTv::Recents => "🕑 Récents".into(),
             FiltreTv::Statut(s) => s.libelle().into(),
             FiltreTv::Tag(t) => t.clone(),
         }
@@ -112,7 +115,7 @@ impl App {
     fn filtres_tv(&self) -> Vec<FiltreTv> {
         #[cfg(test)]
         CALCULS_FILTRES.with(|c| c.set(c.get() + 1));
-        let mut f = vec![FiltreTv::Tous, FiltreTv::Favoris];
+        let mut f = vec![FiltreTv::Tous, FiltreTv::Favoris, FiltreTv::Recents];
         f.extend(
             self.bib
                 .config
@@ -149,9 +152,11 @@ impl App {
     }
 
     fn ids_du_filtre(&self, filtre: FiltreTv) -> Vec<u64> {
+        let recents = filtre == FiltreTv::Recents;
         let (section, statut) = match filtre {
             FiltreTv::Tous => (Section::Tout, None),
             FiltreTv::Favoris => (Section::Favoris, None),
+            FiltreTv::Recents => (Section::Recents, None),
             FiltreTv::Statut(s) => (Section::Tout, Some(s)),
             FiltreTv::Tag(t) => (Section::Collection(t), None),
         };
@@ -160,8 +165,22 @@ impl App {
             recherche: "",
             statut,
         });
+        // « Récents » reste dans l'ordre des parties, favoris ou non.
+        if recents {
+            return ids;
+        }
         let (fav, autres) = self.bib.separer_favoris(&ids);
         fav.into_iter().chain(autres).collect()
+    }
+
+    /// Jeu sur lequel la grille se pose : le dernier joué parmi ceux affichés,
+    /// sinon le premier.
+    fn selection_par_defaut(&self, ids: &[u64]) -> Option<u64> {
+        ids.iter()
+            .filter_map(|&id| Some((id, self.bib.jeu(id)?.dernier_lancement?)))
+            .max_by_key(|&(_, quand)| quand)
+            .map(|(id, _)| id)
+            .or_else(|| ids.first().copied())
     }
 
     /// Traduit le clavier en commandes de manette.
@@ -339,7 +358,8 @@ impl App {
         self.tv.filtre = self.filtre_parmi(&filtres);
         let ids = self.ids_du_filtre(self.tv.filtre.clone());
         if self.tv.selection.is_none_or(|s| !ids.contains(&s)) {
-            self.tv.selection = ids.first().copied();
+            self.tv.selection = self.selection_par_defaut(&ids);
+            self.tv.defiler = true;
         }
 
         egui::Panel::top("tv_haut")

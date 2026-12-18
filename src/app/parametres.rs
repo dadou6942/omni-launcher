@@ -3,6 +3,26 @@
 
 use super::*;
 
+/// « 140 px », sans décimale : le curseur avance de 5 en 5.
+fn texte_taille(valeur: f64) -> String {
+    format!("{} px", valeur.round() as i32)
+}
+
+/// Valeur tapée dans le curseur, avec ou sans « px ».
+fn lire_taille(texte: &str) -> Option<f64> {
+    texte.trim().trim_end_matches("px").trim().parse().ok()
+}
+
+#[cfg(test)]
+#[test]
+fn la_taille_des_tuiles_s_affiche_en_nombre_entier() {
+    assert_eq!(texte_taille(140.0), "140 px");
+    assert_eq!(texte_taille(139.99999), "140 px");
+    assert_eq!(lire_taille("150 px"), Some(150.0));
+    assert_eq!(lire_taille(" 120 "), Some(120.0));
+    assert_eq!(lire_taille("abc"), None);
+}
+
 impl App {
     pub(super) fn parametres(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
@@ -59,7 +79,8 @@ impl App {
                     TAILLE_TUILE_MIN..=TAILLE_TUILE_MAX,
                 )
                 .step_by(5.0)
-                .suffix(" px"),
+                .custom_formatter(|v, _| texte_taille(v))
+                .custom_parser(lire_taille),
             );
             if r.changed() {
                 self.sauvegarde_differee = true;

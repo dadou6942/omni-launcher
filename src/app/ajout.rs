@@ -54,13 +54,24 @@ impl App {
         format!(" Pour corriger son nom\u{a0}: {options}, puis Renommer.")
     }
 
+    /// Ajoute des fichiers choisis : exécutables ou raccourcis qui y mènent.
+    pub(super) fn ajouter_fichiers(&mut self, fichiers: Vec<PathBuf>, ctx: &egui::Context) {
+        let (exes, refuses) = super::entrees::resoudre_executables(fichiers);
+        if !refuses.is_empty() {
+            self.notifier_erreur(super::entrees::message_de_refus(&refuses));
+        }
+        if !exes.is_empty() {
+            self.ajouter_exes(exes, ctx);
+        }
+    }
+
     pub(super) fn choisir_exe(&mut self, ctx: &egui::Context) {
         if let Some(fichiers) = rfd::FileDialog::new()
-            .set_title("Sélectionnez le ou les exécutables")
-            .add_filter("Exécutables", &["exe"])
+            .set_title("Sélectionnez le ou les exécutables (ou leurs raccourcis)")
+            .add_filter("Exécutables et raccourcis", &["exe", "lnk"])
             .pick_files()
         {
-            self.ajouter_exes(fichiers, ctx);
+            self.ajouter_fichiers(fichiers, ctx);
         }
     }
 
@@ -157,21 +168,51 @@ impl App {
             if annule {
                 self.notifier("Scan annulé.");
             } else {
-                self.presenter_scan(bilan.candidats);
-                self.signaler_absents(&bilan.absents);
+                let scan::Bilan {
+                    candidats,
+                    absents,
+                    illisibles,
+                } = bilan;
+                self.presenter_scan(candidats);
+                self.signaler_problemes_de_scan(&scan::Bilan {
+                    absents,
+                    illisibles,
+                    ..Default::default()
+                });
             }
         }
     }
 
-    /// Un disque débranché ne doit pas passer pour un dossier sans nouveauté.
-    fn signaler_absents(&mut self, absents: &[PathBuf]) {
-        if absents.is_empty() {
-            return;
+    /// Un disque débranché ou un dossier refusé ne doit pas passer pour un
+    /// dossier sans nouveauté.
+    pub(super) fn signaler_problemes_de_scan(&mut self, bilan: &scan::Bilan) {
+        let liste = |dossiers: &[PathBuf]| {
+            let noms: Vec<String> = dossiers.iter().map(|d| d.display().to_string()).collect();
+            noms.join(", ")
+        };
+        let mut phrases = Vec::new();
+        if !bilan.absents.is_empty() {
+            let titre = crate::texte::mot(
+                bilan.absents.len(),
+                "Dossier introuvable",
+                "Dossiers introuvables",
+            );
+            phrases.push(format!("{titre}\u{a0}: {}.", liste(&bilan.absents)));
         }
-        let noms: Vec<String> = absents.iter().map(|d| d.display().to_string()).collect();
-        let dossiers =
-            crate::texte::mot(noms.len(), "Dossier introuvable", "Dossiers introuvables");
-        self.notifier_erreur(format!("{dossiers}\u{a0}: {}.", noms.join(", ")));
+        if !bilan.illisibles.is_empty() {
+            let titre = crate::texte::mot(
+                bilan.illisibles.len(),
+                "Dossier illisible",
+                "Dossiers illisibles",
+            );
+            phrases.push(format!(
+                "{titre} (droits ou disque en erreur)\u{a0}: {}.",
+                liste(&bilan.illisibles)
+            ));
+        }
+        if !phrases.is_empty() {
+            self.notifier_erreur(phrases.join(" "));
+        }
     }
 
     /// Ouvre la revue s'il y a du nouveau. Sinon un message le dit, et mène aux

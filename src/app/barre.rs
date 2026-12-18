@@ -78,7 +78,12 @@ fn entree(
     } else if reponse.hovered() && cliquable {
         peintre.rect_filled(rect, arrondi, p.bg_btn);
     }
-    let couleur = if actif { p.accent } else { p.fg };
+    let couleur = match (actif, cliquable) {
+        (true, _) => p.accent,
+        (false, true) => p.fg,
+        // Titre de la liste qui suit : discret, il n'ouvre rien.
+        (false, false) => p.fg_muted,
+    };
     if replie {
         let court = libelle_court(libelle);
         let decalage = if court.is_empty() { 0.0 } else { DECALAGE_RAIL };

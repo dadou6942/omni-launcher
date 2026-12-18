@@ -441,6 +441,8 @@ pub struct Bilan {
     pub candidats: Vec<Candidat>,
     /// Dossiers introuvables : disque débranché, dossier déplacé.
     pub absents: Vec<PathBuf>,
+    /// Dossiers présents que le système refuse de lire (droits, disque en erreur).
+    pub illisibles: Vec<PathBuf>,
 }
 
 /// Scanne plusieurs dossiers à la suite. Un exécutable commun à deux d'entre
@@ -458,6 +460,14 @@ pub fn scanner_tous(
     for (i, racine) in racines.iter().enumerate() {
         if !racine.is_dir() {
             bilan.absents.push(racine.clone());
+            continue;
+        }
+        if let Err(e) = std::fs::read_dir(racine) {
+            journal::erreur(
+                "Lecture du dossier à scanner",
+                format!("{} : {e}", racine.display()),
+            );
+            bilan.illisibles.push(racine.clone());
             continue;
         }
         let avancer = |fait: usize, total: usize, nom: &str| {

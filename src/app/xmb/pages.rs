@@ -31,7 +31,8 @@ pub(super) enum But {
 impl But {
     pub(super) fn extensions(&self) -> &'static [&'static str] {
         match self {
-            But::Ajouter | But::Localiser(_) | But::SuiviProgramme(_) => &["exe"],
+            But::Ajouter => &["exe", "lnk"],
+            But::Localiser(_) | But::SuiviProgramme(_) => &["exe"],
             But::Icone(_) => &["png", "jpg", "jpeg", "ico", "bmp", "webp"],
             But::Image(..) => &["png", "jpg", "jpeg", "webp"],
             But::Importer => &["json"],

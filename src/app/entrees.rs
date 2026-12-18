@@ -233,8 +233,7 @@ impl App {
         }
         let (mut dossiers, fichiers): (Vec<PathBuf>, Vec<PathBuf>) =
             deposes.into_iter().partition(|p| p.is_dir());
-        let (exes, mut refuses): (Vec<PathBuf>, Vec<PathBuf>) =
-            fichiers.into_iter().partition(|p| a_l_extension(p, "exe"));
+        let (exes, mut refuses) = resoudre_executables(fichiers);
         if dossiers.len() > 1 {
             refuses.extend(dossiers.split_off(1));
         }
@@ -287,8 +286,21 @@ fn a_l_extension(chemin: &std::path::Path, voulue: &str) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case(voulue))
 }
 
+/// Sépare les fichiers en exécutables (un `.lnk` donne celui qu'il vise) et
+/// en fichiers refusés.
+pub(super) fn resoudre_executables(fichiers: Vec<PathBuf>) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let (mut exes, mut refuses) = (Vec::new(), Vec::new());
+    for fichier in fichiers {
+        match crate::raccourci::executable_de(&fichier) {
+            Some(exe) => exes.push(exe),
+            None => refuses.push(fichier),
+        }
+    }
+    (exes, refuses)
+}
+
 /// Dit ce qui, dans un dépôt, n'a pas été pris, et quoi déposer à la place.
-fn message_de_refus(refuses: &[PathBuf]) -> String {
+pub(super) fn message_de_refus(refuses: &[PathBuf]) -> String {
     const NOMS_AFFICHES: usize = 3;
     let mut noms: Vec<String> = refuses
         .iter()
@@ -306,7 +318,7 @@ fn message_de_refus(refuses: &[PathBuf]) -> String {
     }
     let est_raccourci = |p: &PathBuf| a_l_extension(p, "lnk") || a_l_extension(p, "url");
     let conseil = if refuses.iter().any(est_raccourci) {
-        "un raccourci ne suffit pas, déposez le fichier .exe du jeu"
+        "ce raccourci ne mène pas à un .exe lisible, déposez le fichier .exe du jeu"
     } else if refuses.iter().any(|p| p.is_dir()) {
         "déposez un dossier à la fois"
     } else {
@@ -495,6 +507,27 @@ mod tests {
         app.dialogue = None;
         app.deposer(vec![exe], &egui::Context::default());
         assert_eq!(app.bib.config.jeux.len(), avant + 1);
+    }
+
+    #[test]
+    fn un_raccourci_depose_ajoute_le_jeu_vise() {
+        let mut app = app_de_test("depot_lnk", config_de_reference());
+        let ctx = egui::Context::default();
+        let racine = app.bib.dossiers.racine.clone();
+        std::fs::create_dir_all(&racine).unwrap();
+        std::fs::write(racine.join("vrai.exe"), b"").unwrap();
+        let lnk = racine.join("Mon jeu.lnk");
+        let base = racine.to_string_lossy().into_owned();
+        std::fs::write(
+            &lnk,
+            crate::raccourci::fabriquer(&base, "\\vrai.exe", true, false),
+        )
+        .unwrap();
+
+        app.deposer(vec![lnk], &ctx);
+        let jeu = app.bib.config.jeux.last().unwrap();
+        assert_eq!(jeu.exe, racine.join("vrai.exe"));
+        assert_eq!(jeu.nom, "vrai", "le nom vient de l'exécutable visé");
     }
 
     #[test]

@@ -13,6 +13,7 @@ impl App {
                 self.selectionnes.clear();
             }
             Action::FermerDetail => self.selection = None,
+            Action::AllerAuJeu(id) => self.aller_au_jeu(id),
             Action::AllerSection(section) => self.aller_section(section),
             Action::Ouvrir(vue) => self.ouvrir_vue(vue),
             Action::Ajouter => self.choisir_exe(ctx),
@@ -740,13 +741,23 @@ impl App {
     }
 
     pub(super) fn vider_cache(&mut self) {
+        let mut restes = 0;
         if let Ok(entrees) = std::fs::read_dir(&self.bib.dossiers.cache) {
             for e in entrees.flatten() {
-                journal::supprimer_fichier(&e.path());
+                if !journal::supprimer_fichier(&e.path()) {
+                    restes += 1;
+                }
             }
         }
         self.icones.tout_invalider();
-        self.notifier("Cache d'icônes vidé, les icônes vont être ré-extraites.");
+        if restes == 0 {
+            self.notifier("Cache d'icônes vidé, les icônes vont être ré-extraites.");
+        } else {
+            self.notifier_erreur(format!(
+                "Cache d'icônes : {restes} {} n'a pas pu être effacé (voir le journal).",
+                crate::texte::mot(restes, "élément", "éléments")
+            ));
+        }
     }
 
     /// Permet de pointer vers le nouvel emplacement d'un jeu déplacé.

@@ -15,6 +15,7 @@ mod maj;
 mod manette;
 mod partie;
 mod platform;
+mod raccourci;
 mod reseau;
 mod sauvegarde;
 mod scan;
