@@ -607,6 +607,13 @@ impl Bibliotheque {
         if partage {
             return Err("D'autres jeux de la bibliothèque se trouvent dans ce dossier.".into());
         }
+        // Des jeux que la bibliothèque ne connaît pas partent aussi avec lui.
+        if cible.is_dir() && scan::contient_plusieurs_jeux(&cible) {
+            return Err(
+                "Ce dossier réunit plusieurs jeux : les envoyer tous à la corbeille serait une erreur. Supprimez-le à la main si c'est bien ce que vous voulez."
+                    .into(),
+            );
+        }
         Ok(cible)
     }
 
@@ -1386,6 +1393,24 @@ mod tests {
         let jeu = b.jeu(1).unwrap().clone();
         let erreur = b.verifier_suppression(&jeu).unwrap_err();
         assert!(erreur.contains("D'autres jeux"), "{erreur}");
+    }
+
+    #[test]
+    fn suppression_refusee_pour_un_dossier_qui_contient_d_autres_jeux_non_importes() {
+        // Jeu importé avant la correction du scan : son dossier est celui de
+        // toute la collection, dont les autres jeux ne sont pas dans la bibliothèque.
+        let mut b = bib_test("collection_entiere", &[("A", Statut::Aucun, false, None)]);
+        let coll = b.dossiers.racine.join("Collection");
+        for rel in ["Lancer.exe", "Jeu A/a.exe", "Jeu B/b.exe"] {
+            let p = coll.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, vec![0u8; 2000]).unwrap();
+        }
+        b.config.jeux[0].exe = coll.join("Lancer.exe");
+        b.config.jeux[0].cible_suppression = Some(coll);
+        let jeu = b.jeu(1).unwrap().clone();
+        let erreur = b.verifier_suppression(&jeu).unwrap_err();
+        assert!(erreur.contains("plusieurs jeux"), "{erreur}");
     }
 
     #[test]

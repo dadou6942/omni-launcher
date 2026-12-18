@@ -61,6 +61,7 @@ Optimisation interne, puis les points retenus de l'audit d'usage du 16 décembre
 - Échap dans un champ (recherche, renommage) ne ferme plus aussi la fiche du jeu.
 - Le tri par nom range les noms accentués avec leur lettre : « Élan » parmi les E, et non plus après Z.
 - Les collections accentuées se rangent aussi avec leur lettre : « Énigmes » parmi les E, et non plus après Z.
+- Un exécutable posé à côté de sous-dossiers de jeux ne reçoit plus le dossier entier comme dossier à supprimer, et un dossier qui réunit plusieurs jeux ne part plus à la corbeille d'un coup.
 
 ### Ajouté
 

@@ -15,6 +15,8 @@ use walkdir::WalkDir;
 /// place à un dossier de collection (`collection/1234/Jeu/Jeu/jeu.exe`).
 const PROFONDEUR_MAX: usize = 8;
 const ENTREES_MAX_PAR_JEU: usize = 200_000;
+/// Entrées parcourues pour savoir si un dossier réunit plusieurs jeux.
+const ENTREES_MAX_SONDAGE: usize = 20_000;
 /// Groupe des exe posés directement dans le dossier scanné.
 const GROUPE_ISOLES: &str = "(fichiers isolés)";
 
@@ -407,7 +409,12 @@ pub fn scanner(
         ignores.extend(exes_du_dossier.ignores);
         for (prefixe, exes) in regrouper(exes_du_dossier.utiles, 0) {
             let dossier_jeu = chemin.join(&prefixe);
-            let dossier_nom = dossier_du_nom(&chemin, &prefixe, &exes);
+            // Un exe isolé n'a pas de dossier : il se nomme d'après son fichier.
+            let dossier_nom = if dossier_jeu.is_file() {
+                dossier_jeu.with_extension("")
+            } else {
+                dossier_du_nom(&chemin, &prefixe, &exes)
+            };
             ajouter_jeu(
                 &mut resultats,
                 &chemin,
@@ -497,6 +504,10 @@ struct ExesDuDossier {
 /// parcours s'arrête dès que `annule` est levé : un gros dossier ne retient
 /// pas l'annulation jusqu'à la fin de son exploration.
 fn lister_exes(dossier: &Path, annule: &AtomicBool) -> ExesDuDossier {
+    lister_exes_jusqua(dossier, annule, ENTREES_MAX_PAR_JEU)
+}
+
+fn lister_exes_jusqua(dossier: &Path, annule: &AtomicBool, limite: usize) -> ExesDuDossier {
     let mut exes = ExesDuDossier::default();
     let parcours = WalkDir::new(dossier)
         .max_depth(PROFONDEUR_MAX)
@@ -506,7 +517,7 @@ fn lister_exes(dossier: &Path, annule: &AtomicBool) -> ExesDuDossier {
                 && e.depth() > 0
                 && est_dossier_parasite(&e.file_name().to_string_lossy()))
         })
-        .take(ENTREES_MAX_PAR_JEU)
+        .take(limite)
         .take_while(|_| !annule.load(Ordering::Relaxed))
         .filter_map(Result::ok)
         .filter(|e| e.file_type().is_file() && est_exe(e.path()));
@@ -534,36 +545,53 @@ fn prefixe(p: &Path, niveau: usize) -> PathBuf {
 /// Répartit les exe (relatifs au dossier scanné) entre les jeux. Renvoie, pour
 /// chaque jeu, son dossier (relatif) et ses exe.
 ///
-/// Un dossier est une collection de jeux s'il ne contient aucun exe
-/// directement et qu'au moins deux de ses sous-dossiers non techniques en
-/// contiennent : chacun de ces sous-dossiers est alors examiné à son tour.
+/// Un dossier est une collection de jeux quand au moins deux de ses
+/// sous-dossiers non techniques contiennent des exe : chacun est alors examiné
+/// à son tour. Un exe posé à côté d'eux, à la racine de la collection, est un
+/// jeu à part : il ne reçoit pas le dossier entier, que la suppression
+/// enverrait à la corbeille avec les autres jeux. Il est rendu sous la forme
+/// `(son chemin, [lui])`.
 fn regrouper(exes: Vec<(PathBuf, u64)>, niveau: usize) -> Vec<(PathBuf, Vec<(PathBuf, u64)>)> {
     let Some((premier, _)) = exes.first() else {
         return Vec::new();
     };
     let ici = prefixe(premier, niveau);
-    let exe_direct = exes
-        .iter()
-        .any(|(p, _)| p.components().count() == niveau + 1);
-    if exe_direct {
-        return vec![(ici, exes)];
-    }
-    let mut groupes: BTreeMap<String, Vec<(PathBuf, u64)>> = BTreeMap::new();
-    for e in exes {
-        let cle = composant(&e.0, niveau).unwrap_or_default().to_lowercase();
-        groupes.entry(cle).or_default().push(e);
-    }
+    let (directs, autres): (Vec<_>, Vec<_>) = exes
+        .into_iter()
+        .partition(|(p, _)| p.components().count() == niveau + 1);
+    let groupes = par_sous_dossier(autres, niveau);
     let jeux_distincts = groupes
         .keys()
         .filter(|n| !DOSSIERS_TECHNIQUES.contains(&n.as_str()))
         .count();
     if jeux_distincts < 2 {
-        return vec![(ici, groupes.into_values().flatten().collect())];
+        let tout = directs.into_iter().chain(groupes.into_values().flatten());
+        return vec![(ici, tout.collect())];
+    }
+    let isoles = directs.into_iter().map(|e| (e.0.clone(), vec![e]));
+    let sous_jeux = groupes.into_values().flat_map(|g| regrouper(g, niveau + 1));
+    isoles.chain(sous_jeux).collect()
+}
+
+/// Les exe rangés par sous-dossier du niveau `niveau`, sans la casse.
+fn par_sous_dossier(
+    exes: Vec<(PathBuf, u64)>,
+    niveau: usize,
+) -> BTreeMap<String, Vec<(PathBuf, u64)>> {
+    let mut groupes: BTreeMap<String, Vec<(PathBuf, u64)>> = BTreeMap::new();
+    for e in exes {
+        let cle = composant(&e.0, niveau).unwrap_or_default().to_lowercase();
+        groupes.entry(cle).or_default().push(e);
     }
     groupes
-        .into_values()
-        .flat_map(|g| regrouper(g, niveau + 1))
-        .collect()
+}
+
+/// `true` si `dossier` réunit plusieurs jeux : le supprimer en emporterait
+/// plus d'un. Le parcours est borné, pour ne pas peser quand on l'appelle au
+/// moment où l'on demande la suppression.
+pub fn contient_plusieurs_jeux(dossier: &Path) -> bool {
+    let exes = lister_exes_jusqua(dossier, &AtomicBool::new(false), ENTREES_MAX_SONDAGE);
+    regrouper(exes.utiles, 0).len() >= 2
 }
 
 /// Dossier qui donne son nom au jeu. Un dossier sans lettre (`5288`, numéro
@@ -1052,5 +1080,52 @@ mod tests {
         );
         assert_eq!(avancees.last(), Some(&1.0));
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn un_exe_a_cote_de_sous_jeux_ne_donne_pas_le_dossier_entier() {
+        let base = std::env::temp_dir().join(format!("omni_isole_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        creer(&base, "Collection/Lancer.exe", 2000);
+        creer(&base, "Collection/Jeu A/a.exe", 2000);
+        creer(&base, "Collection/Jeu B/b.exe", 2000);
+        let annule = AtomicBool::new(false);
+        let r = scanner(&base, |_| false, |_, _, _| {}, &annule);
+        let coll = base.join("Collection");
+        let cible = |fichier: &str| {
+            r.iter()
+                .find(|c| c.exe.ends_with(fichier))
+                .unwrap_or_else(|| panic!("{fichier} absent : {r:?}"))
+                .cible_suppression
+                .clone()
+        };
+        assert_eq!(cible("Lancer.exe"), coll.join("Lancer.exe"));
+        assert_eq!(cible("a.exe"), coll.join("Jeu A"));
+        assert_eq!(cible("b.exe"), coll.join("Jeu B"));
+        assert!(r.iter().all(|c| c.cible_suppression != coll), "{r:?}");
+        assert!(
+            r.iter().all(|c| c.coche),
+            "chacun est un jeu à part : {r:?}"
+        );
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn un_dossier_de_plusieurs_jeux_est_reconnu_a_la_suppression() {
+        let base = std::env::temp_dir().join(format!("omni_plusieurs_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        creer(&base, "Collection/Lancer.exe", 2000);
+        creer(&base, "Collection/Jeu A/a.exe", 2000);
+        creer(&base, "Collection/Jeu B/b.exe", 2000);
+        creer(&base, "Seul/seul.exe", 2000);
+        creer(&base, "Seul/bin/x64/seul.exe", 2000);
+        creer(&base, "Seul/launcher/l.exe", 2000);
+        creer(&base, "Pack/Jeu C/c.exe", 2000);
+        creer(&base, "Pack/Jeu D/d.exe", 2000);
+        assert!(contient_plusieurs_jeux(&base.join("Collection")));
+        assert!(contient_plusieurs_jeux(&base.join("Pack")));
+        assert!(!contient_plusieurs_jeux(&base.join("Seul")));
+        assert!(!contient_plusieurs_jeux(&base.join("absent")));
+        let _ = fs::remove_dir_all(&base);
     }
 }
