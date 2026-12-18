@@ -1638,10 +1638,19 @@ mod tests {
         }
     }
 
+    /// Les tests ne doivent jamais faire apparaître une console au premier plan.
+    #[cfg(windows)]
+    fn sans_fenetre(mut commande: std::process::Command) -> std::process::Command {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        commande.creation_flags(CREATE_NO_WINDOW);
+        commande
+    }
+
     /// Crée une jonction Windows `lien` vers `cible` (sans privilège particulier).
     #[cfg(windows)]
     fn creer_jonction(lien: &Path, cible: &Path) {
-        let sortie = std::process::Command::new("cmd")
+        let sortie = sans_fenetre(std::process::Command::new("cmd"))
             .args(["/C", "mklink", "/J"])
             .arg(lien)
             .arg(cible)
@@ -1653,7 +1662,7 @@ mod tests {
     /// Forme courte (8.3) d'un chemin existant, ou `None` si le volume n'en a pas.
     #[cfg(windows)]
     fn forme_courte(chemin: &Path) -> Option<PathBuf> {
-        let sortie = std::process::Command::new("cmd")
+        let sortie = sans_fenetre(std::process::Command::new("cmd"))
             .args(["/C", "for", "%I", "in"])
             .arg(format!("(\"{}\")", chemin.display()))
             .args(["do", "@echo", "%~sI"])
