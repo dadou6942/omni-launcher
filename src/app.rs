@@ -362,6 +362,9 @@ pub struct App {
     revue: Option<Revue>,
     /// Fichiers écartés par le dernier scan, quand il n'a rien trouvé d'autre de neuf.
     scan_ignores: Vec<Candidat>,
+    /// Dossier choisi pour un scan : « Rescanner » ne le retient qu'une fois
+    /// qu'un import en est issu.
+    dossier_a_retenir: Option<PathBuf>,
     notification: Option<Notification>,
     /// Une erreur a été notifiée pendant l'image en cours.
     erreur_du_tour: bool,
@@ -504,6 +507,7 @@ impl App {
             scan: None,
             revue: None,
             scan_ignores: Vec::new(),
+            dossier_a_retenir: None,
             notification: None,
             erreur_du_tour: false,
             suppressions: Vec::new(),

@@ -14,6 +14,8 @@ Points de priorité moyenne et basse du second audit (18 décembre 2026).
 
 - Grille : Y (F au clavier) ouvre les actions du jeu, comme au menu XMB, au lieu de basculer le favori ; le favori s'y règle depuis cette page.
 - Clavier virtuel : Retour demande avant de jeter un texte modifié (un second Retour abandonne, tout autre bouton continue).
+- Ajout d'un jeu (fichier, déposé ou revue d'un scan) : le jeu est sélectionné et amené à l'écran dans tous les modes, même si la section ou la recherche le cachait.
+- Récupération des images : si le nom du jeu ne donne rien, le nom de son dossier est essayé ; une image dont le titre ne ressemble pas au jeu est gardée mais signalée « À vérifier » dans le bilan.
 
 ### Corrigé
 - Une partie non détectée ne ferme plus le launcher quand « Fermer le launcher à la fin de la partie » est coché : le message qui l'explique reste lisible.
@@ -22,6 +24,8 @@ Points de priorité moyenne et basse du second audit (18 décembre 2026).
 - Importer ou restaurer une bibliothèque est refusé pendant une partie (le temps de jeu serait allé à un autre jeu), et un échec de la copie de sécurité n'est plus suivi de « Bibliothèque importée ».
 - Fermer le launcher attend jusqu'à 3 secondes la réparation des dossiers de collections d'une ancienne configuration, au lieu de la perdre.
 - Choisir une jaquette ou une bannière à la main ne fige plus l'interface : la lecture de l'image se fait dans un fil.
+- Un jeu retiré de la bibliothèque ne revient plus coché au prochain scan : il est rangé avec les fichiers ignorés (annuler le retrait ou le rajouter à la main l'en sort).
+- Un dossier scanné n'est retenu par « Rescanner » qu'une fois qu'un import en est issu : un scan sans import ne le mémorise plus.
 
 ## 3.1.0
 

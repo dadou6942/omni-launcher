@@ -87,6 +87,8 @@ pub const LARGEUR_PROGRESSION: f32 = 420.0;
 pub const LARGEUR_CARTE_LOT: f32 = 280.0;
 /// Jeux nommés dans la proposition de réparer les voisins d'un jeu déplacé.
 pub const VOISINS_AFFICHES: usize = 8;
+/// Jeux nommés dans le bilan des images douteuses d'un lot.
+pub const DOUTEUX_AFFICHES: usize = 4;
 pub const LARGEUR_CHAMP_LONG: f32 = 440.0;
 pub const LARGEUR_CHAMP_COURT: f32 = 300.0;
 /// Champ « Nouvelle collection ».

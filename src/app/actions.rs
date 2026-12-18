@@ -113,7 +113,7 @@ impl App {
         }
     }
 
-    fn aller_section(&mut self, section: Section) {
+    pub(super) fn aller_section(&mut self, section: Section) {
         self.vue = Vue::Bibliotheque;
         self.section = section;
         self.filtre_statut = None;

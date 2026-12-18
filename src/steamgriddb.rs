@@ -288,9 +288,105 @@ pub fn importer_image(
     enregistrer_image(&octets, id_jeu, genre, dossier)
 }
 
+/// Le résultat de SteamGridDB ressemble-t-il au nom cherché ? Sans accents ni
+/// ponctuation, l'un doit contenir l'autre : « Hades » et « Hades II » vont
+/// ensemble, « Portal » et « Half-Life » non.
+pub fn ressemble(cherche: &str, trouve: &str) -> bool {
+    let propre = |t: &str| -> String {
+        crate::texte::sans_accents(t)
+            .chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect()
+    };
+    let (a, b) = (propre(cherche), propre(trouve));
+    !a.is_empty() && !b.is_empty() && (a.contains(&b) || b.contains(&a))
+}
+
+/// Premier résultat pour un jeu : cherché sous son nom, puis sous celui de son
+/// dossier si le nom ne donne rien. Le booléen dit si le résultat est douteux
+/// (il ne ressemble à aucun des deux noms) : l'image est prise, mais à vérifier.
+pub fn premier_resultat(
+    nom: &str,
+    dossier: Option<&str>,
+    mut chercher: impl FnMut(&str) -> Result<Vec<ResultatJeu>, String>,
+) -> Result<Option<(ResultatJeu, bool)>, String> {
+    let autre = dossier.filter(|d| !d.trim().is_empty() && !d.trim().eq_ignore_ascii_case(nom));
+    let mut essais = std::iter::once(nom).chain(autre);
+    let trouve = loop {
+        let Some(essai) = essais.next() else {
+            return Ok(None);
+        };
+        if let Some(premier) = chercher(essai)?.into_iter().next() {
+            break premier;
+        }
+    };
+    let douteux = !ressemble(nom, &trouve.nom) && !autre.is_some_and(|d| ressemble(d, &trouve.nom));
+    Ok(Some((trouve, douteux)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn jeu_nomme(nom: &str) -> ResultatJeu {
+        ResultatJeu {
+            id: 1,
+            nom: nom.into(),
+            annee: None,
+        }
+    }
+
+    #[test]
+    fn un_resultat_ressemble_au_nom_cherche_ou_non() {
+        assert!(ressemble("Hades", "Hades II"));
+        assert!(ressemble("Pokémon Rouge", "pokemon rouge"));
+        assert!(ressemble(
+            "The Witcher 3 - Wild Hunt",
+            "Witcher 3 Wild Hunt"
+        ));
+        assert!(!ressemble("Portal", "Half-Life"));
+        assert!(!ressemble("", "Portal"));
+    }
+
+    #[test]
+    fn le_nom_du_dossier_sert_quand_le_nom_ne_donne_rien() {
+        let mut appels = Vec::new();
+        let r = premier_resultat("Jeu 2024 repack", Some("Hollow Knight"), |t| {
+            appels.push(t.to_string());
+            Ok(if t == "Hollow Knight" {
+                vec![jeu_nomme("Hollow Knight")]
+            } else {
+                Vec::new()
+            })
+        })
+        .unwrap()
+        .expect("trouvé par le dossier");
+        assert_eq!(appels, ["Jeu 2024 repack", "Hollow Knight"]);
+        assert!(!r.1, "il ressemble au dossier");
+    }
+
+    #[test]
+    fn un_resultat_sans_rapport_est_signale_douteux() {
+        let r = premier_resultat("Portal", Some("Portal"), |_| {
+            Ok(vec![jeu_nomme("Half-Life")])
+        })
+        .unwrap()
+        .unwrap();
+        assert!(r.1);
+        let mut appels = 0;
+        premier_resultat("Portal", Some("portal"), |_| {
+            appels += 1;
+            Ok(Vec::new())
+        })
+        .unwrap();
+        assert_eq!(appels, 1, "même nom : une seule recherche");
+    }
+
+    #[test]
+    fn une_erreur_de_recherche_est_remontee() {
+        let r = premier_resultat("X", None, |_| Err("réseau".into()));
+        assert_eq!(r.unwrap_err(), "réseau");
+    }
 
     fn png_1x1() -> Vec<u8> {
         let mut octets = Vec::new();

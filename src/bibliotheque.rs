@@ -326,6 +326,7 @@ impl Bibliotheque {
                 .into_owned();
             let nom = scan::embellir_nom(&stem);
             let id = self.config.nouvel_id();
+            self.reprendre_ecarte(&exe);
             ajout.dernier_nom = nom.clone();
             self.config.jeux.push(Jeu::nouveau(id, nom, exe, None));
             ajout.ids.push(id);

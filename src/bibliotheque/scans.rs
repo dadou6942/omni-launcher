@@ -57,6 +57,23 @@ impl Bibliotheque {
         proposes.into_iter().chain(ignores).collect()
     }
 
+    /// Cet exécutable a-t-il été écarté (décoché à un import, ou jeu retiré) ?
+    pub(super) fn est_ecarte(&self, exe: &Path) -> bool {
+        let cle = cle_chemin(exe);
+        self.config
+            .fichiers_ecartes
+            .iter()
+            .any(|p| cle_chemin(p) == cle)
+    }
+
+    /// Cet exécutable redevient un jeu : il n'est plus écarté.
+    pub(super) fn reprendre_ecarte(&mut self, exe: &Path) {
+        let cle = cle_chemin(exe);
+        self.config
+            .fichiers_ecartes
+            .retain(|p| cle_chemin(p) != cle);
+    }
+
     /// Retient les choix d'une revue importée : ce qui est resté décoché ne sera
     /// plus proposé d'office, ce qui a été coché n'est plus écarté.
     pub fn retenir_choix(&mut self, candidats: &[Candidat]) {

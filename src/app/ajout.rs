@@ -11,6 +11,7 @@ impl App {
             return;
         }
         self.sauver();
+        self.aller_au_jeu(bilan.ids[0]);
         let images = self.completer_images_de(&bilan.ids, ctx);
         let texte = match bilan.ids.len() {
             1 => format!(
@@ -25,6 +26,20 @@ impl App {
         } else {
             texte
         });
+    }
+
+    /// Amène l'utilisateur sur un jeu qu'il vient d'ajouter, dans tous les
+    /// modes : la section et la recherche ne doivent pas le cacher.
+    pub(super) fn aller_au_jeu(&mut self, id: u64) {
+        self.vue = Vue::Bibliotheque;
+        if !self.ids_visibles().contains(&id) {
+            self.aller_section(Section::Tout);
+            self.recherche.clear();
+        }
+        self.selection = Some(id);
+        self.defiler_bureau = true;
+        self.xmb.retrouver_jeu(id);
+        self.tv.retrouver_jeu(id);
     }
 
     /// Comment renommer un jeu, dans le mode où l'on est.
@@ -64,9 +79,8 @@ impl App {
         if self.scan.is_some() {
             return;
         }
-        self.bib.retenir_dossier(&dossier);
-        self.sauver();
-        self.scanner_dossiers(vec![dossier], ctx);
+        self.scanner_dossiers(vec![dossier.clone()], ctx);
+        self.dossier_a_retenir = Some(dossier);
     }
 
     /// Parcourt des dossiers dans un fil, sans rien changer à ceux retenus.
@@ -75,6 +89,7 @@ impl App {
             return;
         }
         self.scan_ignores.clear();
+        self.dossier_a_retenir = None;
 
         let existants = self.bib.cles_exes();
         let (tx, rx) = channel();
@@ -197,7 +212,15 @@ impl App {
     pub(super) fn importer_revue(&mut self, candidats: Vec<Candidat>, ctx: &egui::Context) {
         self.bib.retenir_choix(&candidats);
         let ajoutes = self.bib.importer_candidats(candidats);
+        if let Some(dossier) = self.dossier_a_retenir.take()
+            && !ajoutes.is_empty()
+        {
+            self.bib.retenir_dossier(&dossier);
+        }
         self.sauver();
+        if let Some(&premier) = ajoutes.first() {
+            self.aller_au_jeu(premier);
+        }
         let images = self.completer_images_de(&ajoutes, ctx);
         let bilan = match ajoutes.len() {
             0 => "Aucun jeu importé.".to_string(),
@@ -311,6 +334,38 @@ mod tests {
         assert!(!revue.candidats[0].coche);
     }
 
+    fn scanner_et_attendre(app: &mut App, dossier: PathBuf, ctx: &egui::Context) {
+        app.lancer_scan(dossier, ctx);
+        let debut = Instant::now();
+        while app.scan.is_some() {
+            assert!(debut.elapsed() < Duration::from_secs(10), "trop long");
+            app.suivre_scan();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn un_dossier_scanne_n_est_retenu_qu_apres_un_import() {
+        let mut app = app_de_test("dossier_apres_import", config_de_reference());
+        let ctx = egui::Context::default();
+        let dossier = app.bib.dossiers.racine.join("jeux_a_scanner");
+        std::fs::create_dir_all(dossier.join("Neuf")).unwrap();
+        std::fs::write(dossier.join("Neuf").join("Neuf.exe"), "x").unwrap();
+
+        scanner_et_attendre(&mut app, dossier.clone(), &ctx);
+        assert!(app.bib.dossiers_de_jeux().is_empty(), "pas encore retenu");
+
+        // Fermer la revue sans rien importer ne le retient pas.
+        app.revue = None;
+        app.importer_revue(Vec::new(), &ctx);
+        assert!(app.bib.dossiers_de_jeux().is_empty());
+
+        scanner_et_attendre(&mut app, dossier.clone(), &ctx);
+        let candidats = app.revue.take().expect("revue").candidats;
+        app.importer_revue(candidats, &ctx);
+        assert_eq!(app.bib.dossiers_de_jeux(), vec![dossier]);
+    }
+
     #[test]
     fn rescanner_parcourt_tous_les_dossiers_et_dit_ceux_qui_manquent() {
         let mut app = app_de_test("rescanner_tous", config_de_reference());
@@ -358,6 +413,25 @@ mod tests {
         );
         let message = app.notification.as_ref().expect("message").texte.clone();
         assert!(message.contains("interrompu"), "{message}");
+    }
+
+    #[test]
+    fn un_jeu_ajoute_est_selectionne_et_amene_a_l_ecran() {
+        let mut app = app_de_test("ajout_selection", config_de_reference());
+        let ctx = egui::Context::default();
+        app.section = Section::Favoris;
+        app.recherche = "zzz".into();
+        app.ajouter_exes(vec![PathBuf::from("C:/absent/nouveau.exe")], &ctx);
+        let id = app.bib.config.jeux.last().unwrap().id;
+        assert_eq!(app.selection, Some(id));
+        assert_eq!(
+            app.section,
+            Section::Tout,
+            "le jeu n'est pas masqué par la section"
+        );
+        assert!(app.recherche.is_empty(), "ni par la recherche");
+        assert!(app.defiler_bureau);
+        assert_eq!(app.tv.selection(), Some(id));
     }
 
     #[test]

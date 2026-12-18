@@ -56,6 +56,8 @@ enum MsgLot {
     Images {
         id: u64,
         images: Telecharges,
+        /// Le résultat ne ressemble pas au nom du jeu : à vérifier.
+        douteux: bool,
     },
     Fini {
         erreur: Option<String>,
@@ -70,7 +72,12 @@ pub(super) struct LotVisuels {
     total: usize,
     nom: String,
     trouves: usize,
+    /// Jeux dont l'image trouvée ne ressemble pas au nom : à vérifier.
+    douteux: Vec<String>,
 }
+
+/// Jeu à compléter : identifiant, nom, nom de son dossier, images manquantes.
+pub(super) type JeuIncomplet = (u64, String, Option<String>, Vec<Genre>);
 
 /// Un lot sans fil derrière lui, pour les tests des autres modules.
 #[cfg(test)]
@@ -84,6 +91,7 @@ pub(super) fn lot_factice() -> LotVisuels {
         total: 1,
         nom: String::new(),
         trouves: 0,
+        douteux: Vec::new(),
     }
 }
 
@@ -101,7 +109,7 @@ enum Choix {
 
 fn traiter_lot(
     cle: String,
-    jeux: Vec<(u64, String, Vec<Genre>)>,
+    jeux: Vec<JeuIncomplet>,
     dossier: PathBuf,
     annule: Arc<AtomicBool>,
     tx: std::sync::mpsc::Sender<MsgLot>,
@@ -110,7 +118,7 @@ fn traiter_lot(
     let total = jeux.len();
     let mut echecs = 0;
     let mut erreur = None;
-    for (i, (id, nom, genres)) in jeux.into_iter().enumerate() {
+    for (i, (id, nom, dossier_du_jeu, genres)) in jeux.into_iter().enumerate() {
         if annule.load(Ordering::Relaxed) || echecs >= ERREURS_MAX {
             break;
         }
@@ -120,15 +128,25 @@ fn traiter_lot(
             nom: nom.clone(),
         });
         ctx.request_repaint();
-        let resultat = steamgriddb::rechercher(&cle, &nom).and_then(|r| match r.first() {
-            Some(j) => steamgriddb::telecharger_visuels(&cle, j.id, id, &genres, &dossier),
-            None => Ok(Telecharges::default()),
+        let resultat = steamgriddb::premier_resultat(&nom, dossier_du_jeu.as_deref(), |t| {
+            steamgriddb::rechercher(&cle, t)
+        })
+        .and_then(|trouve| match trouve {
+            Some((j, douteux)) => {
+                steamgriddb::telecharger_visuels(&cle, j.id, id, &genres, &dossier)
+                    .map(|images| (images, douteux))
+            }
+            None => Ok((Telecharges::default(), false)),
         });
         match resultat {
-            Ok(images) => {
+            Ok((images, douteux)) => {
                 echecs = 0;
                 erreur = None;
-                let _ = tx.send(MsgLot::Images { id, images });
+                let _ = tx.send(MsgLot::Images {
+                    id,
+                    images,
+                    douteux,
+                });
             }
             Err(e) => {
                 echecs += 1;
@@ -140,6 +158,28 @@ fn traiter_lot(
         erreur: erreur_d_arret(echecs, erreur),
     });
     ctx.request_repaint();
+}
+
+/// Bilan d'un lot réussi, avec les jeux dont l'image est à vérifier.
+fn bilan_du_lot(trouves: usize, douteux: &[String]) -> String {
+    let bilan = format!("Images trouvées pour {}.", crate::texte::nb_jeux(trouves));
+    if douteux.is_empty() {
+        return bilan;
+    }
+    let affiches: Vec<&str> = douteux
+        .iter()
+        .take(theme::DOUTEUX_AFFICHES)
+        .map(String::as_str)
+        .collect();
+    let suite = if douteux.len() > affiches.len() {
+        "…"
+    } else {
+        "."
+    };
+    format!(
+        "{bilan} À vérifier (image peut-être d'un autre jeu)\u{a0}: {}{suite}",
+        affiches.join(", ")
+    )
 }
 
 /// La récupération n'est « interrompue » que si elle s'est arrêtée sur des
@@ -468,7 +508,7 @@ impl App {
 
     /// Jeux à compléter, avec les images qui leur manquent : tous, ou seulement
     /// ceux de `ids`.
-    pub(super) fn jeux_incomplets(&self, ids: Option<&[u64]>) -> Vec<(u64, String, Vec<Genre>)> {
+    pub(super) fn jeux_incomplets(&self, ids: Option<&[u64]>) -> Vec<JeuIncomplet> {
         self.bib
             .config
             .jeux
@@ -482,7 +522,12 @@ impl App {
                 .into_iter()
                 .flatten()
                 .collect();
-                (!manquantes.is_empty()).then(|| (j.id, j.nom.clone(), manquantes))
+                let dossier = j
+                    .exe
+                    .parent()
+                    .and_then(|d| d.file_name())
+                    .map(|n| n.to_string_lossy().into_owned());
+                (!manquantes.is_empty()).then(|| (j.id, j.nom.clone(), dossier, manquantes))
             })
             .collect()
     }
@@ -515,7 +560,7 @@ impl App {
         true
     }
 
-    fn demarrer_lot(&mut self, jeux: Vec<(u64, String, Vec<Genre>)>, ctx: &egui::Context) {
+    fn demarrer_lot(&mut self, jeux: Vec<JeuIncomplet>, ctx: &egui::Context) {
         let (tx, reception) = channel();
         let annule = Arc::new(AtomicBool::new(false));
         let total = jeux.len();
@@ -529,6 +574,7 @@ impl App {
             total,
             nom: String::new(),
             trouves: 0,
+            douteux: Vec::new(),
         });
     }
 
@@ -551,11 +597,19 @@ impl App {
                     lot.total = total;
                     lot.nom = nom;
                 }
-                MsgLot::Images { id, images } => {
+                MsgLot::Images {
+                    id,
+                    images,
+                    douteux,
+                } => {
+                    let nom = self.bib.jeu(id).map(|j| j.nom.clone());
                     if self.appliquer_images(id, images) > 0
                         && let Some(lot) = &mut self.lot_visuels
                     {
                         lot.trouves += 1;
+                        if let (true, Some(nom)) = (douteux, nom) {
+                            lot.douteux.push(nom);
+                        }
                         // Fermer l'application pendant un long lot ne doit pas
                         // laisser les images déjà téléchargées sans référence.
                         if lot.trouves % ENREGISTRER_TOUS_LES == 0 {
@@ -565,6 +619,7 @@ impl App {
                 }
                 MsgLot::Fini { erreur } => {
                     let trouves = lot.trouves;
+                    let douteux = std::mem::take(&mut lot.douteux);
                     self.lot_visuels = None;
                     self.sauver();
                     match erreur {
@@ -572,10 +627,7 @@ impl App {
                             "Récupération interrompue après {}\u{a0}: {e}",
                             crate::texte::nb_jeux(trouves)
                         )),
-                        None => self.notifier(format!(
-                            "Images trouvées pour {}.",
-                            crate::texte::nb_jeux(trouves)
-                        )),
+                        None => self.notifier(bilan_du_lot(trouves, &douteux)),
                     }
                     return;
                 }
@@ -728,167 +780,4 @@ fn recherche_steamgriddb(ui: &mut egui::Ui, e: &mut EditionVisuels, choix: &mut 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::essais::{app_de_test, config_de_reference};
-    use super::*;
-
-    fn lot_avec(messages: Vec<MsgLot>) -> LotVisuels {
-        let (tx, reception) = channel();
-        for m in messages {
-            tx.send(m).unwrap();
-        }
-        // Émetteur gardé ouvert : un canal fermé vaudrait « lot terminé ».
-        std::mem::forget(tx);
-        LotVisuels {
-            reception,
-            annule: Arc::new(AtomicBool::new(false)),
-            fait: 0,
-            total: 20,
-            nom: String::new(),
-            trouves: 0,
-        }
-    }
-
-    fn images(nom: &str) -> MsgLot {
-        MsgLot::Images {
-            id: 1,
-            images: Telecharges {
-                jaquette: Some(nom.into()),
-                banniere: None,
-            },
-        }
-    }
-
-    #[test]
-    fn une_seule_erreur_n_interrompt_pas_le_lot() {
-        assert_eq!(erreur_d_arret(1, Some("réseau".into())), None);
-        assert_eq!(erreur_d_arret(0, None), None);
-        assert_eq!(
-            erreur_d_arret(ERREURS_MAX, Some("réseau".into())),
-            Some("réseau".into())
-        );
-    }
-
-    #[test]
-    fn importer_une_image_ne_decode_pas_sur_le_fil_d_interface() {
-        let mut app = app_de_test("import_image", config_de_reference());
-        let fichier = app.bib.dossiers.jaquettes.join("source.png");
-        let mut octets = Vec::new();
-        image::RgbaImage::new(2, 2)
-            .write_to(
-                &mut std::io::Cursor::new(&mut octets),
-                image::ImageFormat::Png,
-            )
-            .unwrap();
-        std::fs::write(&fichier, octets).unwrap();
-
-        app.importer_visuel(1, Genre::Jaquette, &fichier);
-        assert_eq!(app.imports_visuels.len(), 1, "le décodage part dans un fil");
-        // Le résultat arrive plus tard et s'applique au jeu.
-        for _ in 0..200 {
-            app.suivre_imports_visuels();
-            if app.imports_visuels.is_empty() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        assert!(app.imports_visuels.is_empty());
-        assert!(app.bib.jeu(1).unwrap().jaquette.is_some());
-    }
-
-    #[test]
-    fn une_image_illisible_est_signalee_sans_bloquer() {
-        let mut app = app_de_test("import_image_mauvaise", config_de_reference());
-        let fichier = app.bib.dossiers.jaquettes.join("faux.png");
-        std::fs::write(&fichier, b"pas une image").unwrap();
-        app.importer_visuel(1, Genre::Jaquette, &fichier);
-        for _ in 0..200 {
-            app.suivre_imports_visuels();
-            if app.imports_visuels.is_empty() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        let message = app.notification.as_ref().expect("message").texte.clone();
-        assert!(message.contains("Format d'image non supporté"), "{message}");
-    }
-
-    #[test]
-    fn la_recuperation_des_images_ne_bloque_pas_l_interface_et_s_annule() {
-        let mut app = app_de_test("lot_discret", config_de_reference());
-        app.lot_visuels = Some(lot_avec(Vec::new()));
-        assert!(app.interface_libre(), "le lot tourne en tâche de fond");
-
-        let ctx = egui::Context::default();
-        app.executer(Action::AnnulerRecuperation, &ctx);
-        let lot = app.lot_visuels.as_ref().unwrap();
-        assert!(lot.annule.load(Ordering::Relaxed));
-    }
-
-    #[test]
-    fn le_lot_enregistre_tous_les_dix_jeux() {
-        let mut app = app_de_test("lot_enregistre", config_de_reference());
-        let messages = (0..ENREGISTRER_TOUS_LES)
-            .map(|i| images(&format!("1_jaq_{i}.png")))
-            .collect();
-        app.lot_visuels = Some(lot_avec(messages));
-        app.suivre_lot();
-        let ecrit = std::fs::read_to_string(&app.bib.dossiers.config).unwrap_or_default();
-        assert!(
-            ecrit.contains("1_jaq_9.png"),
-            "le lot n'a pas été enregistré"
-        );
-    }
-
-    #[test]
-    fn fermer_l_application_pendant_un_lot_enregistre() {
-        let mut app = app_de_test("lot_sortie", config_de_reference());
-        app.lot_visuels = Some(lot_avec(vec![images("1_jaq_a.png")]));
-        app.suivre_lot();
-        assert!(
-            !std::fs::read_to_string(&app.bib.dossiers.config)
-                .unwrap_or_default()
-                .contains("1_jaq_a.png")
-        );
-        eframe::App::on_exit(&mut app, None);
-        let ecrit = std::fs::read_to_string(&app.bib.dossiers.config).unwrap_or_default();
-        assert!(ecrit.contains("1_jaq_a.png"));
-    }
-
-    /// La question posée quand on choisit un résultat de recherche.
-    fn question(app: &App) -> Option<(Vec<Genre>, Vec<Genre>)> {
-        match &app.dialogue {
-            Some(Dialogue::RemplacerImages {
-                definies,
-                manquantes,
-                ..
-            }) => Some((definies.clone(), manquantes.clone())),
-            _ => None,
-        }
-    }
-
-    #[test]
-    fn telecharger_demande_avant_de_remplacer_une_image() {
-        let ctx = egui::Context::default();
-        let mut app = app_de_test("images_remplacer", config_de_reference());
-        let jeu = app.bib.config.jeu_mut(1).unwrap();
-        (jeu.jaquette, jeu.banniere) = (Some("a.png".into()), None);
-        app.ouvrir_visuels(1);
-        app.demander_telechargement(42, &ctx);
-        assert_eq!(
-            question(&app),
-            Some((vec![Genre::Jaquette], vec![Genre::Banniere]))
-        );
-        let edition = app.edition_visuels.as_ref().expect("fenêtre gardée");
-        assert!(!edition.occupe(), "rien n'est téléchargé avant la réponse");
-    }
-
-    #[test]
-    fn telecharger_sans_image_existante_ne_demande_rien() {
-        let mut app = app_de_test("images_vides", config_de_reference());
-        let jeu = app.bib.config.jeu_mut(1).unwrap();
-        (jeu.jaquette, jeu.banniere) = (None, None);
-        app.ouvrir_visuels(1);
-        assert_eq!(app.images_definies(1), []);
-    }
-}
+mod tests;
