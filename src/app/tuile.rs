@@ -423,6 +423,11 @@ pub(super) fn entrees_modifier(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<A
     );
     entree(ui, "🕒  Corriger le temps de jeu…", Action::EditerTemps(id));
     entree(ui, "🗁  Changer l'exécutable…", Action::ChangerExe(id));
+    entree(ui, "⏱  Programme suivi…", Action::ChoisirSuivi(id));
+    entree(ui, "⏱  Dossier suivi…", Action::ChoisirSuiviDossier(id));
+    if jeu.suivi.is_some() {
+        entree(ui, "↺  Suivi automatique", Action::OublierSuivi(id));
+    }
 }
 
 pub(super) fn menu_jeu(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) {

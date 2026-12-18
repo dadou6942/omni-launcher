@@ -64,6 +64,9 @@ impl App {
             Action::LancerQuandMeme(id) => self.lancer_sans_demander(id, ctx),
             Action::BasculerFavori(id) => self.basculer_favori(id),
             Action::ChangerExe(id) => self.choisir_autre_exe(id),
+            Action::ChoisirSuivi(id) => self.choisir_suivi(id, false),
+            Action::ChoisirSuiviDossier(id) => self.choisir_suivi(id, true),
+            Action::OublierSuivi(id) => self.adopter_suivi(id, None),
             Action::DebuterRenommage(id) => self.debuter_renommage(id),
             Action::Renommer(id, nom) => self.renommer(id, &nom),
             Action::ChangerIcone(id) => self.changer_icone(id),
@@ -763,14 +766,69 @@ impl App {
         self.adopter_exe(id, fichier);
     }
 
+    /// Demande le programme ou le dossier à surveiller pour mesurer les parties
+    /// d'un jeu que la détection automatique ne voit jamais.
+    fn choisir_suivi(&mut self, id: u64, dossier: bool) {
+        let Some(depart) = self.bib.jeu(id).and_then(|j| j.exe.parent()) else {
+            return;
+        };
+        let boite = rfd::FileDialog::new().set_directory(depart);
+        let choix = if dossier {
+            boite.set_title("Dossier du jeu à surveiller").pick_folder()
+        } else {
+            boite
+                .set_title("Programme du jeu à surveiller")
+                .add_filter("Exécutables", &["exe"])
+                .pick_file()
+        };
+        if let Some(chemin) = choix {
+            self.adopter_suivi(id, Some(chemin));
+        }
+    }
+
+    pub(super) fn adopter_suivi(&mut self, id: u64, suivi: Option<PathBuf>) {
+        let message = match &suivi {
+            Some(c) => format!("Le temps de jeu sera mesuré d'après {}.", c.display()),
+            None => "Le temps de jeu est de nouveau détecté automatiquement.".to_string(),
+        };
+        self.bib.definir_suivi(id, suivi);
+        self.sauver();
+        self.notifier(message);
+    }
+
+    /// Répare les jeux proposés après une relocalisation.
+    pub(super) fn deplacer_les_voisins(&mut self) {
+        if let Some(Dialogue::VoisinsDeplaces { voisins }) = self.dialogue.take() {
+            self.reparer_voisins(voisins);
+        }
+    }
+
+    pub(super) fn reparer_voisins(&mut self, voisins: Vec<(u64, PathBuf)>) {
+        let n = self.bib.deplacer_voisins(&voisins);
+        self.icones.tout_invalider();
+        self.sauver();
+        self.notifier(format!(
+            "{} {}.",
+            crate::texte::nb_jeux(n),
+            crate::texte::mot(n, "réparé", "réparés")
+        ));
+    }
+
     pub(super) fn adopter_exe(&mut self, id: u64, fichier: PathBuf) {
         let nom = fichier.file_name().unwrap_or_default();
         let nom = nom.to_string_lossy().into_owned();
-        match self.bib.changer_exe(id, fichier) {
+        let ancien = self.bib.jeu(id).map(|j| j.exe.clone());
+        match self.bib.changer_exe(id, fichier.clone()) {
             Ok(()) => {
                 self.icones.invalider(id);
                 self.sauver();
                 self.notifier(format!("Exécutable du jeu\u{a0}: {nom}"));
+                if let Some(ancien) = ancien {
+                    let voisins = self.bib.voisins_deplaces(&ancien, &fichier);
+                    if !voisins.is_empty() {
+                        self.dialogue = Some(Dialogue::VoisinsDeplaces { voisins });
+                    }
+                }
             }
             Err(autre) => {
                 self.notifier_erreur(format!(

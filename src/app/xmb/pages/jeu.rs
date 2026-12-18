@@ -12,6 +12,14 @@ fn images_presentes(jeu: &Jeu) -> &'static str {
     }
 }
 
+/// Ce que le temps de jeu surveille, pour la valeur des lignes de suivi.
+fn suivi_affiche(jeu: &Jeu) -> String {
+    match &jeu.suivi {
+        Some(chemin) => chemin.display().to_string(),
+        None => "Détection automatique".to_string(),
+    }
+}
+
 impl App {
     pub(super) fn elements_options_jeu(&self, id: u64) -> Vec<Element> {
         let Some(j) = self.bib.jeu(id) else {
@@ -117,6 +125,24 @@ impl App {
                 "Changer l'exécutable",
                 &fichier,
                 Page::Fichiers(But::Localiser(id), None),
+            ),
+            page(
+                "⏱",
+                "Programme suivi pour le temps de jeu",
+                &suivi_affiche(j),
+                Page::Fichiers(But::SuiviProgramme(id), None),
+            ),
+            page(
+                "⏱",
+                "Dossier suivi pour le temps de jeu",
+                &suivi_affiche(j),
+                Page::Fichiers(But::SuiviDossier(id), None),
+            ),
+            action(
+                "↺",
+                "Suivi automatique du temps de jeu",
+                "Revient à la détection par défaut",
+                Action::OublierSuivi(id),
             ),
             action(
                 "🗁",

@@ -18,6 +18,10 @@ pub(super) enum But {
     Ajouter,
     Scanner,
     Localiser(u64),
+    /// Programme dont la présence dit que le jeu tourne.
+    SuiviProgramme(u64),
+    /// Dossier dont les programmes disent que le jeu tourne.
+    SuiviDossier(u64),
     Icone(u64),
     Image(u64, Genre),
     Exporter,
@@ -27,11 +31,11 @@ pub(super) enum But {
 impl But {
     pub(super) fn extensions(&self) -> &'static [&'static str] {
         match self {
-            But::Ajouter | But::Localiser(_) => &["exe"],
+            But::Ajouter | But::Localiser(_) | But::SuiviProgramme(_) => &["exe"],
             But::Icone(_) => &["png", "jpg", "jpeg", "ico", "bmp", "webp"],
             But::Image(..) => &["png", "jpg", "jpeg", "webp"],
             But::Importer => &["json"],
-            But::Scanner | But::Exporter => &[],
+            But::Scanner | But::Exporter | But::SuiviDossier(_) => &[],
         }
     }
 
@@ -39,17 +43,17 @@ impl But {
     /// dernier dossier utilisé pour la même sorte.
     pub(super) fn sorte(&self) -> &'static str {
         match self {
-            But::Ajouter | But::Localiser(_) => "exe",
+            But::Ajouter | But::Localiser(_) | But::SuiviProgramme(_) => "exe",
             But::Icone(_) => "icone",
             But::Image(..) => "image",
             But::Importer => "bibliotheque",
-            But::Scanner => "jeux",
+            But::Scanner | But::SuiviDossier(_) => "jeux",
             But::Exporter => "export",
         }
     }
 
     pub(super) fn cherche_un_dossier(&self) -> bool {
-        matches!(self, But::Scanner | But::Exporter)
+        matches!(self, But::Scanner | But::Exporter | But::SuiviDossier(_))
     }
 }
 
@@ -150,6 +154,8 @@ pub(super) enum Interne {
     JouerTirage(u64),
     /// Lance un jeu qui tourne déjà, après la question.
     LancerQuandMeme(u64),
+    /// Répare les jeux voisins d'un jeu qui vient d'être localisé.
+    ReparerVoisins,
     /// Ferme le jeu introuvable proposé et n'en propose plus d'autre.
     IntrouvablesPlusTard,
     ModeBureau,

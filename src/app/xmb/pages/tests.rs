@@ -413,3 +413,21 @@ fn la_suppression_dit_quand_la_corbeille_ne_gardera_pas_le_dossier() {
         "l'avertissement est lisible"
     );
 }
+
+#[test]
+fn la_proposition_de_reparer_les_voisins_est_dans_le_menu() {
+    let mut app = app_de_test("voisins_xmb", config_de_reference());
+    app.dialogue = Some(Dialogue::VoisinsDeplaces {
+        voisins: vec![(2, PathBuf::from("E:/Jeux/deux/deux.exe"))],
+    });
+    let titres: Vec<String> = app
+        .elements_dialogue()
+        .into_iter()
+        .map(|e| e.titre)
+        .collect();
+    assert!(
+        titres.contains(&"Les réparer (1)".to_string()),
+        "{titres:?}"
+    );
+    assert!(titres.contains(&"Annuler".to_string()), "{titres:?}");
+}

@@ -453,6 +453,21 @@ impl App {
                 Action::ChangerExe(id),
             ),
             entree(
+                format!("{nom} : choisir le programme suivi pour le temps de jeu"),
+                "",
+                Action::ChoisirSuivi(id),
+            ),
+            entree(
+                format!("{nom} : choisir le dossier suivi pour le temps de jeu"),
+                "",
+                Action::ChoisirSuiviDossier(id),
+            ),
+            entree(
+                format!("{nom} : suivi automatique du temps de jeu"),
+                "",
+                Action::OublierSuivi(id),
+            ),
+            entree(
                 format!("{nom} : retirer du launcher"),
                 "Suppr",
                 Action::DemanderRetrait(id),

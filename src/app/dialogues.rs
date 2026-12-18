@@ -47,6 +47,9 @@ impl App {
                 }
                 Dialogue::Introuvable(id) => dialogue_introuvable(ui, bibliotheque, id, &mut issue),
                 Dialogue::DejaLance(id) => dialogue_deja_lance(ui, bibliotheque, *id, &mut issue),
+                Dialogue::VoisinsDeplaces { voisins } => {
+                    dialogue_voisins(ui, bibliotheque, voisins, &mut issue)
+                }
                 Dialogue::TagsSelection { saisie } => {
                     selection::dialogue_tags_selection(ui, &lot, saisie, &mut issue);
                 }
@@ -324,6 +327,45 @@ fn dialogue_deja_lance(ui: &mut egui::Ui, bibliotheque: &Config, id: u64, issue:
         }
         if ui.button("Lancer quand même").clicked() {
             issue.action = Some(Box::new(move |app, ctx| app.lancer_sans_demander(id, ctx)));
+        }
+    });
+}
+
+fn dialogue_voisins(
+    ui: &mut egui::Ui,
+    bibliotheque: &Config,
+    voisins: &[(u64, std::path::PathBuf)],
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    ui.heading("D'autres jeux ont bougé");
+    ui.label(format!(
+        "{} aussi au nouvel endroit\u{a0}:",
+        crate::texte::compte(
+            voisins.len(),
+            "autre jeu se trouve",
+            "autres jeux se trouvent"
+        )
+    ));
+    for (id, _) in voisins.iter().take(theme::VOISINS_AFFICHES) {
+        ui.label(RichText::new(format!("• {}", nom(id, &bibliotheque.jeux))).color(p.fg_muted));
+    }
+    if voisins.len() > theme::VOISINS_AFFICHES {
+        let reste = voisins.len() - theme::VOISINS_AFFICHES;
+        ui.label(RichText::new(format!("… et {reste} de plus")).color(p.fg_muted));
+    }
+    ui.add_space(theme::ESPACE_M);
+    ui.horizontal(|ui| {
+        let reparer = egui::Button::new(
+            RichText::new(format!("Les réparer ({})", voisins.len())).color(p.sur_accent()),
+        )
+        .fill(p.accent);
+        if ui.add(reparer).clicked() {
+            let voisins = voisins.to_vec();
+            issue.action = Some(Box::new(move |app, _| app.reparer_voisins(voisins)));
+        }
+        if ui.button("Non merci").clicked() {
+            issue.fermer = true;
         }
     });
 }

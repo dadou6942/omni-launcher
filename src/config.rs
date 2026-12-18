@@ -55,6 +55,10 @@ pub struct Jeu {
     /// Nom du fichier de bannière (large) dans le dossier `jaquettes/`.
     #[serde(default)]
     pub banniere: Option<String>,
+    /// Programme (.exe) ou dossier à surveiller pour mesurer le temps de jeu,
+    /// quand la détection automatique ne voit jamais le jeu.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suivi: Option<PathBuf>,
 }
 
 /// Où en est l'utilisateur avec un jeu.
@@ -178,6 +182,7 @@ impl Jeu {
             notes: String::new(),
             jaquette: None,
             banniere: None,
+            suivi: None,
         }
     }
 

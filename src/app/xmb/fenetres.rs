@@ -124,6 +124,8 @@ impl App {
             Action::Importer => naviguer(self, But::Importer),
             Action::ChangerIcone(id) => naviguer(self, But::Icone(id)),
             Action::ChangerExe(id) => naviguer(self, But::Localiser(id)),
+            Action::ChoisirSuivi(id) => naviguer(self, But::SuiviProgramme(id)),
+            Action::ChoisirSuiviDossier(id) => naviguer(self, But::SuiviDossier(id)),
             autre => return Some(autre),
         }
         None

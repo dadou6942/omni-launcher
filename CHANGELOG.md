@@ -7,6 +7,8 @@ Points de priorité moyenne et basse du second audit (18 décembre 2026).
 ### Ajouté
 
 - Supprimer un jeu : si la corbeille ne peut pas garder le dossier (disque sans corbeille, dossier plus gros qu'elle), la confirmation le dit et le bouton devient « Effacer définitivement ».
+- Jeu relocalisé : si d'autres jeux introuvables du même ancien dossier se trouvent au même endroit relatif du nouveau, le launcher propose de les réparer d'un coup.
+- Fiche d'un jeu jamais détecté : « Programme suivi » et « Dossier suivi » (menu du jeu, palette, menu plein écran) choisissent ce qui compte comme « le jeu tourne » ; « Suivi automatique » revient au réglage par défaut. Un champ facultatif « suivi » apparaît alors dans config.json.
 
 ### Corrigé
 - Une partie non détectée ne ferme plus le launcher quand « Fermer le launcher à la fin de la partie » est coché : le message qui l'explique reste lisible.

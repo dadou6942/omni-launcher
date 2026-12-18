@@ -154,6 +154,50 @@ fn une_partie_non_detectee_laisse_le_launcher_ouvert_et_le_dit() {
 }
 
 #[test]
+fn choisir_le_programme_suivi_s_enregistre_et_se_retire() {
+    let mut app = app_de_test("suivi_choisi", config_de_reference());
+    let ctx = egui::Context::default();
+    app.adopter_suivi(1, Some(PathBuf::from("C:/Jeux/vrai.exe")));
+    assert_eq!(
+        app.bib.jeu(1).unwrap().suivi,
+        Some(PathBuf::from("C:/Jeux/vrai.exe"))
+    );
+    assert!(
+        app.notification
+            .as_ref()
+            .unwrap()
+            .texte
+            .contains("vrai.exe")
+    );
+    app.executer(Action::OublierSuivi(1), &ctx);
+    assert_eq!(app.bib.jeu(1).unwrap().suivi, None);
+}
+
+#[test]
+fn localiser_un_jeu_propose_de_reparer_ses_voisins_deplaces() {
+    let mut app = app_de_test("voisins_app", config_de_reference());
+    let racine = app.bib.dossiers.racine.clone();
+    let (vieux, neuf) = (racine.join("ancien"), racine.join("nouveau"));
+    for (id, nom) in [(1, "un"), (2, "deux")] {
+        app.bib.config.jeu_mut(id).unwrap().exe = vieux.join(nom).join(format!("{nom}.exe"));
+        let present = neuf.join(nom).join(format!("{nom}.exe"));
+        std::fs::create_dir_all(present.parent().unwrap()).unwrap();
+        std::fs::write(&present, "x").unwrap();
+    }
+    app.adopter_exe(1, neuf.join("un/un.exe"));
+    let Some(Dialogue::VoisinsDeplaces { voisins }) = &app.dialogue else {
+        panic!("la proposition est attendue");
+    };
+    assert_eq!(voisins.len(), 1);
+
+    app.deplacer_les_voisins();
+    assert!(app.dialogue.is_none());
+    assert_eq!(app.bib.jeu(2).unwrap().exe, neuf.join("deux/deux.exe"));
+    assert!(app.notification.as_ref().unwrap().texte.contains("1 jeu"));
+    let _ = std::fs::remove_dir_all(&racine);
+}
+
+#[test]
 fn le_rappel_du_launcher_n_est_permis_que_quand_le_jeu_ne_tourne_plus() {
     // Vu il y a dix minutes : il est fermé, le launcher attend la fin de la partie.
     let (app, _emetteur) = app_avec_partie("rappel_ferme", 600, Duration::ZERO);

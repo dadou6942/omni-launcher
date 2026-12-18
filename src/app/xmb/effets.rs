@@ -56,6 +56,9 @@ impl App {
                 self.dialogue = None;
                 self.adopter_exe(id, chemin);
             }
+            But::SuiviProgramme(id) | But::SuiviDossier(id) => {
+                self.adopter_suivi(id, Some(chemin));
+            }
             But::Icone(id) => self.adopter_icone(id, &chemin),
             But::Image(id, genre) => self.importer_visuel(id, genre, &chemin),
             But::Exporter => self.exporter_dans(chemin, ctx),
@@ -128,6 +131,7 @@ impl App {
                 self.dialogue = None;
                 self.executer(Action::LancerQuandMeme(id), ctx);
             }
+            Interne::ReparerVoisins => self.deplacer_les_voisins(),
             Interne::IntrouvablesPlusTard => self.reporter_introuvables(),
             Interne::ModeBureau => self.basculer_mode_tv(ctx),
         }
@@ -223,7 +227,7 @@ impl App {
     /// cette sorte de fichiers. Le disque n'est pas interrogé : un dossier
     /// disparu s'ouvre vide, et Retour remonte.
     fn dossier_de_depart(&self, but: &But) -> Option<PathBuf> {
-        if let But::Localiser(id) = but
+        if let But::Localiser(id) | But::SuiviProgramme(id) | But::SuiviDossier(id) = but
             && !self.bib.manquants.contains(id)
         {
             let exe = &self.bib.jeu(*id)?.exe;

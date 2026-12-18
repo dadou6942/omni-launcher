@@ -166,6 +166,31 @@ impl App {
                 interne("▶", "Lancer quand même", "", Interne::LancerQuandMeme(*id)),
                 annuler,
             ],
+            Some(Dialogue::VoisinsDeplaces { voisins }) => vec![
+                info(
+                    format!(
+                        "{} aussi au nouvel endroit",
+                        crate::texte::compte(
+                            voisins.len(),
+                            "autre jeu se trouve",
+                            "autres jeux se trouvent"
+                        )
+                    ),
+                    voisins
+                        .iter()
+                        .take(theme::VOISINS_AFFICHES)
+                        .map(|(id, _)| nom(*id))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                ),
+                interne(
+                    "🔧",
+                    format!("Les réparer ({})", voisins.len()),
+                    "",
+                    Interne::ReparerVoisins,
+                ),
+                annuler,
+            ],
             Some(Dialogue::Introuvable(id)) => vec![
                 info(
                     format!("«\u{a0}{}\u{a0}» est introuvable", nom(*id)),

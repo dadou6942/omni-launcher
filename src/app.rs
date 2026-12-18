@@ -162,6 +162,12 @@ enum Action {
     DebuterRenommage(u64),
     /// Choisir un autre exécutable pour un jeu.
     ChangerExe(u64),
+    /// Choisir le programme dont la présence compte comme « le jeu tourne ».
+    ChoisirSuivi(u64),
+    /// Choisir le dossier dont les programmes comptent comme « le jeu tourne ».
+    ChoisirSuiviDossier(u64),
+    /// Revenir à la détection automatique de la partie.
+    OublierSuivi(u64),
     Renommer(u64, String),
     ChangerIcone(u64),
     RetablirIcone(u64),
@@ -205,6 +211,11 @@ enum Dialogue {
     Introuvable(u64),
     /// Le jeu tourne déjà : le lancer de nouveau en ouvrirait une seconde copie.
     DejaLance(u64),
+    /// D'autres jeux introuvables ont leur exécutable au même endroit relatif
+    /// que celui qui vient d'être localisé : proposer de les réparer aussi.
+    VoisinsDeplaces {
+        voisins: Vec<(u64, PathBuf)>,
+    },
     /// Jeu tiré au hasard, proposé avant d'être lancé.
     Hasard(u64),
     Historique(u64),

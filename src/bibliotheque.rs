@@ -434,6 +434,51 @@ impl Bibliotheque {
         Ok(())
     }
 
+    /// Quand un dossier de jeux a changé de place, un jeu relocalisé en indique
+    /// le nouvel emplacement : les autres jeux introuvables de l'ancien dossier
+    /// dont l'exécutable existe au même endroit relatif du nouveau sont renvoyés.
+    /// Rien n'est deviné si l'exécutable choisi n'a pas le même chemin relatif.
+    pub fn voisins_deplaces(&self, ancien: &Path, nouveau: &Path) -> Vec<(u64, PathBuf)> {
+        let composants = |p: &Path| -> Vec<String> {
+            p.components()
+                .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
+                .collect()
+        };
+        let (vieux, neuf) = (composants(ancien), composants(nouveau));
+        let commune = vieux
+            .iter()
+            .rev()
+            .zip(neuf.iter().rev())
+            .take_while(|(a, b)| a == b)
+            .count();
+        if commune == 0 || commune == vieux.len() || commune == neuf.len() {
+            return Vec::new();
+        }
+        let racine = |p: &Path, n: usize| -> PathBuf { p.components().take(n - commune).collect() };
+        let (racine_vieille, racine_neuve) =
+            (racine(ancien, vieux.len()), racine(nouveau, neuf.len()));
+        let profondeur = racine_vieille.components().count();
+        self.config
+            .jeux
+            .iter()
+            .filter(|j| est_dans(&j.exe, &racine_vieille) && !j.exe.is_file())
+            .filter_map(|j| {
+                let relatif: PathBuf = j.exe.components().skip(profondeur).collect();
+                let candidat = racine_neuve.join(relatif);
+                candidat.is_file().then_some((j.id, candidat))
+            })
+            .collect()
+    }
+
+    /// Pointe chaque jeu vers son nouvel exécutable. Renvoie le nombre de jeux
+    /// déplacés ; un exécutable déjà pris par un autre jeu est laissé.
+    pub fn deplacer_voisins(&mut self, voisins: &[(u64, PathBuf)]) -> usize {
+        voisins
+            .iter()
+            .filter(|(id, exe)| self.changer_exe(*id, exe.clone()).is_ok())
+            .count()
+    }
+
     /// Adopte une nouvelle icône et supprime l'ancienne.
     pub fn changer_icone(&mut self, id: u64, nom: Option<String>) {
         let ancien = match self.config.jeu_mut(id) {
@@ -529,7 +574,7 @@ impl Bibliotheque {
     /// suivie : les processus actifs comptent alors comme les siens.
     pub fn lancer(&mut self, id: u64, suivi_existant: bool) -> Result<Lancement, ErreurLancement> {
         let jeu = self.trouver_pour_lancer(id)?;
-        let mut cible = Cible::nouvelle(&jeu.exe, self.dossier_de_suivi(&jeu).as_deref());
+        let mut cible = self.cible_de_suivi(&jeu);
         if !suivi_existant {
             cible.ignorer_existants(&platform::processus_actifs());
         }
@@ -568,6 +613,31 @@ impl Bibliotheque {
             .iter()
             .any(|j| j.id != jeu.id && est_dans(&j.exe, &parent));
         Some(if partage { dossier } else { parent })
+    }
+
+    /// Ce qui désigne les processus du jeu pour mesurer sa partie : le programme
+    /// ou le dossier choisi par l'utilisateur s'il y en a un, sinon la détection
+    /// automatique.
+    pub(crate) fn cible_de_suivi(&self, jeu: &Jeu) -> Cible {
+        match &jeu.suivi {
+            Some(choisi)
+                if choisi
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("exe")) =>
+            {
+                Cible::nouvelle(choisi, None)
+            }
+            Some(dossier) => Cible::nouvelle(&jeu.exe, Some(dossier)),
+            None => Cible::nouvelle(&jeu.exe, self.dossier_de_suivi(jeu).as_deref()),
+        }
+    }
+
+    /// Choisit le programme ou le dossier à surveiller pour un jeu qui n'est
+    /// jamais détecté ; `None` rétablit la détection automatique.
+    pub fn definir_suivi(&mut self, id: u64, suivi: Option<PathBuf>) {
+        if let Some(j) = self.config.jeu_mut(id) {
+            j.suivi = suivi;
+        }
     }
 
     /// Garde-fous avant d'envoyer un dossier à la corbeille.
@@ -1222,6 +1292,48 @@ mod tests {
     }
 
     #[test]
+    fn un_jeu_retrouve_propose_ses_voisins_deplaces_au_meme_endroit() {
+        let mut b = bib_test(
+            "voisins",
+            &[
+                ("Un", Statut::Aucun, false, None),
+                ("Deux", Statut::Aucun, false, None),
+                ("Trois", Statut::Aucun, false, None),
+                ("Quatre", Statut::Aucun, false, None),
+            ],
+        );
+        let racine = b.dossiers.racine.clone();
+        let (vieux, neuf) = (racine.join("D_ancien"), racine.join("E_nouveau"));
+        let ecrire = |chemin: &Path| {
+            fs::create_dir_all(chemin.parent().unwrap()).unwrap();
+            fs::write(chemin, "x").unwrap();
+        };
+        for (i, nom) in ["un", "deux", "trois", "quatre"].iter().enumerate() {
+            b.config.jeux[i].exe = vieux.join(nom).join(format!("{nom}.exe"));
+        }
+        // Le premier jeu vient d'être localisé ; le deuxième existe aux deux
+        // endroits, le troisième seulement au nouvel endroit, le quatrième nulle part.
+        ecrire(&neuf.join("un/un.exe"));
+        ecrire(&neuf.join("trois/trois.exe"));
+        ecrire(&vieux.join("deux/deux.exe"));
+        b.config.jeux[0].exe = neuf.join("un/un.exe");
+
+        let voisins = b.voisins_deplaces(&vieux.join("un/un.exe"), &neuf.join("un/un.exe"));
+        assert_eq!(voisins, vec![(3, neuf.join("trois/trois.exe"))]);
+
+        // Sans suite commune (autre exécutable choisi), rien n'est deviné.
+        assert!(
+            b.voisins_deplaces(&vieux.join("un/un.exe"), &neuf.join("autre/lanceur.exe"))
+                .is_empty()
+        );
+
+        let n = b.deplacer_voisins(&voisins);
+        assert_eq!(n, 1);
+        assert_eq!(b.config.jeux[2].exe, neuf.join("trois/trois.exe"));
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    #[test]
     fn jeux_introuvables_et_manquants_concordent() {
         let mut b = bib_test(
             "introuvables",
@@ -1288,6 +1400,47 @@ mod tests {
         let mut avec_dossier = jeu.clone();
         avec_dossier.cible_suppression = Some(dossier.clone());
         assert_eq!(b.dossier_de_suivi(&avec_dossier), Some(dossier));
+    }
+
+    #[test]
+    fn un_programme_ou_un_dossier_choisi_remplace_la_detection_automatique() {
+        let mut b = bib_test("suivi_choisi", &[("Lanceur", Statut::Aucun, false, None)]);
+        let id = b.config.jeux[0].id;
+        b.config.jeux[0].exe = PathBuf::from("C:/Jeux/Lanceur/lanceur.exe");
+        let processus = |chemin: &str| platform::Processus {
+            pid: 1,
+            chemin: PathBuf::from(chemin),
+            creation: 0,
+        };
+        let cible = |b: &Bibliotheque| b.cible_de_suivi(&b.config.jeux[0].clone());
+
+        // Un programme précis : lui seul compte, plus le lanceur.
+        b.definir_suivi(id, Some(PathBuf::from("C:/Autre/vrai.exe")));
+        let c = cible(&b);
+        assert!(c.correspond(&processus("C:/Autre/vrai.exe")));
+        assert!(!c.correspond(&processus("C:/Jeux/Lanceur/lanceur.exe")));
+
+        // Un dossier : tout ce qui s'y trouve compte.
+        b.definir_suivi(id, Some(PathBuf::from("C:/Jeux/Vrai/Dossier")));
+        let c = cible(&b);
+        assert!(c.correspond(&processus("C:/Jeux/Vrai/Dossier/bin/x.exe")));
+        assert!(!c.correspond(&processus("C:/Jeux/Vrai/Autre/x.exe")));
+
+        // Revenir à l'automatique : le dossier de l'exe.
+        b.definir_suivi(id, None);
+        assert!(cible(&b).correspond(&processus("C:/Jeux/Lanceur/lanceur.exe")));
+        assert!(b.config.jeux[0].suivi.is_none());
+    }
+
+    #[test]
+    fn le_suivi_choisi_est_enregistre_et_absent_du_fichier_sinon() {
+        let mut config = bib_test("suivi_json", &[("Jeu", Statut::Aucun, false, None)]).config;
+        let sans = serde_json::to_string(&config).unwrap();
+        assert!(!sans.contains("\"suivi\""), "rien d'écrit par défaut");
+        config.jeux[0].suivi = Some(PathBuf::from("C:/Autre/vrai.exe"));
+        let avec = serde_json::to_string(&config).unwrap();
+        let relu = Config::depuis_json(&avec).unwrap();
+        assert_eq!(relu.jeux[0].suivi, Some(PathBuf::from("C:/Autre/vrai.exe")));
     }
 
     #[test]
