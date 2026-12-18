@@ -424,7 +424,11 @@ impl App {
     fn demander_suppression(&mut self, id: u64) {
         let Some(jeu) = self.bib.jeu(id) else { return };
         self.dialogue = Some(match self.bib.verifier_suppression(jeu) {
-            Ok(cible) => Dialogue::Supprimer { id, cible },
+            Ok(cible) => Dialogue::Supprimer {
+                avertissement: crate::corbeille::avertissement_pour(&cible),
+                id,
+                cible,
+            },
             Err(raison) => Dialogue::SuppressionRefusee { id, raison },
         });
     }
@@ -534,6 +538,10 @@ impl App {
             self.parties.remove(i);
         }
 
+        // Une partie non détectée n'a rien mesuré : fermer aussitôt ferait
+        // disparaître le message qui l'explique.
+        let toutes_mesurees = messages.iter().all(|(_, _, mesure)| mesure.is_some());
+        let fermer = self.bib.config.fermer_apres_lancement;
         for (id, nom, mesure) in messages {
             // Retour sur le jeu qui vient de se fermer, dans tous les modes.
             self.selection = Some(id);
@@ -552,7 +560,12 @@ impl App {
                     ));
                 }
                 None => self.notifier(format!(
-                    "Le temps de jeu de «\u{a0}{nom}\u{a0}» n'a pas pu être mesuré (jeu non détecté)."
+                    "Le temps de jeu de «\u{a0}{nom}\u{a0}» n'a pas pu être mesuré (jeu non détecté).{}",
+                    if fermer && !self.mode_tv {
+                        " Le launcher reste ouvert."
+                    } else {
+                        ""
+                    }
                 )),
             }
         }
@@ -560,7 +573,7 @@ impl App {
         if self.parties.is_empty() {
             self.reduire_a = None;
             // En plein écran, le launcher revient toujours sur le jeu.
-            if self.bib.config.fermer_apres_lancement && !self.mode_tv {
+            if fermer_apres_partie(fermer, self.mode_tv, toutes_mesurees) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             } else {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
@@ -771,4 +784,10 @@ impl App {
 /// Temps de jeu proposé à la correction, écrit comme `stats::lire_duree` le lit.
 pub(super) fn temps_a_corriger(jeu: &Jeu) -> String {
     stats::duree(jeu.temps_jeu / 60 * 60)
+}
+
+/// Le launcher se ferme à la fin d'une partie seulement si c'est demandé, au
+/// bureau, et si le temps de jeu a bien été mesuré.
+pub(super) fn fermer_apres_partie(demande: bool, mode_tv: bool, toutes_mesurees: bool) -> bool {
+    demande && !mode_tv && toutes_mesurees
 }

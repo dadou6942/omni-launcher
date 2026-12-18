@@ -130,6 +130,30 @@ fn lancer_un_jeu_deja_lance_demande_avant_de_le_rouvrir() {
 }
 
 #[test]
+fn le_launcher_ne_se_ferme_pas_apres_une_partie_non_detectee() {
+    use super::actions::fermer_apres_partie as ferme;
+    assert!(ferme(true, false, true));
+    assert!(!ferme(true, false, false), "rien n'a été mesuré");
+    assert!(!ferme(false, false, true), "réglage décoché");
+    assert!(!ferme(true, true, true), "jamais en plein écran");
+}
+
+#[test]
+fn une_partie_non_detectee_laisse_le_launcher_ouvert_et_le_dit() {
+    let (mut app, emetteur) = app_avec_partie("non_detectee", 0, Duration::ZERO);
+    app.bib.config.fermer_apres_lancement = true;
+    emetteur.send(MsgPartie::NonDetectee).unwrap();
+    app.suivre_parties(&egui::Context::default());
+    assert!(app.parties.is_empty());
+    let texte = app
+        .notification
+        .as_ref()
+        .map(|n| n.texte.clone())
+        .unwrap_or_default();
+    assert!(texte.contains("Le launcher reste ouvert"), "{texte}");
+}
+
+#[test]
 fn le_rappel_du_launcher_n_est_permis_que_quand_le_jeu_ne_tourne_plus() {
     // Vu il y a dix minutes : il est fermé, le launcher attend la fin de la partie.
     let (app, _emetteur) = app_avec_partie("rappel_ferme", 600, Duration::ZERO);

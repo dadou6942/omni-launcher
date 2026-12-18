@@ -87,6 +87,9 @@ pub(super) fn lot_factice() -> LotVisuels {
     }
 }
 
+/// Une image choisie à la main : jeu, genre, nom du fichier enregistré ou erreur.
+pub(super) type ImportVisuel = (u64, Genre, Result<String, String>);
+
 /// Ce que l'utilisateur a demandé dans la boîte de dialogue.
 enum Choix {
     Fichier(Genre),
@@ -331,14 +334,47 @@ impl App {
         self.importer_visuel(id, genre, &fichier);
     }
 
+    /// Lit et vérifie l'image dans un fil : jusqu'à 30 Mo à décoder.
     pub(super) fn importer_visuel(&mut self, id: u64, genre: Genre, fichier: &std::path::Path) {
-        match steamgriddb::importer_image(fichier, id, genre, &self.bib.dossiers.jaquettes) {
-            Ok(nom) => {
-                self.bib.changer_visuel(id, genre, Some(nom));
-                self.icones.invalider_genre(id, genre);
-                self.sauver();
+        let (fichier, dossier) = (fichier.to_path_buf(), self.bib.dossiers.jaquettes.clone());
+        let (tx, rx) = channel();
+        std::thread::spawn(move || {
+            let _ = tx.send((
+                id,
+                genre,
+                steamgriddb::importer_image(&fichier, id, genre, &dossier),
+            ));
+        });
+        self.imports_visuels.push(rx);
+    }
+
+    /// Applique les images importées dont la lecture est finie.
+    pub(super) fn suivre_imports_visuels(&mut self) {
+        let mut finis = Vec::new();
+        self.imports_visuels.retain(|rx| match rx.try_recv() {
+            Ok(r) => {
+                finis.push(r);
+                false
             }
-            Err(e) => self.notifier_erreur(e),
+            Err(std::sync::mpsc::TryRecvError::Empty) => true,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                finis.push((
+                    0,
+                    Genre::Jaquette,
+                    Err("L'import de l'image s'est interrompu.".into()),
+                ));
+                false
+            }
+        });
+        for (id, genre, resultat) in finis {
+            match resultat {
+                Ok(nom) => {
+                    self.bib.changer_visuel(id, genre, Some(nom));
+                    self.icones.invalider_genre(id, genre);
+                    self.sauver();
+                }
+                Err(e) => self.notifier_erreur(e),
+            }
         }
     }
 
@@ -731,6 +767,50 @@ mod tests {
             erreur_d_arret(ERREURS_MAX, Some("réseau".into())),
             Some("réseau".into())
         );
+    }
+
+    #[test]
+    fn importer_une_image_ne_decode_pas_sur_le_fil_d_interface() {
+        let mut app = app_de_test("import_image", config_de_reference());
+        let fichier = app.bib.dossiers.jaquettes.join("source.png");
+        let mut octets = Vec::new();
+        image::RgbaImage::new(2, 2)
+            .write_to(
+                &mut std::io::Cursor::new(&mut octets),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+        std::fs::write(&fichier, octets).unwrap();
+
+        app.importer_visuel(1, Genre::Jaquette, &fichier);
+        assert_eq!(app.imports_visuels.len(), 1, "le décodage part dans un fil");
+        // Le résultat arrive plus tard et s'applique au jeu.
+        for _ in 0..200 {
+            app.suivre_imports_visuels();
+            if app.imports_visuels.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(app.imports_visuels.is_empty());
+        assert!(app.bib.jeu(1).unwrap().jaquette.is_some());
+    }
+
+    #[test]
+    fn une_image_illisible_est_signalee_sans_bloquer() {
+        let mut app = app_de_test("import_image_mauvaise", config_de_reference());
+        let fichier = app.bib.dossiers.jaquettes.join("faux.png");
+        std::fs::write(&fichier, b"pas une image").unwrap();
+        app.importer_visuel(1, Genre::Jaquette, &fichier);
+        for _ in 0..200 {
+            app.suivre_imports_visuels();
+            if app.imports_visuels.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let message = app.notification.as_ref().expect("message").texte.clone();
+        assert!(message.contains("Format d'image non supporté"), "{message}");
     }
 
     #[test]

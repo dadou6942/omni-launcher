@@ -114,14 +114,26 @@ impl App {
     pub(super) fn suivre_scan(&mut self) {
         let Some(scan) = &mut self.scan else { return };
         let mut fini = None;
-        while let Ok(msg) = scan.reception.try_recv() {
-            match msg {
-                MsgScan::Progression { fait, total, nom } => {
+        loop {
+            match scan.reception.try_recv() {
+                Ok(MsgScan::Progression { fait, total, nom }) => {
                     scan.fait = fait;
                     scan.total = total;
                     scan.nom = nom;
                 }
-                MsgScan::Fini(bilan) => fini = Some(bilan),
+                Ok(MsgScan::Fini(bilan)) => fini = Some(bilan),
+                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                // Le fil s'est arrêté sans conclure (panique) : sans cela,
+                // « Scan en cours… » resterait affiché pour toujours.
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    if fini.is_none() {
+                        journal::erreur("Scan", "le fil s'est arrêté sans conclure");
+                        self.scan = None;
+                        self.notifier_erreur("Le scan s'est interrompu. Relancez-le.");
+                        return;
+                    }
+                    break;
+                }
             }
         }
         if let Some(bilan) = fini {
@@ -325,6 +337,27 @@ mod tests {
             2,
             "le disque peut revenir"
         );
+    }
+
+    #[test]
+    fn un_fil_de_scan_mort_ne_laisse_pas_le_scan_en_cours() {
+        let mut app = app_de_test("scan_mort", config_de_reference());
+        let (emetteur, reception) = std::sync::mpsc::channel::<MsgScan>();
+        app.scan = Some(ScanEnCours {
+            reception,
+            annule: Arc::new(AtomicBool::new(false)),
+            fait: 0,
+            total: 1,
+            nom: String::new(),
+        });
+        drop(emetteur);
+        app.suivre_scan();
+        assert!(
+            app.scan.is_none(),
+            "le scan ne reste pas affiché pour toujours"
+        );
+        let message = app.notification.as_ref().expect("message").texte.clone();
+        assert!(message.contains("interrompu"), "{message}");
     }
 
     #[test]

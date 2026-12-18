@@ -104,18 +104,43 @@ impl App {
         }
     }
 
+    /// À la fermeture, attend un instant la réparation qui court encore : la
+    /// configuration est déjà à jour, elle ne serait plus jamais recalculée.
+    pub(super) fn terminer_reparation(&mut self) {
+        let Some(rx) = self.reparation_en_cours.take() else {
+            return;
+        };
+        match rx.recv_timeout(ATTENTE_REPARATION) {
+            Ok(reparations) => {
+                if self.bib.appliquer_reparations(reparations) > 0 {
+                    self.sauver();
+                }
+            }
+            Err(e) => journal::erreur("Réparation des dossiers", format!("abandonnée : {e}")),
+        }
+    }
+
     /// Vrai tant que la liste des sauvegardes est en cours de lecture.
     pub(super) fn sauvegardes_en_cours_de_lecture(&self) -> bool {
         self.sauvegardes_en_lecture.is_some()
     }
 
     /// Remplace toute la configuration (restauration ou import).
-    pub(super) fn remplacer_config(&mut self, mut nouvelle: Config, ctx: &egui::Context) {
+    /// Renvoie `false` quand rien n'a été remplacé.
+    pub(super) fn remplacer_config(&mut self, mut nouvelle: Config, ctx: &egui::Context) -> bool {
+        // Les numéros de jeux changent : le temps d'une partie en cours irait
+        // à un autre jeu.
+        if !self.parties.is_empty() {
+            self.notifier_erreur(
+                "Une partie est en cours : terminez-la avant de remplacer la bibliothèque.",
+            );
+            return false;
+        }
         if let Err(e) = sauvegarde::sauvegarde_immediate(&self.bib.dossiers, "avant-remplacement") {
             self.notifier_erreur(format!(
                 "Copie de sécurité impossible, opération annulée\u{a0}: {e}"
             ));
-            return;
+            return false;
         }
         self.bib.oublier_images_absentes(&mut nouvelle);
         self.bib.config = nouvelle;
@@ -130,6 +155,7 @@ impl App {
         self.appliquer_theme(ctx);
         self.sauver();
         self.rafraichir_sauvegardes();
+        true
     }
 
     pub(super) fn exporter(&mut self, ctx: &egui::Context) {
@@ -305,8 +331,9 @@ impl App {
     pub(super) fn restaurer_sauvegarde(&mut self, chemin: &std::path::Path, ctx: &egui::Context) {
         match sauvegarde::lire(chemin) {
             Ok(config) => {
-                self.remplacer_config(config, ctx);
-                self.notifier("Sauvegarde restaurée.");
+                if self.remplacer_config(config, ctx) {
+                    self.notifier("Sauvegarde restaurée.");
+                }
             }
             Err(e) => self.notifier_erreur(e),
         }
@@ -328,8 +355,9 @@ impl App {
 
     /// Remplace bibliothèque et réglages par ceux d'un fichier importé.
     pub(super) fn importer_par_remplacement(&mut self, config: Config, ctx: &egui::Context) {
-        self.remplacer_config(config, ctx);
-        self.notifier("Bibliothèque importée.");
+        if self.remplacer_config(config, ctx) {
+            self.notifier("Bibliothèque importée.");
+        }
     }
 }
 
@@ -337,6 +365,50 @@ impl App {
 mod tests {
     use super::super::essais::{app_de_test, config_de_reference};
     use super::*;
+
+    #[test]
+    fn remplacer_la_bibliotheque_est_refuse_pendant_une_partie() {
+        let ctx = egui::Context::default();
+        let mut app = app_de_test("remplacement_en_partie", config_de_reference());
+        let (_, reception) = std::sync::mpsc::channel();
+        app.parties.push(crate::app::PartieEnCours {
+            id: 1,
+            nom: "Cité Néon".into(),
+            debut: None,
+            reception,
+            dernier_vu: Arc::new(AtomicU64::new(0)),
+            dernier_point: Instant::now(),
+        });
+        let avant = app.bib.config.jeux.len();
+        app.importer_par_remplacement(Config::default(), &ctx);
+        assert_eq!(app.bib.config.jeux.len(), avant, "rien n'est remplacé");
+        let message = app.notification.as_ref().expect("message").texte.clone();
+        assert!(message.contains("partie est en cours"), "{message}");
+        assert!(!message.contains("importée"), "{message}");
+    }
+
+    #[test]
+    fn fermer_attend_la_reparation_des_dossiers_en_cours() {
+        let mut app = app_de_test("reparation_fermeture", config_de_reference());
+        let ancien = PathBuf::from("C:/Jeux/Collection");
+        let nouveau = PathBuf::from("C:/Jeux/Collection/Neon");
+        app.bib.config.jeu_mut(1).unwrap().cible_suppression = Some(ancien.clone());
+        let (envoi, reception) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            let _ = envoi.send(vec![crate::bibliotheque::Reparation::pour_test(
+                1, ancien, nouveau,
+            )]);
+        });
+        app.reparation_en_cours = Some(reception);
+        app.terminer_reparation();
+        assert!(app.reparation_en_cours.is_none());
+        assert_eq!(
+            app.bib.jeu(1).unwrap().cible_suppression,
+            Some(PathBuf::from("C:/Jeux/Collection/Neon")),
+            "la réparation attendue est appliquée"
+        );
+    }
 
     fn fichier_import(nom: &str, jeux: &str) -> std::path::PathBuf {
         let chemin =

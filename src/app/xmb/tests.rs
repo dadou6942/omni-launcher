@@ -105,6 +105,7 @@ fn une_confirmation_demarre_sur_annuler() {
         Dialogue::Supprimer {
             id: 1,
             cible: PathBuf::from("C:/absent/neon"),
+            avertissement: None,
         },
     ] {
         app.dialogue = None;
@@ -779,6 +780,7 @@ fn une_confirmation_montre_sa_question_et_ce_qui_sera_perdu() {
     app.dialogue = Some(Dialogue::Supprimer {
         id: 1,
         cible: PathBuf::from("C:/absent"),
+        avertissement: None,
     });
     let textes = textes_dessines(|ui| app.vue_xmb(ui));
     let nom = app.bib.jeu(1).unwrap().nom.clone();

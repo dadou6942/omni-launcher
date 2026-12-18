@@ -117,6 +117,17 @@ pub struct Reparation {
     nouveau: PathBuf,
 }
 
+#[cfg(test)]
+impl Reparation {
+    pub fn pour_test(id: u64, ancien: PathBuf, nouveau: PathBuf) -> Self {
+        Self {
+            id,
+            ancien,
+            nouveau,
+        }
+    }
+}
+
 /// Parcourt les dossiers pour retrouver celui de chaque jeu. Lent (jusqu'à
 /// 200 000 entrées par jeu) : à lancer dans un fil.
 pub fn calculer_reparations(jeux: Vec<AReparer>) -> Vec<Reparation> {

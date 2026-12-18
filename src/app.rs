@@ -64,6 +64,8 @@ use tuile::{
 const POINT_DE_CONTROLE: Duration = Duration::from_secs(5 * 60);
 /// Délai entre le lancement d'un jeu et la réduction du launcher, le temps
 /// de lire la notification.
+/// Temps laissé à la réparation des dossiers pour finir quand on ferme.
+const ATTENTE_REPARATION: Duration = Duration::from_secs(3);
 const DELAI_REDUCTION: Duration = Duration::from_millis(1200);
 /// Depuis combien de temps un jeu n'est plus vu pour que la manette puisse
 /// rappeler le launcher (Guide, ou Select et Start).
@@ -193,6 +195,8 @@ enum Dialogue {
     Supprimer {
         id: u64,
         cible: PathBuf,
+        /// Dit pourquoi la corbeille ne gardera pas le dossier, s'il le faut.
+        avertissement: Option<String>,
     },
     SuppressionRefusee {
         id: u64,
@@ -378,6 +382,8 @@ pub struct App {
     cle_sgdb: String,
     edition_visuels: Option<visuels::EditionVisuels>,
     lot_visuels: Option<visuels::LotVisuels>,
+    /// Images choisies à la main, en cours de lecture dans un fil.
+    imports_visuels: Vec<Receiver<visuels::ImportVisuel>>,
     maj: mises_a_jour::EtatMaj,
     /// Zoom d'egui avec lequel la taille d'écran de l'image courante a été
     /// mesurée : celui de l'image précédente, `None` à la première.
@@ -509,6 +515,7 @@ impl App {
             edition_visuels: None,
             zoom_mesure: None,
             lot_visuels: None,
+            imports_visuels: Vec::new(),
             maj: mises_a_jour::EtatMaj::Inconnu,
         }
     }
@@ -671,6 +678,7 @@ impl eframe::App for App {
         self.suivre_scan();
         self.suivre_suppressions();
         self.suivre_visuels(&ctx);
+        self.suivre_imports_visuels();
         self.suivre_lot();
         self.suivre_maj();
         self.proposer_introuvable_suivant();
@@ -722,6 +730,7 @@ impl eframe::App for App {
         self.enregistrer_parties_en_cours();
         self.oublier_retraits();
         self.attendre_transfert();
+        self.terminer_reparation();
         if self.lot_visuels.is_some() {
             // Un lot en cours a déjà modifié des jeux : ne pas les perdre.
             self.annuler_lot();

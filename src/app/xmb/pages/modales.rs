@@ -99,15 +99,27 @@ impl App {
                 e.extend([retirer, annuler]);
                 e
             }
-            Some(Dialogue::Supprimer { id, cible }) => {
+            Some(Dialogue::Supprimer {
+                id,
+                cible,
+                avertissement,
+            }) => {
+                let detail = match avertissement {
+                    Some(texte) => format!("{} : {texte}", cible.display()),
+                    None => format!("{} part à la corbeille", cible.display()),
+                };
                 let mut e = question(
                     format!("Supprimer «\u{a0}{}\u{a0}»\u{a0}?", nom(*id)),
-                    format!("{} part à la corbeille", cible.display()),
+                    detail,
                     *id,
                 );
                 let supprimer = interne(
                     "🗑",
-                    "Mettre à la corbeille",
+                    if avertissement.is_some() {
+                        "Effacer définitivement"
+                    } else {
+                        "Mettre à la corbeille"
+                    },
                     "",
                     Interne::ConfirmerSuppression(*id, cible.clone()),
                 );

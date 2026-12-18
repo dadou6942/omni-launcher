@@ -7,6 +7,7 @@ mod app;
 mod astuces;
 mod bibliotheque;
 mod config;
+mod corbeille;
 mod icons;
 mod instance;
 mod journal;

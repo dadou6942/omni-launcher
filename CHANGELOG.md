@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## Non publié
+
+Points de priorité moyenne et basse du second audit (18 décembre 2026).
+
+### Ajouté
+
+- Supprimer un jeu : si la corbeille ne peut pas garder le dossier (disque sans corbeille, dossier plus gros qu'elle), la confirmation le dit et le bouton devient « Effacer définitivement ».
+
+### Corrigé
+- Une partie non détectée ne ferme plus le launcher quand « Fermer le launcher à la fin de la partie » est coché : le message qui l'explique reste lisible.
+- « Jeux trouvés » : le bouton Annuler pose la même question qu'Échap avant de perdre des noms corrigés.
+- Un scan dont le fil s'arrête sans conclure ne laisse plus « Scan en cours… » affiché : un message demande de le relancer.
+- Importer ou restaurer une bibliothèque est refusé pendant une partie (le temps de jeu serait allé à un autre jeu), et un échec de la copie de sécurité n'est plus suivi de « Bibliothèque importée ».
+- Fermer le launcher attend jusqu'à 3 secondes la réparation des dossiers de collections d'une ancienne configuration, au lieu de la perdre.
+- Choisir une jaquette ou une bannière à la main ne fige plus l'interface : la lecture de l'image se fait dans un fil.
+
 ## 3.1.0
 
 Optimisation interne, les points retenus de l'audit d'usage du 16 décembre 2026, puis ceux de priorité haute du second audit (18 décembre).

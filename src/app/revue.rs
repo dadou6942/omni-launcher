@@ -9,6 +9,8 @@ enum IssueRevue {
     /// Revenir à la liste après avoir failli fermer.
     Reprendre,
     Importer,
+    /// Le bouton « Annuler » : même chemin qu'Échap, avec la même question.
+    Annuler,
     Fermer,
 }
 
@@ -38,13 +40,22 @@ impl App {
             self.quitter_revue();
             return;
         }
-        match fenetre.inner {
+        self.appliquer_issue_revue(fenetre.inner, ctx);
+    }
+
+    fn appliquer_issue_revue(&mut self, issue: IssueRevue, ctx: &egui::Context) {
+        match issue {
             IssueRevue::Continuer => {}
-            IssueRevue::Reprendre => revue.fermeture_demandee = false,
+            IssueRevue::Reprendre => {
+                if let Some(revue) = &mut self.revue {
+                    revue.fermeture_demandee = false;
+                }
+            }
             IssueRevue::Importer => {
                 let candidats = self.revue.take().map(|r| r.candidats).unwrap_or_default();
                 self.importer_revue(candidats, ctx);
             }
+            IssueRevue::Annuler => self.quitter_revue(),
             IssueRevue::Fermer => self.revue = None,
         }
     }
@@ -164,7 +175,7 @@ fn pied(ui: &mut egui::Ui, candidats: &[Candidat]) -> IssueRevue {
             return IssueRevue::Importer;
         }
         if ui.button("Annuler").clicked() {
-            return IssueRevue::Fermer;
+            return IssueRevue::Annuler;
         }
         IssueRevue::Continuer
     })
@@ -210,6 +221,26 @@ mod tests {
             ignore: false,
         }]));
         app
+    }
+
+    #[test]
+    fn annuler_demande_comme_echap_avant_de_perdre_des_noms_corriges() {
+        let ctx = egui::Context::default();
+        let mut app = app_en_revue("revue_annuler");
+        app.appliquer_issue_revue(IssueRevue::Annuler, &ctx);
+        assert!(app.revue.is_none(), "rien à perdre : la revue se ferme");
+
+        let mut app = app_en_revue("revue_annuler_noms");
+        app.revue.as_mut().unwrap().candidats[0].nom = "Mon nom".into();
+        app.appliquer_issue_revue(IssueRevue::Annuler, &ctx);
+        assert!(
+            app.revue
+                .as_ref()
+                .expect("la fenêtre reste")
+                .fermeture_demandee
+        );
+        app.appliquer_issue_revue(IssueRevue::Fermer, &ctx);
+        assert!(app.revue.is_none(), "« Fermer » confirme");
     }
 
     #[test]

@@ -382,3 +382,34 @@ fn le_menu_propose_d_annuler_la_recuperation_des_images_tant_qu_elle_tourne() {
     assert!(titres(&app).contains(&"Annuler la récupération des images".to_string()));
     assert!(!titres(&app).contains(&"Récupérer les images manquantes".to_string()));
 }
+
+#[test]
+fn la_suppression_dit_quand_la_corbeille_ne_gardera_pas_le_dossier() {
+    let mut app = app_de_test("suppression_definitive", config_de_reference());
+    let dialogue = |avertissement| Dialogue::Supprimer {
+        id: 1,
+        cible: PathBuf::from("C:/absent"),
+        avertissement,
+    };
+    app.dialogue = Some(dialogue(None));
+    let titres: Vec<String> = app
+        .elements_dialogue()
+        .into_iter()
+        .map(|e| e.titre)
+        .collect();
+    assert!(
+        titres.contains(&"Mettre à la corbeille".to_string()),
+        "{titres:?}"
+    );
+
+    app.dialogue = Some(dialogue(Some("Ce disque n'a pas de corbeille.".into())));
+    let elements = app.elements_dialogue();
+    let titres: Vec<&str> = elements.iter().map(|e| e.titre.as_str()).collect();
+    assert!(titres.contains(&"Effacer définitivement"), "{titres:?}");
+    assert!(
+        elements
+            .iter()
+            .any(|e| e.detail.contains("pas de corbeille")),
+        "l'avertissement est lisible"
+    );
+}

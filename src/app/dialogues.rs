@@ -30,9 +30,18 @@ impl App {
             ui.set_max_width(theme::LARGEUR_DIALOGUE);
             match dialogue {
                 Dialogue::Retirer(id) => dialogue_retirer(ui, bibliotheque, id, &mut issue),
-                Dialogue::Supprimer { id, cible } => {
-                    dialogue_supprimer(ui, bibliotheque, id, cible, &mut issue)
-                }
+                Dialogue::Supprimer {
+                    id,
+                    cible,
+                    avertissement,
+                } => dialogue_supprimer(
+                    ui,
+                    bibliotheque,
+                    id,
+                    cible,
+                    avertissement.as_deref(),
+                    &mut issue,
+                ),
                 Dialogue::SuppressionRefusee { id, raison } => {
                     dialogue_suppression_refusee(ui, bibliotheque, id, raison, &mut issue)
                 }
@@ -201,6 +210,7 @@ fn dialogue_supprimer(
     bibliotheque: &Config,
     id: &mut u64,
     cible: &std::path::Path,
+    avertissement: Option<&str>,
     issue: &mut Issue,
 ) {
     let p = theme::p();
@@ -217,8 +227,13 @@ fn dialogue_supprimer(
         "Le dossier"
     };
     ui.label(format!(
-        "{genre} suivant de «\u{a0}{}\u{a0}» va être envoyé à la corbeille\u{a0}:",
-        nom(&id, jeux)
+        "{genre} suivant de «\u{a0}{}\u{a0}» va être {}\u{a0}:",
+        nom(&id, jeux),
+        if avertissement.is_some() {
+            "effacé"
+        } else {
+            "envoyé à la corbeille"
+        }
     ));
     ui.add_space(4.0);
     ui.label(
@@ -227,17 +242,25 @@ fn dialogue_supprimer(
             .strong(),
     );
     ui.add_space(4.0);
-    ui.label(
-        RichText::new("Vous pourrez le restaurer depuis la corbeille de Windows.")
-            .color(p.fg_muted),
-    );
+    match avertissement {
+        Some(texte) => ui.label(RichText::new(texte).color(p.danger).strong()),
+        None => ui.label(
+            RichText::new("Vous pourrez le restaurer depuis la corbeille de Windows.")
+                .color(p.fg_muted),
+        ),
+    };
     annoncer_pertes(ui, &id, jeux);
     ui.add_space(10.0);
     ui.horizontal(|ui| {
         if ui
             .add(
                 egui::Button::new(
-                    RichText::new("Mettre à la corbeille").color(theme::texte_sur(p.danger)),
+                    RichText::new(if avertissement.is_some() {
+                        "Effacer définitivement"
+                    } else {
+                        "Mettre à la corbeille"
+                    })
+                    .color(theme::texte_sur(p.danger)),
                 )
                 .fill(p.danger),
             )
