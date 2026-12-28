@@ -172,14 +172,22 @@ impl App {
             .as_ref()
             .map(|d| d.display().to_string())
             .unwrap_or_default();
+        let fichier = jeu
+            .fichier
+            .as_ref()
+            .map(|f| f.display().to_string())
+            .unwrap_or_default();
         let administrateur = if jeu.administrateur {
             "Démarre toujours avec les droits administrateur."
         } else {
             ""
         };
         for (titre, texte) in [
+            ("Informations", &jeu.infos_en_ligne()),
+            ("Description", &jeu.description),
             ("Notes", &jeu.notes),
             ("Arguments de lancement", &jeu.arguments),
+            ("Fichier ouvert par le programme", &fichier),
             ("Dossier de travail", &travail),
             ("Droits", &administrateur.to_string()),
         ] {

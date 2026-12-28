@@ -9,8 +9,11 @@ mod bibliotheque;
 mod config;
 mod corbeille;
 mod icons;
+mod installation;
 mod instance;
 mod journal;
+mod langue;
+mod ligne_de_commande;
 mod maj;
 mod manette;
 mod partie;
@@ -40,11 +43,20 @@ fn main() -> eframe::Result<()> {
     journal::initialiser(&racine);
     journal::installer_crochet_panique();
 
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let demande = ligne_de_commande::lire(&arguments);
+
     // Gardé jusqu'à la fin de `main`, donc de la session.
-    let _verrou = match instance::verrouiller(&instance::nom_verrou(&racine)) {
+    let nom_verrou = instance::nom_verrou(&racine);
+    let verrou = if ligne_de_commande::apres_mise_a_jour(&arguments) {
+        attendre_verrou(&nom_verrou)
+    } else {
+        instance::verrouiller(&nom_verrou)
+    };
+    let _verrou = match verrou {
         Ok(Some(verrou)) => Some(verrou),
         Ok(None) => {
-            instance::montrer_fenetre_existante(TITRE);
+            confier_a_l_instance_ouverte(&racine, demande);
             return Ok(());
         }
         // Sans verrou, mieux vaut ouvrir le launcher que refuser de démarrer.
@@ -78,7 +90,7 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(|cc| {
             theme::initialiser(&cc.egui_ctx);
-            Ok(Box::new(app::App::nouveau(&cc.egui_ctx, dossiers)))
+            Ok(Box::new(app::App::nouveau(&cc.egui_ctx, dossiers, demande)))
         }),
     );
     // Sans console, un OpenGL indisponible fermerait le launcher sans un mot.
@@ -90,6 +102,38 @@ fn main() -> eframe::Result<()> {
         );
     }
     resultat
+}
+
+/// Durée pendant laquelle un launcher relancé après une mise à jour attend que
+/// le précédent ait quitté.
+const ATTENTE_RELANCE: std::time::Duration = std::time::Duration::from_secs(15);
+const PAUSE_RELANCE: std::time::Duration = std::time::Duration::from_millis(200);
+
+/// Prend le verrou dès que le launcher précédent le lâche.
+fn attendre_verrou(nom: &str) -> Result<Option<instance::Verrou>, String> {
+    let debut = std::time::Instant::now();
+    loop {
+        match instance::verrouiller(nom) {
+            Ok(None) if debut.elapsed() < ATTENTE_RELANCE => std::thread::sleep(PAUSE_RELANCE),
+            autre => return autre,
+        }
+    }
+}
+
+/// Une seconde ouverture ne reste pas : elle passe la main à la première. Pour
+/// un jeu à lancer, la fenêtre n'a pas besoin de revenir devant.
+fn confier_a_l_instance_ouverte(
+    racine: &std::path::Path,
+    demande: Option<ligne_de_commande::Demande>,
+) {
+    match demande {
+        Some(ligne_de_commande::Demande::Lancer(id)) => {
+            if let Err(e) = instance::deposer_demande(racine, id) {
+                journal::erreur("Demande de lancement", e);
+            }
+        }
+        None => instance::montrer_fenetre_existante(TITRE),
+    }
 }
 
 /// Icône de la fenêtre : celle intégrée à la compilation, sinon un

@@ -147,6 +147,14 @@ impl App {
             {
                 self.choisir_dossier_scan(ctx);
             }
+            let avec_programme = egui::Button::new("＋  Avec un programme…");
+            if ui
+                .add(avec_programme)
+                .on_hover_text("Un émulateur ou un autre lanceur ouvre chaque jeu : choisissez le programme, puis les fichiers")
+                .clicked()
+            {
+                self.executer(Action::AjouterAvecProgramme, ctx);
+            }
             if !dossiers.is_empty()
                 && ui
                     .add_enabled(self.scan.is_none(), egui::Button::new("🔄  Rescanner"))
@@ -240,6 +248,16 @@ impl App {
             }
             if avant != self.bib.config.echelle {
                 self.sauver();
+            }
+        });
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.label(crate::langue::tr("Langue"));
+            for langue in crate::config::Langue::TOUTES {
+                let choisie = self.bib.config.langue == langue;
+                if ui.selectable_label(choisie, langue.nom()).clicked() && !choisie {
+                    self.executer(Action::ChangerLangue(langue), ctx);
+                }
             }
         });
         ui.add_space(8.0);

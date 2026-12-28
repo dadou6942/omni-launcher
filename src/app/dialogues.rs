@@ -1,8 +1,8 @@
 //! Boîtes de dialogue du mode bureau.
 
 use super::dialogues_fiche::{
-    dialogue_notes, dialogue_remplacer_images, dialogue_renommer_tag, dialogue_supprimer_tag,
-    dialogue_tags,
+    dialogue_infos, dialogue_notes, dialogue_remplacer_images, dialogue_renommer_tag,
+    dialogue_supprimer_tag, dialogue_tags,
 };
 use super::donnees::ModeImport;
 use super::*;
@@ -81,6 +81,19 @@ impl App {
                     definies,
                     manquantes,
                 } => dialogue_remplacer_images(ui, *id_sgdb, definies, manquantes, &mut issue),
+                Dialogue::Infos {
+                    id,
+                    annee,
+                    genre,
+                    editeur,
+                    description,
+                } => dialogue_infos(
+                    ui,
+                    bibliotheque,
+                    *id,
+                    [annee, genre, editeur, description],
+                    &mut issue,
+                ),
                 Dialogue::Notes { id, statut, texte } => {
                     dialogue_notes(ui, bibliotheque, id, statut, texte, &mut issue)
                 }

@@ -297,25 +297,32 @@ impl App {
                         bouton_rond("🔄"),
                     )
                     .on_hover_text(infobulle)
-                    .on_disabled_hover_text("Aucun dossier scanné pour l'instant")
+                    .on_disabled_hover_text(crate::langue::tr(
+                        "Aucun dossier scanné pour l'instant",
+                    ))
                     .clicked()
                 {
                     actions.push(Action::Rescanner);
                 }
-                let scan = egui::Button::new("🗁  Scanner un dossier");
+                let scan = egui::Button::new(crate::langue::tr("🗁  Scanner un dossier"));
                 if ui
                     .add_enabled(self.scan.is_none(), scan)
-                    .on_hover_text("Ajoute tous les jeux d'un dossier, avec un aperçu avant import")
+                    .on_hover_text(crate::langue::tr(
+                        "Ajoute tous les jeux d'un dossier, avec un aperçu avant import",
+                    ))
                     .clicked()
                 {
                     actions.push(Action::Scanner);
                 }
-                let ajouter =
-                    egui::Button::new(RichText::new("+  Ajouter").color(p.sur_accent()).strong())
-                        .fill(p.accent);
+                let ajouter = egui::Button::new(
+                    RichText::new(crate::langue::tr("+  Ajouter"))
+                        .color(p.sur_accent())
+                        .strong(),
+                )
+                .fill(p.accent);
                 if ui
                     .add(ajouter)
-                    .on_hover_text("Ajouter un ou plusieurs .exe (Ctrl+N)")
+                    .on_hover_text(crate::langue::tr("Ajouter un ou plusieurs .exe (Ctrl+N)"))
                     .clicked()
                 {
                     actions.push(Action::Ajouter);
@@ -326,7 +333,9 @@ impl App {
                 self.selecteur_tri(ui);
                 if ui
                     .button(RichText::new("Ctrl+K").color(p.fg_muted))
-                    .on_hover_text("Palette de commandes\u{a0}: toutes les actions")
+                    .on_hover_text(crate::langue::tr(
+                        "Palette de commandes\u{a0}: toutes les actions",
+                    ))
                     .clicked()
                 {
                     actions.push(Action::Palette);
@@ -334,7 +343,7 @@ impl App {
 
                 let rech = ui.add(
                     egui::TextEdit::singleline(&mut self.recherche)
-                        .hint_text("🔍  Rechercher (Ctrl+F)")
+                        .hint_text(crate::langue::tr("🔍  Rechercher (Ctrl+F)"))
                         .desired_width((ui.available_width() - theme::ESPACE_S).max(120.0))
                         .margin(egui::vec2(theme::ESPACE_L, theme::ESPACE_M)),
                 );
@@ -379,15 +388,24 @@ impl App {
     fn selecteur_tri(&mut self, ui: &mut egui::Ui) {
         let avant = self.bib.config.tri;
         egui::ComboBox::from_id_salt("tri")
-            .selected_text(format!("Tri\u{a0}: {}", libelle_tri(avant).to_lowercase()))
+            .selected_text(format!(
+                "{}\u{a0}: {}",
+                crate::langue::tr("Tri"),
+                crate::langue::tr(libelle_tri(avant)).to_lowercase()
+            ))
             .show_ui(ui, |ui| {
                 for t in [
                     Tri::Nom,
                     Tri::DernierLancement,
                     Tri::DateAjout,
                     Tri::TempsDeJeu,
+                    Tri::Annee,
                 ] {
-                    ui.selectable_value(&mut self.bib.config.tri, t, libelle_tri(t));
+                    ui.selectable_value(
+                        &mut self.bib.config.tri,
+                        t,
+                        crate::langue::tr(libelle_tri(t)),
+                    );
                 }
             });
         if avant != self.bib.config.tri {
@@ -410,6 +428,7 @@ pub(super) fn libelle_tri(t: Tri) -> &'static str {
         Tri::DernierLancement => "Récents",
         Tri::DateAjout => "Date d'ajout",
         Tri::TempsDeJeu => "Temps de jeu",
+        Tri::Annee => "Année de sortie",
     }
 }
 

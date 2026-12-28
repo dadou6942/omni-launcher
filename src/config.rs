@@ -2,6 +2,7 @@
 //! dossier de raccourcis `.lnk`.
 
 use crate::journal;
+pub use crate::langue::Langue;
 use crate::texte::cle_de_tri;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -65,6 +66,19 @@ pub struct Jeu {
     /// Le jeu se lance toujours avec les droits administrateur.
     #[serde(default, skip_serializing_if = "est_faux")]
     pub administrateur: bool,
+    /// Fichier que `exe` ouvre : un jeu d'émulateur ou d'un autre lanceur. `exe`
+    /// est alors le programme, partagé par tous les jeux qu'il ouvre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fichier: Option<PathBuf>,
+    /// Année de sortie, saisie à la main.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub annee: Option<u16>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub genre: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub editeur: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
 }
 
 fn est_faux(valeur: &bool) -> bool {
@@ -195,6 +209,35 @@ impl Jeu {
             suivi: None,
             dossier_travail: None,
             administrateur: false,
+            fichier: None,
+            annee: None,
+            genre: String::new(),
+            editeur: String::new(),
+            description: String::new(),
+        }
+    }
+
+    /// Genre, éditeur et année saisis, séparés par « · » ; vide si rien n'est saisi.
+    pub fn infos_en_ligne(&self) -> String {
+        let annee = self.annee.map(|a| a.to_string()).unwrap_or_default();
+        [self.genre.as_str(), self.editeur.as_str(), annee.as_str()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+
+    /// Arguments passés au programme : ceux de l'utilisateur, puis le fichier
+    /// du jeu entre guillemets s'il y en a un.
+    pub fn arguments_complets(&self) -> String {
+        let Some(fichier) = &self.fichier else {
+            return self.arguments.clone();
+        };
+        let fichier = format!("\"{}\"", fichier.display());
+        if self.arguments.is_empty() {
+            fichier
+        } else {
+            format!("{} {fichier}", self.arguments)
         }
     }
 
@@ -269,6 +312,7 @@ pub enum Tri {
     DernierLancement,
     DateAjout,
     TempsDeJeu,
+    Annee,
 }
 
 /// Présentation de la bibliothèque.
@@ -402,6 +446,9 @@ pub struct Config {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fichiers_ecartes: Vec<PathBuf>,
     pub theme: Theme,
+    /// Langue de l'interface ; absente du fichier tant que c'est le français.
+    #[serde(skip_serializing_if = "Langue::est_francais")]
+    pub langue: Langue,
     /// Couleur d'accent choisie par l'utilisateur, à la place de celle du thème.
     pub accent_perso: Option<[u8; 3]>,
     pub prochain_id: u64,
@@ -484,6 +531,7 @@ impl Default for Config {
             dossiers_scan: Vec::new(),
             fichiers_ecartes: Vec::new(),
             theme: Theme::Omni,
+            langue: Langue::Francais,
             accent_perso: None,
             prochain_id: 1,
             jeux: Vec::new(),

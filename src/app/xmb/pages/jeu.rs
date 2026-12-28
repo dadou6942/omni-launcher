@@ -20,6 +20,28 @@ fn suivi_affiche(jeu: &Jeu) -> String {
     }
 }
 
+/// Ligne qui saisit une information du jeu, sa valeur actuelle en détail.
+fn saisir_info(jeu: &Jeu, champ: ChampInfo) -> Element {
+    let valeur = match champ {
+        ChampInfo::Annee => jeu.annee.map(|a| a.to_string()).unwrap_or_default(),
+        ChampInfo::Genre => jeu.genre.clone(),
+        ChampInfo::Editeur => jeu.editeur.clone(),
+        ChampInfo::Description => jeu.description.clone(),
+    };
+    let detail = if valeur.is_empty() {
+        "Non renseigné".to_string()
+    } else {
+        valeur.clone()
+    };
+    saisir(
+        "ℹ",
+        champ.libelle(),
+        detail,
+        valeur,
+        Saisie::Info(jeu.id, champ),
+    )
+}
+
 fn travail_affiche(jeu: &Jeu) -> String {
     match &jeu.dossier_travail {
         Some(chemin) => chemin.display().to_string(),
@@ -113,6 +135,10 @@ impl App {
             ));
         }
         e.extend([
+            saisir_info(j, ChampInfo::Annee),
+            saisir_info(j, ChampInfo::Genre),
+            saisir_info(j, ChampInfo::Editeur),
+            saisir_info(j, ChampInfo::Description),
             saisir(
                 "⚙",
                 "Arguments de lancement",
@@ -168,6 +194,12 @@ impl App {
                 "Toujours jouer en administrateur",
                 if j.administrateur { "Oui" } else { "Non" },
                 Action::BasculerAdministrateur(id),
+            ),
+            action(
+                "🔗",
+                "Raccourci sur le Bureau",
+                "Un double-clic lance le jeu",
+                Action::CreerRaccourci(id),
             ),
             action(
                 "🗁",

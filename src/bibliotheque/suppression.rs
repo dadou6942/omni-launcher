@@ -5,6 +5,14 @@ use super::*;
 impl Bibliotheque {
     /// Garde-fous avant d'envoyer un dossier à la corbeille.
     pub fn verifier_suppression(&self, jeu: &Jeu) -> Result<PathBuf, String> {
+        if jeu.fichier.is_some() {
+            return Err(
+                "Ce jeu est un fichier ouvert par un programme : le supprimer du disque \
+                 enverrait le programme à la corbeille. Retirez-le du launcher, ou supprimez \
+                 son fichier à la main."
+                    .into(),
+            );
+        }
         let cible = jeu.cible_corbeille();
 
         if !cible.exists() {

@@ -48,6 +48,8 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 
 | Fonctionnalité | Aujourd'hui | Bureau | Manette |
 |---|---|---|---|
+| Ajouter des jeux ouverts par un programme (émulateur, autre lanceur) : un jeu par fichier, lancé avec le fichier en argument ; jamais supprimé du disque | Paramètres, palette Ctrl+K, menu plein écran | [ ] | [ ] |
+| Au démarrage, jeux apparus dans les dossiers déjà scannés : bandeau, import après confirmation | Démarrage, palette Ctrl+K | [ ] | [ ] |
 | Ajouter un ou plusieurs `.exe` | Bouton | [~] | [~] |
 | Glisser-déposer de `.exe` | Fenêtre | [~] | n/a |
 | Glisser-déposer ou choisir un raccourci `.lnk` (le jeu ajouté est son `.exe` visé) | Fenêtre, Ajouter un jeu | [~] | [~] |
@@ -83,6 +85,8 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Arguments de lancement | Menu du jeu | [~] | [~] |
 | Dossier de travail du jeu, et retour à celui de l'exécutable | Menu du jeu, palette Ctrl+K | [ ] | [ ] |
 | Toujours jouer en administrateur (invite UAC) | Menu du jeu, palette Ctrl+K | [ ] | [ ] |
+| Raccourci du jeu sur le Bureau (double-clic : `omni_launcher.exe --lancer <numéro>`, via l'instance déjà ouverte) | Menu du jeu, palette Ctrl+K | [ ] | [ ] |
+| Année, genre, éditeur et description saisis à la main (absents de `config.json` tant qu'ils sont vides), cherchés par la recherche, tri par année | Menu du jeu, fiche, palette Ctrl+K | [ ] | [ ] |
 | Retirer du launcher, avec confirmation | Menu du jeu | [~] | [~] |
 | Supprimer du disque vers la corbeille, avec confirmation | Menu du jeu | [~] | [~] |
 | Garde-fous de suppression et message de refus | Menu du jeu | [~] | [~] |
@@ -133,6 +137,8 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 
 | Fonctionnalité | Aujourd'hui | Bureau | Manette |
 |---|---|---|---|
+| Installer la mise à jour en un clic : téléchargement du `.exe` de la release du dépôt, ancien exemplaire gardé (`omni_launcher.ancien.exe`), redémarrage au choix | Paramètres, palette Ctrl+K, menu plein écran | [ ] | [ ] |
+| Langue de l'interface : français ou anglais (menus, palette, messages, barre du bureau) | Paramètres, palette Ctrl+K, menu plein écran | [ ] | [ ] |
 | `config.json` unique, écriture atomique | Automatique | [~] | [~] |
 | Migration depuis les anciennes versions | Automatique | [x] | [x] |
 | Fichier corrompu mis de côté (`.bak` horodaté) | Automatique | [~] | [~] |
@@ -219,6 +225,9 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 
 ## 3. Limites connues
 
+- **Interface en anglais** : le menu plein écran, la palette Ctrl+K, les messages et la barre du bureau sont traduits ; les boîtes de dialogue, les cartes de Paramètres et certaines phrases composées restent en français. Un test garde les menus et la palette : une ligne ajoutée sans traduction le fait échouer.
+- **Mise à jour en un clic** : le fichier téléchargé est contrôlé (adresse du dépôt, taille, en-tête de programme Windows) mais pas signé : la release ne publie pas d'empreinte. Le remplacement n'a pas été essayé avec une vraie release.
+- **Raccourci de jeu** : il vise l'exécutable du launcher à l'endroit où il se trouve ; déplacer le launcher le casse.
 - **Captures d'écran du README** : à ajouter dans `docs/captures/` (vue jaquettes avec le panneau de détail, vue liste, palette, carrousel, clavier virtuel).
 
 - **Manette physique** : une manette branchée a été détectée et a affiché les boutons PlayStation automatiquement, mais les parcours complets ont été testés au clavier.

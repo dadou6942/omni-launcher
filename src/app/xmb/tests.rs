@@ -798,3 +798,36 @@ fn une_confirmation_montre_sa_question_et_ce_qui_sera_perdu() {
         );
     }
 }
+
+#[test]
+fn passer_en_anglais_traduit_le_menu_la_palette_et_les_messages_sans_toucher_aux_noms() {
+    let mut app = app_de_test("langue_anglais", config_de_reference());
+    let ctx = egui::Context::default();
+    let titres = |app: &mut App, page: Page| -> Vec<String> {
+        app.elements_page(&page)
+            .into_iter()
+            .map(|e| e.titre)
+            .collect()
+    };
+
+    assert!(titres(&mut app, Page::Apparence).contains(&"Thème".to_string()));
+    app.executer(Action::ChangerLangue(crate::config::Langue::Anglais), &ctx);
+
+    let apparence = titres(&mut app, Page::Apparence);
+    assert!(apparence.contains(&"Theme".to_string()), "{apparence:?}");
+    assert!(apparence.contains(&"Language".to_string()), "{apparence:?}");
+    let jeu = titres(&mut app, Page::OptionsJeu(1));
+    assert!(jeu.contains(&"Play".to_string()), "{jeu:?}");
+    let nom = app.bib.jeu(1).unwrap().nom.clone();
+    let jeux: Vec<String> = app
+        .elements_categorie(Categorie::Jeux)
+        .into_iter()
+        .map(|e| e.titre)
+        .collect();
+    assert!(
+        jeux.contains(&nom),
+        "le nom d'un jeu reste tel quel : {jeux:?}"
+    );
+    assert_eq!(app.bib.config.langue, crate::config::Langue::Anglais);
+    crate::langue::definir(crate::config::Langue::Francais);
+}

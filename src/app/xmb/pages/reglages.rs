@@ -70,6 +70,12 @@ impl App {
                 Page::Fichiers(But::Ajouter, None),
             ),
             page(
+                "+",
+                "Ajouter avec un programme",
+                "Émulateur ou lanceur : le programme, puis le fichier",
+                Page::Fichiers(But::Programme, None),
+            ),
+            page(
                 "🗁",
                 "Scanner un dossier",
                 "",
@@ -294,11 +300,30 @@ impl App {
             EtatMaj::Recherche { .. } => e.push(info("Recherche en cours…", "")),
             EtatMaj::AJour => e.push(info("Le launcher est à jour", "")),
             EtatMaj::Erreur(m) => e.push(info(m.clone(), "")),
-            EtatMaj::Disponible(p) => e.push(interne(
-                "⬆",
-                format!("Version {} disponible", p.version),
-                "Ouvre la page de téléchargement\u{a0}: il faudra la souris",
-                Interne::OuvrirPageMaj(p.url.clone()),
+            EtatMaj::Disponible(p) => {
+                if p.executable.is_some() {
+                    e.push(action(
+                        "⬇",
+                        format!("Installer la version {}", p.version),
+                        "Télécharge, garde l'ancienne à côté, puis propose de redémarrer",
+                        Action::InstallerMaj,
+                    ));
+                }
+                e.push(interne(
+                    "⬆",
+                    format!("Version {} disponible", p.version),
+                    "Ouvre la page de téléchargement\u{a0}: il faudra la souris",
+                    Interne::OuvrirPageMaj(p.url.clone()),
+                ));
+            }
+            EtatMaj::Installation { version, .. } => {
+                e.push(info(format!("Installation de la version {version}…"), ""));
+            }
+            EtatMaj::Installee { version, .. } => e.push(action(
+                "↻",
+                format!("Redémarrer pour passer à la version {version}"),
+                "Elle est installée",
+                Action::RedemarrerMaj,
             )),
         }
         e.push(action("🔄", "Vérifier maintenant", "", Action::VerifierMaj));

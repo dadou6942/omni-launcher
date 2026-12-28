@@ -941,3 +941,152 @@ fn les_options_de_lancement_d_un_jeu_se_changent_par_les_actions() {
     let relue = Config::charger(&app.bib.dossiers.config);
     assert!(relue.jeux[0].dossier_travail.is_none(), "enregistré");
 }
+
+#[test]
+fn un_jeu_demande_de_l_exterieur_passe_par_le_lancement_normal() {
+    let mut app = app_de_test("demande_externe", config_de_reference());
+    let ctx = egui::Context::default();
+    // L'exécutable du jeu 1 n'existe pas : on arrive à la question « introuvable »
+    // sans rien lancer.
+    app.lancer_demande(1, &ctx);
+    assert!(matches!(app.dialogue, Some(Dialogue::Introuvable(1))));
+
+    app.dialogue = None;
+    app.lancer_demande(9999, &ctx);
+    assert!(app.dialogue.is_none());
+    let message = app.notification.as_ref().expect("message").texte.clone();
+    assert!(message.contains("plus dans la bibliothèque"), "{message}");
+}
+
+#[test]
+fn une_demande_deposee_par_une_autre_ouverture_est_suivie() {
+    let mut app = app_de_test("demande_deposee", config_de_reference());
+    let ctx = egui::Context::default();
+    let (envoi, reception) = channel();
+    app.demandes = Some(reception);
+    envoi.send(1).unwrap();
+    app.suivre_demandes(&ctx);
+    assert!(matches!(app.dialogue, Some(Dialogue::Introuvable(1))));
+}
+
+#[cfg(windows)]
+#[test]
+fn un_raccourci_de_bureau_lance_le_jeu_par_son_numero() {
+    let mut app = app_de_test("raccourci_jeu", config_de_reference());
+    let dossier = app.bib.dossiers.racine.join("bureau_essai");
+    std::fs::create_dir_all(&dossier).unwrap();
+    app.bib.config.jeux[0].nom = "Cité: Néon?".into();
+
+    let premier = app
+        .creer_raccourci_dans(1, &dossier)
+        .expect("raccourci créé");
+    assert_eq!(premier.file_name().unwrap(), "Cité Néon.lnk");
+    assert_eq!(
+        crate::raccourci::cible(&premier),
+        std::env::current_exe().ok(),
+        "le raccourci ouvre le launcher"
+    );
+    let second = app
+        .creer_raccourci_dans(1, &dossier)
+        .expect("second raccourci");
+    assert_eq!(
+        second.file_name().unwrap(),
+        "Cité Néon (2).lnk",
+        "rien n'est écrasé"
+    );
+    assert!(premier.is_file() && second.is_file());
+}
+
+#[test]
+fn ajouter_un_fichier_avec_un_programme_selectionne_le_nouveau_jeu() {
+    let mut app = app_de_test("avec_programme", config_de_reference());
+    let ctx = egui::Context::default();
+    app.ajouter_avec_programme(
+        PathBuf::from("C:/emu/snes.exe"),
+        vec![PathBuf::from("D:/roms/Zelda_3.sfc")],
+        &ctx,
+    );
+    let nouveau = app.bib.config.jeux.last().unwrap();
+    assert_eq!(nouveau.nom, "Zelda 3");
+    assert_eq!(app.selection, Some(nouveau.id));
+    let message = app.notification.as_ref().expect("message").texte.clone();
+    assert!(message.contains("Zelda 3"), "{message}");
+}
+
+#[test]
+fn les_informations_du_formulaire_s_enregistrent_ou_sont_refusees_en_bloc() {
+    let mut app = app_de_test("infos_formulaire", config_de_reference());
+    assert!(app.enregistrer_infos(1, "1998", "RPG", "Square", "Long."));
+    let jeu = app.bib.jeu(1).unwrap();
+    assert_eq!((jeu.annee, jeu.genre.as_str()), (Some(1998), "RPG"));
+    let relue = Config::charger(&app.bib.dossiers.config);
+    assert_eq!(relue.jeux[0].annee, Some(1998), "enregistré");
+
+    // Une année fausse n'enregistre rien, pas même le genre.
+    assert!(!app.enregistrer_infos(1, "abc", "Autre", "Autre", "Autre"));
+    assert_eq!(app.bib.jeu(1).unwrap().genre, "RPG");
+    let message = app.notification.as_ref().expect("message").texte.clone();
+    assert!(message.contains("année"), "{message}");
+}
+
+#[test]
+fn une_mise_a_jour_installee_propose_de_redemarrer() {
+    use crate::app::mises_a_jour::EtatMaj;
+    use std::sync::mpsc::channel;
+
+    let mut app = app_de_test("maj_installee", config_de_reference());
+    let (envoi, reception) = channel();
+    app.maj = EtatMaj::Installation {
+        version: "3.1.2".into(),
+        courant: PathBuf::from("C:/jeux/omni_launcher.exe"),
+        reception,
+    };
+    app.suivre_maj();
+    assert!(
+        matches!(app.maj, EtatMaj::Installation { .. }),
+        "rien reçu : on attend"
+    );
+
+    envoi.send(Ok(())).unwrap();
+    app.suivre_maj();
+
+    assert!(matches!(&app.maj, EtatMaj::Installee { version, .. } if version == "3.1.2"));
+    let message = app.notification.as_ref().expect("message").texte.clone();
+    assert!(message.contains("3.1.2"), "{message}");
+}
+
+#[test]
+fn un_echec_d_installation_se_dit_et_laisse_la_version_disponible_a_reessayer() {
+    use crate::app::mises_a_jour::EtatMaj;
+    use std::sync::mpsc::channel;
+
+    let mut app = app_de_test("maj_echec", config_de_reference());
+    let (envoi, reception) = channel();
+    app.maj = EtatMaj::Installation {
+        version: "3.1.2".into(),
+        courant: PathBuf::from("C:/jeux/omni_launcher.exe"),
+        reception,
+    };
+    envoi.send(Err("Connexion impossible".to_string())).unwrap();
+    app.suivre_maj();
+
+    assert!(matches!(&app.maj, EtatMaj::Erreur(m) if m.contains("Connexion impossible")));
+}
+
+#[test]
+fn sans_executable_dans_la_release_l_installation_renvoie_vers_la_page() {
+    use crate::app::mises_a_jour::EtatMaj;
+    use crate::maj::Publication;
+
+    let mut app = app_de_test("maj_sans_exe", config_de_reference());
+    app.maj = EtatMaj::Disponible(Publication {
+        version: "3.1.2".into(),
+        url: crate::maj::PAGE_RELEASES.into(),
+        executable: None,
+    });
+    app.installer_maj(&egui::Context::default());
+
+    assert!(matches!(app.maj, EtatMaj::Disponible(_)), "rien ne démarre");
+    let message = app.notification.as_ref().expect("message").texte.clone();
+    assert!(message.contains("page"), "{message}");
+}

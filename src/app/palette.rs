@@ -46,7 +46,7 @@ pub(super) struct EntreePalette {
 
 fn entree(libelle: impl Into<String>, raccourci: &'static str, action: Action) -> EntreePalette {
     EntreePalette {
-        libelle: libelle.into(),
+        libelle: crate::langue::tr_chaine(libelle.into()),
         raccourci,
         action,
     }
@@ -103,6 +103,11 @@ impl App {
     fn entrees_generales(&self) -> Vec<EntreePalette> {
         let mut e = vec![
             entree("Ajouter un jeu", "Ctrl+N", Action::Ajouter),
+            entree(
+                "Ajouter des jeux ouverts par un programme (émulateur)",
+                "",
+                Action::AjouterAvecProgramme,
+            ),
             entree("Scanner un dossier", "Ctrl+O", Action::Scanner),
             entree("Rescanner les dossiers de jeux", "", Action::Rescanner),
             entree("Tirer un jeu au hasard", "", Action::JeuAuHasard),
@@ -172,6 +177,16 @@ impl App {
             entree("Vérifier les mises à jour", "", Action::VerifierMaj),
             entree("Quitter", "", Action::Quitter),
         ];
+        if self.maj_installable() {
+            e.push(entree("Installer la mise à jour", "", Action::InstallerMaj));
+        }
+        if matches!(self.maj, mises_a_jour::EtatMaj::Installee { .. }) {
+            e.push(entree(
+                "Redémarrer pour terminer la mise à jour",
+                "",
+                Action::RedemarrerMaj,
+            ));
+        }
         if self.nouveaux_a_voir() > 0 {
             let libelle = "Voir les nouveaux jeux trouvés au démarrage";
             e.push(entree(libelle, "", Action::VoirNouveaux));
@@ -200,12 +215,17 @@ impl App {
             Tri::DernierLancement,
             Tri::DateAjout,
             Tri::TempsDeJeu,
+            Tri::Annee,
         ] {
             e.push(entree(
                 format!("Trier par : {}", libelle_tri(t)),
                 "",
                 Action::ChangerTri(t),
             ));
+        }
+        for langue in crate::config::Langue::TOUTES {
+            let libelle = format!("Langue\u{a0}: {}", langue.nom());
+            e.push(entree(libelle, "", Action::ChangerLangue(langue)));
         }
         for theme_choisi in theme::TOUS {
             let libelle = format!("Thème : {}", theme::nom(theme_choisi));
@@ -442,6 +462,11 @@ impl App {
                 Action::EditerVisuels(id),
             ),
             entree(
+                format!("{nom} : année, genre, éditeur et description"),
+                "",
+                Action::EditerInfos(id),
+            ),
+            entree(
                 format!("{nom} : arguments de lancement"),
                 "",
                 Action::EditerArguments(id),
@@ -485,6 +510,11 @@ impl App {
                 format!("{nom} : toujours jouer en administrateur (oui ou non)"),
                 "",
                 Action::BasculerAdministrateur(id),
+            ),
+            entree(
+                format!("{nom} : créer un raccourci sur le Bureau"),
+                "",
+                Action::CreerRaccourci(id),
             ),
             entree(
                 format!("{nom} : retirer du launcher"),

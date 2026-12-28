@@ -52,6 +52,12 @@ impl App {
         match but {
             But::Ajouter => self.ajouter_fichiers(vec![chemin], ctx),
             But::Scanner => self.lancer_scan(chemin, ctx),
+            But::Programme => self
+                .xmb
+                .ouvrir(Page::Fichiers(But::FichierDuProgramme(chemin), None)),
+            But::FichierDuProgramme(programme) => {
+                self.ajouter_avec_programme(programme, vec![chemin], ctx);
+            }
             But::Localiser(id) => {
                 self.dialogue = None;
                 self.adopter_exe(id, chemin);
@@ -238,7 +244,10 @@ impl App {
             return exe.parent().map(Path::to_path_buf);
         }
         let retenu = self.xmb.derniers_dossiers.get(but.sorte()).cloned();
-        let pour_des_jeux = matches!(but, But::Ajouter | But::Scanner | But::Localiser(_));
+        let pour_des_jeux = matches!(
+            but,
+            But::Ajouter | But::Scanner | But::Localiser(_) | But::Programme
+        );
         retenu.or_else(|| {
             let scanne = self.bib.config.dernier_dossier_scan.clone();
             scanne.filter(|_| pour_des_jeux)
@@ -309,6 +318,12 @@ impl App {
             }
             Saisie::Notes(id) => self.bib.definir_notes(id, &texte),
             Saisie::Arguments(id) => self.bib.definir_arguments(id, &texte),
+            Saisie::Info(id, champ) => {
+                if let Err(raison) = self.bib.definir_info(id, champ, &texte) {
+                    self.notifier_erreur(raison);
+                    return;
+                }
+            }
             Saisie::TempsDeJeu(id) => {
                 self.corriger_temps(id, &texte);
                 return;

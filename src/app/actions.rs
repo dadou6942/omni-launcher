@@ -17,6 +17,7 @@ impl App {
             Action::AllerSection(section) => self.aller_section(section),
             Action::Ouvrir(vue) => self.ouvrir_vue(vue),
             Action::Ajouter => self.choisir_exe(ctx),
+            Action::AjouterAvecProgramme => self.choisir_programme_et_fichiers(ctx),
             Action::Scanner => self.choisir_dossier_scan(ctx),
             Action::Rescanner => self.rescanner(ctx),
             Action::OublierDossier(dossier) => self.oublier_dossier(&dossier),
@@ -33,6 +34,7 @@ impl App {
             Action::ChangerAffichage(affichage) => self.changer_affichage(affichage),
             Action::ChangerTri(tri) => self.changer_tri(tri),
             Action::ChangerTheme(theme) => self.changer_theme(theme, ctx),
+            Action::ChangerLangue(langue) => self.changer_langue(langue),
             Action::ChangerEchelle(echelle) => self.changer_echelle(echelle),
             Action::Regler(parametre) => self.appliquer_parametre(parametre, ctx),
             Action::DemanderRestauration(i) => self.demander_restauration(i),
@@ -51,6 +53,8 @@ impl App {
             Action::RecupererImages => self.recuperer_images(ctx),
             Action::AnnulerRecuperation => self.annuler_lot(),
             Action::VerifierMaj => self.verifier_maj_a_la_demande(ctx),
+            Action::InstallerMaj => self.installer_maj(ctx),
+            Action::RedemarrerMaj => self.redemarrer_apres_maj(ctx),
             Action::OuvrirDonnees => self.ouvrir_dossier(self.bib.dossiers.racine.clone()),
             Action::OuvrirSauvegardes => self.ouvrir_dossier(self.bib.dossiers.sauvegardes.clone()),
             Action::OuvrirJournal => self.ouvrir_journal(),
@@ -69,6 +73,7 @@ impl App {
             Action::ChoisirSuivi(id) => self.choisir_suivi(id, false),
             Action::ChoisirSuiviDossier(id) => self.choisir_suivi(id, true),
             Action::OublierSuivi(id) => self.adopter_suivi(id, None),
+            Action::CreerRaccourci(id) => self.creer_raccourci(id),
             Action::ChoisirDossierTravail(id) => self.choisir_dossier_travail(id),
             Action::OublierDossierTravail(id) => self.adopter_dossier_travail(id, None),
             Action::BasculerAdministrateur(id) => self.basculer_administrateur(id),
@@ -78,6 +83,7 @@ impl App {
             Action::RetablirIcone(id) => self.retablir_icone(id),
             Action::OuvrirEmplacement(id) => self.ouvrir_emplacement(id),
             Action::EditerArguments(id) => self.editer_arguments(id),
+            Action::EditerInfos(id) => self.editer_infos(id),
             Action::EditerTemps(id) => self.editer_temps(id),
             Action::EditerTags(id) => self.editer_tags(id),
             Action::BasculerSelection(id) => self.basculer_selection(id),
@@ -209,6 +215,12 @@ impl App {
         if (ctx.zoom_factor() - voulu).abs() > 0.01 {
             ctx.set_zoom_factor(voulu);
         }
+    }
+
+    fn changer_langue(&mut self, langue: crate::config::Langue) {
+        self.bib.config.langue = langue;
+        crate::langue::definir(langue);
+        self.sauver();
     }
 
     fn changer_theme(&mut self, theme: crate::config::Theme, ctx: &egui::Context) {
@@ -372,6 +384,18 @@ impl App {
         }
     }
 
+    fn editer_infos(&mut self, id: u64) {
+        if let Some(j) = self.bib.jeu(id) {
+            self.dialogue = Some(Dialogue::Infos {
+                id,
+                annee: j.annee.map(|a| a.to_string()).unwrap_or_default(),
+                genre: j.genre.clone(),
+                editeur: j.editeur.clone(),
+                description: j.description.clone(),
+            });
+        }
+    }
+
     fn editer_arguments(&mut self, id: u64) {
         if let Some(j) = self.bib.jeu(id) {
             self.dialogue = Some(Dialogue::Arguments {
@@ -410,6 +434,49 @@ impl App {
         self.bib.definir_temps(id, secondes);
         self.sauver();
         true
+    }
+
+    /// Enregistre les informations saisies ; rien n'est enregistré si l'année
+    /// est fausse. `false` : le formulaire reste ouvert.
+    pub(super) fn enregistrer_infos(
+        &mut self,
+        id: u64,
+        annee: &str,
+        genre: &str,
+        editeur: &str,
+        description: &str,
+    ) -> bool {
+        // L'année d'abord : c'est le seul champ qui peut être refusé.
+        let champs = [
+            (ChampInfo::Annee, annee),
+            (ChampInfo::Genre, genre),
+            (ChampInfo::Editeur, editeur),
+            (ChampInfo::Description, description),
+        ];
+        for (champ, texte) in champs {
+            if let Err(raison) = self.bib.definir_info(id, champ, texte) {
+                self.notifier_erreur(raison);
+                return false;
+            }
+        }
+        self.sauver();
+        true
+    }
+
+    /// Enregistre la boîte « Informations » ; si l'année est fausse, la boîte
+    /// se rouvre avec ce qui a été tapé.
+    pub(super) fn valider_infos(&mut self, id: u64, saisie: [String; 4]) {
+        let [annee, genre, editeur, description] = &saisie;
+        if !self.enregistrer_infos(id, annee, genre, editeur, description) {
+            let [annee, genre, editeur, description] = saisie;
+            self.dialogue = Some(Dialogue::Infos {
+                id,
+                annee,
+                genre,
+                editeur,
+                description,
+            });
+        }
     }
 
     fn editer_tags(&mut self, id: u64) {

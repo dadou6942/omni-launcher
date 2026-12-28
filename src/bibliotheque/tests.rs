@@ -950,3 +950,140 @@ fn un_dossier_de_travail_disparu_refuse_le_lancement_sans_rien_lancer() {
     }
     assert_eq!(b.jeu(1).unwrap().nb_lancements, 0, "rien n'a été lancé");
 }
+
+#[test]
+fn un_programme_et_des_fichiers_font_un_jeu_par_fichier() {
+    let mut b = bib_test("avec_programme", &[("A", Statut::Aucun, false, None)]);
+    let programme = PathBuf::from("C:/emu/snes.exe");
+    let zelda = PathBuf::from("D:/roms/Zelda_3.sfc");
+    let mario = PathBuf::from("D:/roms/Super_Mario_World.sfc");
+    let ajout = b.ajouter_avec_programme(&programme, vec![zelda.clone(), mario.clone()]);
+    assert_eq!(ajout.ids.len(), 2);
+    let jeu = b.jeu(ajout.ids[0]).unwrap();
+    assert_eq!(jeu.exe, programme);
+    assert_eq!(jeu.fichier, Some(zelda.clone()));
+    assert_eq!(jeu.nom, "Zelda 3");
+    assert!(jeu.cible_suppression.is_none());
+
+    // Le même fichier avec le même programme n'est pas ajouté deux fois.
+    let encore = b.ajouter_avec_programme(&programme, vec![zelda]);
+    assert!(encore.ids.is_empty());
+    assert_eq!(b.config.jeux.len(), 3);
+}
+
+#[test]
+fn un_jeu_ouvert_par_un_programme_ne_se_supprime_pas_du_disque() {
+    let mut b = bib_test("suppression_fichier", &[("A", Statut::Aucun, false, None)]);
+    let dossier = std::env::temp_dir().join(format!("omni_emu_{}", std::process::id()));
+    fs::create_dir_all(&dossier).unwrap();
+    b.config.jeux[0].exe = dossier.join("emu.exe");
+    b.config.jeux[0].fichier = Some(dossier.join("jeu.sfc"));
+    let jeu = b.jeu(1).unwrap().clone();
+    let refus = b.verifier_suppression(&jeu).unwrap_err();
+    let _ = fs::remove_dir_all(&dossier);
+    assert!(refus.contains("programme"), "{refus}");
+}
+
+#[test]
+fn un_fichier_disparu_refuse_le_lancement_sans_rien_lancer() {
+    let mut b = bib_test("fichier_disparu", &[("A", Statut::Aucun, false, None)]);
+    let dossier = std::env::temp_dir().join(format!("omni_emu_lancer_{}", std::process::id()));
+    fs::create_dir_all(&dossier).unwrap();
+    let exe = dossier.join("emu.exe");
+    fs::write(&exe, "").unwrap();
+    b.config.jeux[0].exe = exe;
+    b.config.jeux[0].fichier = Some(dossier.join("disparu.sfc"));
+    let resultat = b.lancer(1, false);
+    let _ = fs::remove_dir_all(&dossier);
+    match resultat {
+        Err(ErreurLancement::Refus { raison, .. }) => {
+            assert!(raison.contains("fichier"), "{raison}");
+        }
+        autre => panic!(
+            "lancement attendu refusé, obtenu {:?}",
+            autre.map(|l| l.nom)
+        ),
+    }
+    assert_eq!(b.jeu(1).unwrap().nb_lancements, 0);
+}
+
+#[test]
+fn les_informations_se_saisissent_champ_par_champ() {
+    let mut b = bib_test("infos", &[("A", Statut::Aucun, false, None)]);
+    assert_eq!(b.definir_info(1, ChampInfo::Annee, " 1998 "), Ok(()));
+    assert_eq!(b.definir_info(1, ChampInfo::Genre, " RPG "), Ok(()));
+    assert_eq!(b.definir_info(1, ChampInfo::Editeur, "Square"), Ok(()));
+    assert_eq!(b.definir_info(1, ChampInfo::Description, "Long."), Ok(()));
+    let jeu = b.jeu(1).unwrap();
+    assert_eq!(jeu.annee, Some(1998));
+    assert_eq!(
+        (jeu.genre.as_str(), jeu.editeur.as_str()),
+        ("RPG", "Square")
+    );
+    assert_eq!(jeu.description, "Long.");
+    // Un champ vidé redevient absent.
+    assert_eq!(b.definir_info(1, ChampInfo::Annee, ""), Ok(()));
+    assert_eq!(b.jeu(1).unwrap().annee, None);
+}
+
+#[test]
+fn une_annee_absurde_est_refusee_sans_rien_changer() {
+    let mut b = bib_test("infos_annee", &[("A", Statut::Aucun, false, None)]);
+    b.definir_info(1, ChampInfo::Annee, "2001").unwrap();
+    for refus in ["abc", "12", "3000", "-5", "1998.5"] {
+        let erreur = b.definir_info(1, ChampInfo::Annee, refus).unwrap_err();
+        assert!(erreur.contains("année"), "{refus} : {erreur}");
+        assert_eq!(b.jeu(1).unwrap().annee, Some(2001), "{refus}");
+    }
+}
+
+#[test]
+fn le_tri_par_annee_met_les_plus_recents_d_abord_et_les_inconnus_a_la_fin() {
+    let aucun = |nom| (nom, Statut::Aucun, false, None);
+    let mut b = bib_test(
+        "tri_annee",
+        &[
+            aucun("Beta"),
+            aucun("Alpha"),
+            aucun("Gamma"),
+            aucun("Delta"),
+        ],
+    );
+    b.config.tri = Tri::Annee;
+    b.config.jeux[0].annee = Some(1999);
+    b.config.jeux[1].annee = Some(2010);
+    b.config.jeux[3].annee = Some(1999);
+    let filtre = Filtre {
+        section: &Section::Tout,
+        recherche: "",
+        statut: None,
+    };
+    // 2010, puis 1999 par nom (Beta, Delta), puis sans année.
+    assert_eq!(b.lister(filtre), vec![2, 1, 4, 3]);
+}
+
+#[test]
+fn la_recherche_trouve_aussi_par_genre_editeur_et_annee() {
+    let mut b = bib_test(
+        "recherche_infos",
+        &[
+            ("Alpha", Statut::Aucun, false, None),
+            ("Beta", Statut::Aucun, false, None),
+        ],
+    );
+    b.config.jeux[0].genre = "Course".into();
+    b.config.jeux[1].editeur = "Nintendo".into();
+    b.config.jeux[1].annee = Some(1991);
+    let cherche = |recherche: &str| {
+        let filtre = Filtre {
+            section: &Section::Tout,
+            recherche,
+            statut: None,
+        };
+        b.lister(filtre)
+    };
+    assert_eq!(cherche("course"), vec![1]);
+    assert_eq!(cherche("nintendo"), vec![2]);
+    assert_eq!(cherche("1991"), vec![2]);
+    assert_eq!(cherche("zzz"), Vec::<u64>::new());
+}

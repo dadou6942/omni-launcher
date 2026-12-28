@@ -28,6 +28,51 @@ impl App {
         });
     }
 
+    /// Ajoute des fichiers ouverts par un programme (émulateur, autre lanceur).
+    pub(super) fn ajouter_avec_programme(
+        &mut self,
+        programme: PathBuf,
+        fichiers: Vec<PathBuf>,
+        ctx: &egui::Context,
+    ) {
+        let bilan = self.bib.ajouter_avec_programme(&programme, fichiers);
+        if bilan.ids.is_empty() {
+            self.notifier("Ce jeu est déjà dans la bibliothèque.");
+            return;
+        }
+        self.sauver();
+        self.aller_au_jeu(bilan.ids[0]);
+        let images = self.completer_images_de(&bilan.ids, ctx);
+        let texte = match bilan.ids.len() {
+            1 => format!("«\u{a0}{}\u{a0}» ajouté.", bilan.dernier_nom),
+            n => format!("{} ajoutés.", crate::texte::nb_jeux(n)),
+        };
+        self.notifier(if images {
+            format!("{texte} Récupération des images…")
+        } else {
+            texte
+        });
+    }
+
+    /// Demande le programme (émulateur, lanceur), puis les fichiers qu'il ouvre.
+    pub(super) fn choisir_programme_et_fichiers(&mut self, ctx: &egui::Context) {
+        let Some(programme) = rfd::FileDialog::new()
+            .set_title("Programme qui ouvrira les jeux (émulateur, lanceur…)")
+            .add_filter("Programmes", &["exe"])
+            .pick_file()
+        else {
+            return;
+        };
+        let titre = "Fichiers de jeu à ouvrir avec ce programme";
+        let mut boite = rfd::FileDialog::new().set_title(titre);
+        if let Some(dossier) = programme.parent() {
+            boite = boite.set_directory(dossier);
+        }
+        if let Some(fichiers) = boite.pick_files() {
+            self.ajouter_avec_programme(programme, fichiers, ctx);
+        }
+    }
+
     /// Amène l'utilisateur sur un jeu qu'il vient d'ajouter, dans tous les
     /// modes : la section et la recherche ne doivent pas le cacher.
     pub(super) fn aller_au_jeu(&mut self, id: u64) {

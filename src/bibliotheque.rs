@@ -86,6 +86,29 @@ impl Intelligente {
     }
 }
 
+/// Une information qu'on saisit à la main sur un jeu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChampInfo {
+    Annee,
+    Genre,
+    Editeur,
+    Description,
+}
+
+impl ChampInfo {
+    pub fn libelle(self) -> &'static str {
+        match self {
+            ChampInfo::Annee => "Année de sortie",
+            ChampInfo::Genre => "Genre",
+            ChampInfo::Editeur => "Éditeur",
+            ChampInfo::Description => "Description",
+        }
+    }
+}
+
+/// Années acceptées pour la sortie d'un jeu.
+const ANNEES: std::ops::RangeInclusive<u16> = 1950..=2100;
+
 /// Critères d'affichage d'une liste de jeux.
 #[derive(Debug, Clone, Copy)]
 pub struct Filtre<'a> {
@@ -291,6 +314,9 @@ impl Bibliotheque {
             Tri::TempsDeJeu => {
                 jeux.sort_by_cached_key(|j| (Reverse(j.temps_jeu), cle_de_tri(&j.nom)))
             }
+            // Les plus récents d'abord ; `None` est plus petit que toute année,
+            // donc les jeux sans année passent à la fin.
+            Tri::Annee => jeux.sort_by_cached_key(|j| (Reverse(j.annee), cle_de_tri(&j.nom))),
         }
         jeux
     }
@@ -330,6 +356,37 @@ impl Bibliotheque {
             self.reprendre_ecarte(&exe);
             ajout.dernier_nom = nom.clone();
             self.config.jeux.push(Jeu::nouveau(id, nom, exe, None));
+            ajout.ids.push(id);
+        }
+        self.verifier_manquants();
+        ajout
+    }
+
+    /// Ajoute un jeu par fichier, tous ouverts par le même `programme`
+    /// (émulateur, autre lanceur). Un fichier déjà ajouté avec ce programme est
+    /// ignoré.
+    pub fn ajouter_avec_programme(&mut self, programme: &Path, fichiers: Vec<PathBuf>) -> Ajout {
+        let mut ajout = Ajout {
+            ids: Vec::new(),
+            dernier_nom: String::new(),
+        };
+        for fichier in fichiers {
+            let deja = self.config.jeux.iter().any(|j| {
+                cle_chemin(&j.exe) == cle_chemin(programme)
+                    && j.fichier
+                        .as_ref()
+                        .is_some_and(|f| cle_chemin(f) == cle_chemin(&fichier))
+            });
+            if deja {
+                continue;
+            }
+            let stem = fichier.file_stem().unwrap_or_default().to_string_lossy();
+            let nom = scan::embellir_nom(&stem);
+            let id = self.config.nouvel_id();
+            let mut jeu = Jeu::nouveau(id, nom.clone(), programme.to_path_buf(), None);
+            jeu.fichier = Some(fichier);
+            ajout.dernier_nom = nom;
+            self.config.jeux.push(jeu);
             ajout.ids.push(id);
         }
         self.verifier_manquants();
@@ -418,6 +475,36 @@ impl Bibliotheque {
         if let Some(j) = self.config.jeu_mut(id) {
             j.administrateur = administrateur;
         }
+    }
+
+    /// Enregistre une information d'un jeu. Un texte vide l'efface ; une année
+    /// qui n'en est pas une est refusée, sans rien changer.
+    pub fn definir_info(&mut self, id: u64, champ: ChampInfo, texte: &str) -> Result<(), String> {
+        let texte = texte.trim();
+        let annee = match champ {
+            ChampInfo::Annee if texte.is_empty() => None,
+            ChampInfo::Annee => match texte.parse::<u16>() {
+                Ok(a) if ANNEES.contains(&a) => Some(a),
+                _ => {
+                    return Err(format!(
+                        "L'année doit être un nombre entre {} et {}.",
+                        ANNEES.start(),
+                        ANNEES.end()
+                    ));
+                }
+            },
+            _ => None,
+        };
+        let Some(jeu) = self.config.jeu_mut(id) else {
+            return Ok(());
+        };
+        match champ {
+            ChampInfo::Annee => jeu.annee = annee,
+            ChampInfo::Genre => jeu.genre = texte.to_string(),
+            ChampInfo::Editeur => jeu.editeur = texte.to_string(),
+            ChampInfo::Description => jeu.description = texte.to_string(),
+        }
+        Ok(())
     }
 
     pub fn definir_statut(&mut self, id: u64, statut: Statut) {
@@ -600,13 +687,20 @@ impl Bibliotheque {
                 raison: "Le dossier de travail choisi n'existe plus.".to_string(),
             });
         }
+        if jeu.fichier.as_ref().is_some_and(|f| !f.is_file()) {
+            return Err(ErreurLancement::Refus {
+                nom: jeu.nom,
+                raison: "Le fichier de ce jeu est introuvable.".to_string(),
+            });
+        }
         let travail = jeu.dossier_travail.as_deref();
-        platform::lancer(&jeu.exe, &jeu.arguments, travail, jeu.administrateur).map_err(
-            |raison| ErreurLancement::Refus {
+        let arguments = jeu.arguments_complets();
+        platform::lancer(&jeu.exe, &arguments, travail, jeu.administrateur).map_err(|raison| {
+            ErreurLancement::Refus {
                 nom: jeu.nom.clone(),
                 raison,
-            },
-        )?;
+            }
+        })?;
         if let Some(j) = self.config.jeu_mut(id) {
             j.dernier_lancement = Some(maintenant());
             j.nb_lancements += 1;
@@ -718,8 +812,14 @@ fn correspond_a_la_recherche(jeu: &Jeu, termes: &[String]) -> bool {
         return true;
     }
     let nom = sans_accents(&jeu.nom);
+    let infos = [
+        sans_accents(&jeu.genre),
+        sans_accents(&jeu.editeur),
+        jeu.annee.map(|a| a.to_string()).unwrap_or_default(),
+    ];
     termes.iter().all(|t| {
         nom.contains(t.as_str())
+            || infos.iter().any(|i| i.contains(t.as_str()))
             || jeu
                 .tags
                 .iter()

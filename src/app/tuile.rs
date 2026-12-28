@@ -399,13 +399,14 @@ pub(super) fn infobulle_jeu(ui: &mut egui::Ui, jeu: &Jeu) {
 pub(super) fn entrees_modifier(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) {
     let id = jeu.id;
     let mut entree = |ui: &mut egui::Ui, libelle: &str, action: Action| {
-        if ui.button(libelle).clicked() {
+        if ui.button(crate::langue::tr(libelle)).clicked() {
             actions.push(action);
             ui.close();
         }
     };
     entree(ui, "🏷  Collections…", Action::EditerTags(id));
     entree(ui, "📝  Statut et notes…", Action::EditerNotes(id));
+    entree(ui, "ℹ  Informations…", Action::EditerInfos(id));
     entree(ui, "✏  Renommer", Action::DebuterRenommage(id));
     entree(ui, "🖼  Modifier l'icône…", Action::ChangerIcone(id));
     if jeu.icone_perso.is_some() {
@@ -428,6 +429,11 @@ pub(super) fn entrees_modifier(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<A
     if jeu.suivi.is_some() {
         entree(ui, "↺  Suivi automatique", Action::OublierSuivi(id));
     }
+    entree(
+        ui,
+        "🔗  Raccourci sur le Bureau",
+        Action::CreerRaccourci(id),
+    );
     entree(
         ui,
         "📂  Dossier de travail…",

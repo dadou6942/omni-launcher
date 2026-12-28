@@ -215,3 +215,59 @@ pub(super) fn dialogue_supprimer_tag(
         }
     });
 }
+
+/// Champs de la boîte « Informations » : année, genre, éditeur, description.
+pub(super) fn dialogue_infos(
+    ui: &mut egui::Ui,
+    bibliotheque: &Config,
+    id: u64,
+    champs: [&mut String; 4],
+    issue: &mut Issue,
+) {
+    let p = theme::p();
+    ui.heading("Informations du jeu");
+    ui.label(
+        RichText::new(format!(
+            "Pour «\u{a0}{}\u{a0}», saisies à la main",
+            nom(&id, &bibliotheque.jeux)
+        ))
+        .color(p.fg_muted),
+    );
+    ui.add_space(6.0);
+    let [annee, genre, editeur, description] = champs;
+    egui::Grid::new("infos_du_jeu")
+        .num_columns(2)
+        .show(ui, |ui| {
+            for (champ, texte) in [
+                (ChampInfo::Annee, &mut *annee),
+                (ChampInfo::Genre, &mut *genre),
+                (ChampInfo::Editeur, &mut *editeur),
+            ] {
+                ui.label(champ.libelle());
+                ui.add(egui::TextEdit::singleline(texte).desired_width(theme::LARGEUR_CHAMP_COURT));
+                ui.end_row();
+            }
+        });
+    ui.add_space(6.0);
+    ui.add(
+        egui::TextEdit::multiline(description)
+            .hint_text("Description")
+            .desired_width(theme::LARGEUR_CHAMP_LONG)
+            .desired_rows(4),
+    );
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        if ui.button("Enregistrer").clicked() {
+            let saisie = [
+                annee.clone(),
+                genre.clone(),
+                editeur.clone(),
+                description.clone(),
+            ];
+            issue.action = Some(Box::new(move |app, _| app.valider_infos(id, saisie)));
+        }
+        if ui.button("Annuler").clicked() {
+            issue.fermer = true;
+        }
+    });
+}

@@ -20,6 +20,26 @@ impl App {
         self.lancer_sans_demander(id, ctx);
     }
 
+    /// Lance le jeu qu'un raccourci ou une autre ouverture du launcher demande.
+    pub(super) fn lancer_demande(&mut self, id: u64, ctx: &egui::Context) {
+        if self.bib.jeu(id).is_none() {
+            self.notifier_erreur("Ce raccourci mène à un jeu qui n'est plus dans la bibliothèque.");
+            return;
+        }
+        self.lancer(id, ctx);
+    }
+
+    /// Lance les jeux que d'autres ouvertures du launcher ont confiés à celui-ci.
+    pub(super) fn suivre_demandes(&mut self, ctx: &egui::Context) {
+        let Some(reception) = &self.demandes else {
+            return;
+        };
+        let ids: Vec<u64> = reception.try_iter().collect();
+        for id in ids {
+            self.lancer_demande(id, ctx);
+        }
+    }
+
     pub(super) fn lancer_sans_demander(&mut self, id: u64, ctx: &egui::Context) {
         if self.reduire_a.is_some() {
             return;

@@ -12,11 +12,23 @@ use super::*;
 use crate::config::{Glyphes, StylePleinEcran, Theme};
 use crate::maj;
 
+/// Fichiers de jeu proposés pour un émulateur : les formats usuels de ROM et
+/// d'images disque.
+const EXTENSIONS_DE_JEU: &[&str] = &[
+    "sfc", "smc", "nes", "gb", "gbc", "gba", "nds", "3ds", "n64", "z64", "v64", "gen", "md", "smd",
+    "sms", "gg", "pce", "iso", "cue", "chd", "bin", "img", "cso", "gcm", "rvz", "wbfs", "wad",
+    "xci", "nsp", "pbp", "zip", "7z", "rom", "a26", "lnx", "ws", "wsc", "ngp", "ngc",
+];
+
 /// Où mène la sélection d'un fichier ou d'un dossier.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum But {
     Ajouter,
     Scanner,
+    /// Programme (émulateur, lanceur) qui ouvrira des fichiers de jeu.
+    Programme,
+    /// Fichier de jeu qu'un programme déjà choisi ouvrira.
+    FichierDuProgramme(PathBuf),
     Localiser(u64),
     /// Programme dont la présence dit que le jeu tourne.
     SuiviProgramme(u64),
@@ -34,7 +46,8 @@ impl But {
     pub(super) fn extensions(&self) -> &'static [&'static str] {
         match self {
             But::Ajouter => &["exe", "lnk"],
-            But::Localiser(_) | But::SuiviProgramme(_) => &["exe"],
+            But::Localiser(_) | But::SuiviProgramme(_) | But::Programme => &["exe"],
+            But::FichierDuProgramme(_) => EXTENSIONS_DE_JEU,
             But::Icone(_) => &["png", "jpg", "jpeg", "ico", "bmp", "webp"],
             But::Image(..) => &["png", "jpg", "jpeg", "webp"],
             But::Importer => &["json"],
@@ -46,7 +59,8 @@ impl But {
     /// dernier dossier utilisé pour la même sorte.
     pub(super) fn sorte(&self) -> &'static str {
         match self {
-            But::Ajouter | But::Localiser(_) | But::SuiviProgramme(_) => "exe",
+            But::Ajouter | But::Localiser(_) | But::SuiviProgramme(_) | But::Programme => "exe",
+            But::FichierDuProgramme(_) => "jeu_de_programme",
             But::Icone(_) => "icone",
             But::Image(..) => "image",
             But::Importer => "bibliotheque",
@@ -84,6 +98,7 @@ pub(super) enum Page {
     DossiersDeJeux,
     Apparence,
     Themes,
+    Langues,
     Accents,
     TaillesTuile,
     PleinEcran,
@@ -112,6 +127,7 @@ pub(super) enum Saisie {
     Renommer(u64),
     Notes(u64),
     Arguments(u64),
+    Info(u64, ChampInfo),
     TempsDeJeu(u64),
     NouveauTag(u64),
     NouveauTagSelection,
@@ -202,8 +218,8 @@ fn el(
     effet: Effet,
 ) -> Element {
     Element {
-        titre: titre.into(),
-        detail: detail.into(),
+        titre: crate::langue::tr_chaine(titre.into()),
+        detail: crate::langue::tr_chaine(detail.into()),
         visuel: Visuel::Glyphe(glyphe),
         effet,
     }
@@ -255,7 +271,7 @@ fn saisir(
         glyphe,
         titre,
         detail,
-        Effet::Saisir(titre.to_string(), initial, s),
+        Effet::Saisir(crate::langue::tr(titre).into_owned(), initial, s),
     )
 }
 
@@ -480,6 +496,7 @@ impl App {
                 Tri::DernierLancement,
                 Tri::DateAjout,
                 Tri::TempsDeJeu,
+                Tri::Annee,
             ]
             .into_iter()
             .map(|t| {
@@ -497,6 +514,7 @@ impl App {
                     Page::Themes,
                 ),
                 page("●", "Couleur d'accent", "", Page::Accents),
+                page("🌐", "Langue", self.bib.config.langue.nom(), Page::Langues),
                 page(
                     "🔍",
                     "Taille de l'interface",
@@ -516,6 +534,17 @@ impl App {
                             ""
                         },
                         Action::ChangerEchelle(e),
+                    )
+                })
+                .collect(),
+            Page::Langues => crate::config::Langue::TOUTES
+                .into_iter()
+                .map(|l| {
+                    action(
+                        coche(self.bib.config.langue == l),
+                        l.nom(),
+                        "",
+                        Action::ChangerLangue(l),
                     )
                 })
                 .collect(),
@@ -653,6 +682,10 @@ impl App {
 
     /// Titre affiché au-dessus d'une sous-page.
     pub(super) fn titre_page_xmb(&self, p: &Page) -> String {
+        crate::langue::tr_chaine(self.titre_page_francais(p))
+    }
+
+    fn titre_page_francais(&self, p: &Page) -> String {
         let nom = |id: &u64| self.bib.jeu(*id).map(|j| j.nom.clone()).unwrap_or_default();
         match p {
             Page::Collection(t) => t.clone(),
@@ -672,6 +705,7 @@ impl App {
             Page::DossiersDeJeux => "Dossiers de jeux".to_string(),
             Page::Apparence => "Apparence".to_string(),
             Page::Themes => "Thème".to_string(),
+            Page::Langues => "Langue".to_string(),
             Page::Accents => "Couleur d'accent".to_string(),
             Page::TaillesTuile => "Taille des tuiles".to_string(),
             Page::PleinEcran => "Plein écran et manette".to_string(),

@@ -29,6 +29,16 @@ pub fn verbe_de_lancement(administrateur: bool) -> &'static str {
     if administrateur { "runas" } else { "open" }
 }
 
+/// Ce qu'on écrit dans un raccourci de jeu.
+pub struct ModeleRaccourci<'a> {
+    pub cible: &'a Path,
+    pub arguments: &'a str,
+    /// Dossier dans lequel la cible démarre.
+    pub dossier: &'a Path,
+    /// Programme dont le raccourci prend l'icône.
+    pub icone: &'a Path,
+}
+
 /// Image RGBA brute (largeur, hauteur, pixels).
 pub struct ImageRgba {
     pub largeur: u32,
@@ -318,21 +328,12 @@ mod imp {
     /// leur emplacement réel : l'utilisateur peut les avoir déplacés, vers
     /// OneDrive ou un autre disque, et les chemins usuels ne les retrouveraient pas.
     pub fn dossiers_connus() -> Vec<PathBuf> {
-        use std::os::windows::ffi::OsStringExt;
         use windows::Win32::UI::Shell::{
             FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData,
             FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_ProgramData,
             FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_Public,
             FOLDERID_RoamingAppData, FOLDERID_SavedGames, FOLDERID_Videos, FOLDERID_Windows,
-            KF_FLAG_DEFAULT, SHGetKnownFolderPath,
         };
-
-        // `CoTaskMemFree` vit dans ole32, toujours présent : on le déclare ici
-        // plutôt que d'activer une fonctionnalité de plus de la dépendance.
-        #[link(name = "ole32")]
-        unsafe extern "system" {
-            fn CoTaskMemFree(pv: *const std::ffi::c_void);
-        }
 
         let identifiants = [
             FOLDERID_Profile,
@@ -351,22 +352,77 @@ mod imp {
             FOLDERID_Public,
             FOLDERID_Windows,
         ];
-        identifiants
-            .iter()
-            .filter_map(|id| {
-                // SAFETY: `id` pointe vers un GUID valide ; en cas de succès la
-                // chaîne renvoyée est terminée par un zéro et nous appartient.
-                let chaine = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) }.ok()?;
-                // SAFETY: `chaine` est valide jusqu'au `CoTaskMemFree` plus bas ;
-                // `as_wide` s'arrête au zéro final.
-                let chemin =
-                    PathBuf::from(std::ffi::OsString::from_wide(unsafe { chaine.as_wide() }));
-                // SAFETY: la mémoire vient de SHGetKnownFolderPath, qui demande
-                // de la libérer ainsi ; `chaine` n'est plus utilisé ensuite.
-                unsafe { CoTaskMemFree(chaine.0 as *const _) };
-                Some(chemin)
-            })
-            .collect()
+        identifiants.iter().filter_map(chemin_connu).collect()
+    }
+
+    /// Le Bureau de l'utilisateur, à son emplacement réel (il peut être sous
+    /// OneDrive).
+    pub fn dossier_bureau() -> Option<PathBuf> {
+        chemin_connu(&windows::Win32::UI::Shell::FOLDERID_Desktop)
+    }
+
+    /// Écrit un raccourci `.lnk` par l'API du système : Windows y range lui-même
+    /// ce qu'il faut pour retrouver la cible, ce qu'un fichier écrit à la main
+    /// ne garantit pas.
+    pub fn ecrire_raccourci(modele: &super::ModeleRaccourci, fichier: &Path) -> Result<(), String> {
+        use windows::Win32::System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+            CoUninitialize, IPersistFile,
+        };
+        use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+        use windows::core::Interface;
+
+        let texte = |chemin: &Path| HSTRING::from(chemin.as_os_str());
+        // SAFETY: l'appel n'a pas de pointeur en entrée. L'interface graphique
+        // a déjà initialisé COM sur ce fil (S_FALSE) : seul un succès, qui
+        // s'apparie à `CoUninitialize` plus bas, est compté.
+        let initialise = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+        let resultat = (|| -> windows::core::Result<()> {
+            // SAFETY: `ShellLink` est la classe standard du système ; l'objet
+            // créé appartient à `lien` et est libéré à sa destruction.
+            let lien: IShellLinkW =
+                unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER) }?;
+            // SAFETY: les HSTRING passées vivent jusqu'au retour de chaque appel.
+            unsafe {
+                lien.SetPath(&texte(modele.cible))?;
+                lien.SetArguments(&HSTRING::from(modele.arguments))?;
+                lien.SetWorkingDirectory(&texte(modele.dossier))?;
+                lien.SetIconLocation(&texte(modele.icone), 0)?;
+            }
+            let fichier_h = texte(fichier);
+            let sur_disque: IPersistFile = lien.cast()?;
+            // SAFETY: `fichier_h` vit jusqu'au retour de l'appel.
+            unsafe { sur_disque.Save(&fichier_h, true) }
+        })();
+        if initialise {
+            // SAFETY: apparié au `CoInitializeEx` réussi plus haut.
+            unsafe { CoUninitialize() };
+        }
+        resultat.map_err(|e| e.to_string())
+    }
+
+    /// Chemin réel d'un dossier connu de Windows.
+    fn chemin_connu(id: &windows::core::GUID) -> Option<PathBuf> {
+        use std::os::windows::ffi::OsStringExt;
+        use windows::Win32::UI::Shell::{KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+
+        // `CoTaskMemFree` vit dans ole32, toujours présent : on le déclare ici
+        // plutôt que d'activer une fonctionnalité de plus de la dépendance.
+        #[link(name = "ole32")]
+        unsafe extern "system" {
+            fn CoTaskMemFree(pv: *const std::ffi::c_void);
+        }
+
+        // SAFETY: `id` pointe vers un GUID valide ; en cas de succès la
+        // chaîne renvoyée est terminée par un zéro et nous appartient.
+        let chaine = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) }.ok()?;
+        // SAFETY: `chaine` est valide jusqu'au `CoTaskMemFree` plus bas ;
+        // `as_wide` s'arrête au zéro final.
+        let chemin = PathBuf::from(std::ffi::OsString::from_wide(unsafe { chaine.as_wide() }));
+        // SAFETY: la mémoire vient de SHGetKnownFolderPath, qui demande
+        // de la libérer ainsi ; `chaine` n'est plus utilisé ensuite.
+        unsafe { CoTaskMemFree(chaine.0 as *const _) };
+        Some(chemin)
     }
 
     /// Les processus en cours d'exécution, hors celui-ci.
@@ -536,6 +592,14 @@ mod imp {
         Vec::new()
     }
 
+    pub fn dossier_bureau() -> Option<std::path::PathBuf> {
+        None
+    }
+
+    pub fn ecrire_raccourci(_: &super::ModeleRaccourci, _: &Path) -> Result<(), String> {
+        Err("Les raccourcis ne se créent que sous Windows.".to_string())
+    }
+
     /// Sous Linux, via `/proc` ; ailleurs, liste vide.
     pub fn processus_actifs() -> Vec<Processus> {
         let moi = std::process::id();
@@ -563,8 +627,8 @@ mod imp {
 }
 
 pub use imp::{
-    dossiers_connus, extraire_icone, lancer, ouvrir_dans_explorateur, ouvrir_dossier,
-    processus_actifs,
+    dossier_bureau, dossiers_connus, ecrire_raccourci, extraire_icone, lancer,
+    ouvrir_dans_explorateur, ouvrir_dossier, processus_actifs,
 };
 
 #[cfg(all(test, windows))]

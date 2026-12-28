@@ -21,6 +21,11 @@ impl App {
                 });
                 self.ouvrir_saisie("Arguments de lancement", texte, Saisie::Arguments(id));
             }
+            Some(Dialogue::Infos { id, .. }) => {
+                self.ouvrir_options_sur(id, |e| {
+                    matches!(e, Effet::Saisir(_, _, Saisie::Info(_, ChampInfo::Annee)))
+                });
+            }
             Some(Dialogue::TempsDeJeu { id, texte }) => {
                 self.ouvrir_options_sur(id, |e| {
                     matches!(e, Effet::Saisir(_, _, Saisie::TempsDeJeu(_)))
@@ -127,6 +132,7 @@ impl App {
             }
             Action::DebuterRenommage(id) => self.renommer_au_clavier(id),
             Action::Ajouter => naviguer(self, But::Ajouter),
+            Action::AjouterAvecProgramme => naviguer(self, But::Programme),
             Action::Scanner => naviguer(self, But::Scanner),
             Action::Exporter => naviguer(self, But::Exporter),
             Action::Importer => naviguer(self, But::Importer),

@@ -160,16 +160,18 @@ impl App {
                         theme::MARGE_INTERIEURE_NOTIFICATION[1],
                     ))
                     .show(ui, |ui| {
-                        ui.label(RichText::new(&n.texte).color(if n.erreur {
-                            p.danger
-                        } else {
-                            p.fg
-                        }));
+                        ui.label(
+                            RichText::new(crate::langue::tr(&n.texte)).color(if n.erreur {
+                                p.danger
+                            } else {
+                                p.fg
+                            }),
+                        );
                         if n.persistante {
                             fermer = ui.button(fermeture.as_str()).clicked();
                         }
                         if let Some((libelle, a)) = &n.bouton
-                            && ui.button(*libelle).clicked()
+                            && ui.button(crate::langue::tr(libelle)).clicked()
                         {
                             action = Some(a.clone());
                         }

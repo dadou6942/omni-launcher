@@ -1,5 +1,6 @@
 [sans saisie]
   Ajouter un jeu | Ctrl+N | Ajouter
+  Ajouter des jeux ouverts par un programme (émulateur) |  | AjouterAvecProgramme
   Scanner un dossier | Ctrl+O | Scanner
   Rescanner les dossiers de jeux |  | Rescanner
   Tirer un jeu au hasard |  | JeuAuHasard
@@ -31,6 +32,9 @@
   Trier par : Récents |  | ChangerTri(DernierLancement)
   Trier par : Date d'ajout |  | ChangerTri(DateAjout)
   Trier par : Temps de jeu |  | ChangerTri(TempsDeJeu)
+  Trier par : Année de sortie |  | ChangerTri(Annee)
+  Langue : Français |  | ChangerLangue(Francais)
+  Langue : English |  | ChangerLangue(Anglais)
   Thème : Omni |  | ChangerTheme(Omni)
   Thème : OLED noir |  | ChangerTheme(OledNoir)
   Thème : Nord |  | ChangerTheme(Nord)

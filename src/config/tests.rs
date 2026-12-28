@@ -770,3 +770,69 @@ fn les_options_de_lancement_ne_s_ecrivent_que_si_elles_servent() {
     let ancien: Jeu = serde_json::from_str(ancien).unwrap();
     assert!(ancien.dossier_travail.is_none() && !ancien.administrateur);
 }
+
+#[test]
+fn un_jeu_ouvert_par_un_programme_garde_son_fichier_et_le_cite_au_lancement() {
+    let mut jeu = Jeu::nouveau(1, "Zelda".into(), PathBuf::from("C:/emu/snes.exe"), None);
+    assert!(!serde_json::to_string(&jeu).unwrap().contains("fichier"));
+    assert_eq!(jeu.arguments_complets(), "", "rien à ajouter");
+
+    jeu.fichier = Some(PathBuf::from("D:/roms/Zelda 3.sfc"));
+    let json = serde_json::to_string(&jeu).unwrap();
+    assert_eq!(serde_json::from_str::<Jeu>(&json).unwrap(), jeu);
+    assert_eq!(jeu.arguments_complets(), "\"D:/roms/Zelda 3.sfc\"");
+
+    jeu.arguments = "-f".into();
+    assert_eq!(jeu.arguments_complets(), "-f \"D:/roms/Zelda 3.sfc\"");
+}
+
+#[test]
+fn les_informations_d_un_jeu_ne_s_ecrivent_que_si_elles_sont_saisies() {
+    let jeu = Jeu::nouveau(1, "A".into(), PathBuf::from("C:/jeux/a.exe"), None);
+    let json = serde_json::to_string(&jeu).unwrap();
+    for champ in ["annee", "genre", "editeur", "description"] {
+        assert!(!json.contains(champ), "{champ} : {json}");
+    }
+    let rempli = Jeu {
+        annee: Some(1998),
+        genre: "RPG".into(),
+        editeur: "Square".into(),
+        description: "Une longue aventure.".into(),
+        ..jeu
+    };
+    let json = serde_json::to_string(&rempli).unwrap();
+    assert_eq!(serde_json::from_str::<Jeu>(&json).unwrap(), rempli);
+}
+
+#[test]
+fn le_tri_par_annee_se_lit_et_s_ecrit() {
+    let c = Config {
+        tri: Tri::Annee,
+        ..Config::default()
+    };
+    let json = serde_json::to_string(&c).unwrap();
+    assert_eq!(Config::depuis_json(&json).unwrap().tri, Tri::Annee);
+}
+
+#[test]
+fn les_informations_se_resument_sur_une_ligne_sans_trou() {
+    let mut jeu = Jeu::nouveau(1, "A".into(), PathBuf::from("C:/jeux/a.exe"), None);
+    assert_eq!(jeu.infos_en_ligne(), "");
+    jeu.genre = "RPG".into();
+    assert_eq!(jeu.infos_en_ligne(), "RPG");
+    jeu.annee = Some(1998);
+    jeu.editeur = "Square".into();
+    assert_eq!(jeu.infos_en_ligne(), "RPG · Square · 1998");
+}
+
+#[test]
+fn la_langue_n_est_ecrite_qu_une_fois_choisie() {
+    let francais = serde_json::to_string(&Config::default()).unwrap();
+    assert!(!francais.contains("langue"), "{francais}");
+    let anglais = Config {
+        langue: Langue::Anglais,
+        ..Config::default()
+    };
+    let json = serde_json::to_string(&anglais).unwrap();
+    assert_eq!(Config::depuis_json(&json).unwrap().langue, Langue::Anglais);
+}

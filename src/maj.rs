@@ -1,5 +1,6 @@
 //! Vérification des mises à jour : compare la version de l'application à la
-//! dernière release publiée sur GitHub. Rien n'est téléchargé ni installé.
+//! dernière release publiée sur GitHub, et repère l'exécutable à télécharger.
+//! L'installation est dans `installation.rs`.
 
 use crate::reseau;
 use serde::Deserialize;
@@ -13,13 +14,26 @@ pub const VERSION_ACTUELLE: &str = env!("CARGO_PKG_VERSION");
 pub struct Publication {
     pub version: String,
     pub url: String,
+    /// Adresse de l'exécutable de la release, si elle vient bien du dépôt.
+    pub executable: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct ReleaseGithub {
     tag_name: String,
     html_url: String,
+    #[serde(default)]
+    assets: Vec<AssetGithub>,
 }
+
+#[derive(Deserialize)]
+struct AssetGithub {
+    name: String,
+    browser_download_url: String,
+}
+
+/// Nom du fichier à télécharger dans une release.
+const NOM_EXECUTABLE: &str = "omni_launcher.exe";
 
 /// « v2.1.0 » ou « 2.1 » en (majeure, mineure, correctif).
 fn analyser_version(texte: &str) -> Option<(u32, u32, u32)> {
@@ -53,9 +67,16 @@ fn comparer(json: &str, actuelle: &str) -> Result<Option<Publication>, String> {
     } else {
         PAGE_RELEASES.to_string()
     };
+    let executable = release
+        .assets
+        .into_iter()
+        .find(|a| a.name == NOM_EXECUTABLE)
+        .map(|a| a.browser_download_url)
+        .filter(|u| crate::installation::verifier_adresse(u).is_ok());
     Ok(Some(Publication {
         version: release.tag_name.trim_start_matches(['v', 'V']).to_string(),
         url,
+        executable,
     }))
 }
 
@@ -99,9 +120,37 @@ mod tests {
             Some(Publication {
                 version: "2.3.0".into(),
                 url: "https://github.com/dadou6942/omni-launcher/releases/tag/v2.3.0".into(),
+                executable: None,
             })
         );
         assert_eq!(comparer(json, "2.3.0").unwrap(), None);
+    }
+
+    #[test]
+    fn l_executable_de_la_release_est_retenu_s_il_vient_du_depot() {
+        let json = r#"{"tag_name":"v3.1.2","html_url":"https://github.com/dadou6942/omni-launcher/releases/tag/v3.1.2",
+            "assets":[
+              {"name":"notes.txt","browser_download_url":"https://github.com/dadou6942/omni-launcher/releases/download/v3.1.2/notes.txt"},
+              {"name":"omni_launcher.exe","browser_download_url":"https://github.com/dadou6942/omni-launcher/releases/download/v3.1.2/omni_launcher.exe"}]}"#;
+        let publication = comparer(json, "3.1.1").unwrap().unwrap();
+        assert_eq!(
+            publication.executable.as_deref(),
+            Some(
+                "https://github.com/dadou6942/omni-launcher/releases/download/v3.1.2/omni_launcher.exe"
+            )
+        );
+    }
+
+    #[test]
+    fn un_executable_hors_du_depot_ou_absent_n_est_pas_propose() {
+        let etranger = r#"{"tag_name":"v3.1.2","html_url":"https://github.com/dadou6942/omni-launcher/releases/tag/v3.1.2",
+            "assets":[{"name":"omni_launcher.exe","browser_download_url":"https://exemple.test/omni_launcher.exe"}]}"#;
+        assert_eq!(
+            comparer(etranger, "3.1.1").unwrap().unwrap().executable,
+            None
+        );
+        let sans = r#"{"tag_name":"v3.1.2","html_url":"https://github.com/dadou6942/omni-launcher/releases/tag/v3.1.2"}"#;
+        assert_eq!(comparer(sans, "3.1.1").unwrap().unwrap().executable, None);
     }
 
     #[test]

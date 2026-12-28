@@ -8,6 +8,12 @@
 - Dossier de travail et « toujours jouer en administrateur » pour chaque jeu, dans le menu du jeu, la palette et le menu plein écran. Si le dossier choisi a disparu, le lancement est refusé avec un message. Ces deux choix ne s'écrivent dans `config.json` que lorsqu'ils sont faits : les fichiers existants restent identiques.
 - Statistiques : « Votre année » (année en cours) donne le temps joué, le nombre de parties et de jeux, le jeu et le mois les plus joués, au bureau comme en plein écran. Seules les parties encore retenues y figurent (les plus anciennes sont oubliées au-delà de 1000 par jeu).
 
+- Lancer un jeu depuis Windows : « Raccourci sur le Bureau » (menu du jeu, palette, menu plein écran) crée un raccourci qui ouvre le launcher sur ce jeu. Si le launcher est déjà ouvert, il lance le jeu sans ouvrir de seconde fenêtre. Le programme accepte `--lancer <numéro>` en ligne de commande.
+- Émulateurs et autres lanceurs : « Ajouter avec un programme » choisit le programme, puis un ou plusieurs fichiers de jeu ; chacun devient un jeu lancé avec son fichier. Supprimer un tel jeu du disque est refusé (le programme partirait à la corbeille) ; le fichier introuvable refuse le lancement avec un message.
+- Année de sortie, genre, éditeur et description d'un jeu, saisis à la main (menu du jeu, fiche, menu plein écran, palette). La recherche trouve aussi par genre, éditeur et année, et un tri « Année de sortie » met les plus récents en tête. Ces champs ne s'écrivent dans `config.json` que renseignés.
+- Mise à jour en un clic : « Installer la mise à jour » télécharge le `.exe` de la release (adresse du dépôt, taille et en-tête contrôlés), garde l'ancien à côté (`omni_launcher.ancien.exe`), puis propose de redémarrer. Rien n'est téléchargé sans votre demande.
+- Langue de l'interface : français (par défaut) ou anglais, dans Paramètres, Apparence, dans la palette et dans le menu plein écran. Le menu plein écran, la palette, les messages et la barre du bureau sont traduits ; le reste de l'interface reste en français pour l'instant. Le réglage n'est écrit dans `config.json` que si l'anglais est choisi.
+
 ### Corrigé
 
 - Restaurer une sauvegarde passe par les mêmes contrôles qu'un import : un jeu dont le programme n'est pas un .exe est écarté, avec un message.

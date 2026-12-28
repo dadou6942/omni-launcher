@@ -21,7 +21,68 @@ pub fn nom_verrou(racine: &Path) -> String {
     format!("Local\\OmniLauncher-{empreinte:016x}")
 }
 
-pub use imp::{montrer_fenetre_existante, verrouiller};
+/// Nom du fichier par lequel une seconde ouverture confie un jeu à lancer à
+/// l'instance déjà ouverte, dans le dossier des données.
+const NOM_DEMANDE: &str = "demande_lancement.txt";
+
+/// Au-delà, une demande restée là (instance fermée entre-temps) est périmée :
+/// la suivre lancerait un jeu que personne n'attend plus.
+const AGE_MAX_DEMANDE: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Pause entre deux regards sur le fichier de demande.
+const PAUSE_SURVEILLANCE: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Confie à l'instance ouverte le jeu à lancer.
+pub fn deposer_demande(racine: &Path, id: u64) -> std::io::Result<()> {
+    crate::config::ecrire_atomiquement(&racine.join(NOM_DEMANDE), id.to_string().as_bytes())
+}
+
+/// Reprend la demande déposée, s'il y en a une valable. Le fichier est
+/// supprimé dans tous les cas : une demande ne sert qu'une fois.
+pub fn prendre_demande(racine: &Path) -> Option<u64> {
+    let fichier = racine.join(NOM_DEMANDE);
+    let age = std::fs::metadata(&fichier)
+        .ok()?
+        .modified()
+        .ok()
+        .and_then(|m| m.elapsed().ok());
+    let texte = std::fs::read_to_string(&fichier);
+    // Un échec de suppression laisserait la demande se rejouer en boucle.
+    if let Err(e) = std::fs::remove_file(&fichier) {
+        crate::journal::erreur("Demande de lancement", e);
+        return None;
+    }
+    if age.is_none_or(|a| a > AGE_MAX_DEMANDE) {
+        return None;
+    }
+    texte.ok()?.trim().parse().ok()
+}
+
+/// Surveille les demandes déposées par les autres ouvertures du launcher :
+/// chacune arrive par le canal, et l'interface est réveillée pour la lire.
+pub fn surveiller_demandes(
+    racine: std::path::PathBuf,
+    ctx: eframe::egui::Context,
+) -> std::sync::mpsc::Receiver<u64> {
+    let (envoi, reception) = std::sync::mpsc::channel();
+    // Une demande périmée, laissée par une session précédente, ne doit pas
+    // lancer un jeu à l'ouverture.
+    let _ = std::fs::remove_file(racine.join(NOM_DEMANDE));
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(PAUSE_SURVEILLANCE);
+            if let Some(id) = prendre_demande(&racine) {
+                if envoi.send(id).is_err() {
+                    return;
+                }
+                ctx.request_repaint();
+            }
+        }
+    });
+    reception
+}
+
+pub use imp::{Verrou, montrer_fenetre_existante, verrouiller};
 
 #[cfg(windows)]
 mod imp {
@@ -112,5 +173,44 @@ mod tests {
             verrouiller(&nom).unwrap().is_some(),
             "libéré à la fermeture"
         );
+    }
+    #[test]
+    fn une_demande_de_lancement_se_depose_puis_se_prend_une_fois() {
+        let dossier = std::env::temp_dir().join(format!("omni_demande_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dossier);
+        std::fs::create_dir_all(&dossier).unwrap();
+        assert_eq!(prendre_demande(&dossier), None, "rien déposé");
+        deposer_demande(&dossier, 12).unwrap();
+        assert_eq!(prendre_demande(&dossier), Some(12));
+        assert_eq!(prendre_demande(&dossier), None, "prise une seule fois");
+        let _ = std::fs::remove_dir_all(&dossier);
+    }
+
+    #[test]
+    fn une_demande_illisible_ou_ancienne_est_jetee() {
+        let dossier =
+            std::env::temp_dir().join(format!("omni_demande_vieille_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dossier);
+        std::fs::create_dir_all(&dossier).unwrap();
+        let fichier = dossier.join(NOM_DEMANDE);
+        std::fs::write(&fichier, "pas un numéro").unwrap();
+        assert_eq!(prendre_demande(&dossier), None);
+        assert!(!fichier.exists(), "le fichier illisible est supprimé");
+
+        deposer_demande(&dossier, 5).unwrap();
+        let vieux = std::time::SystemTime::now() - std::time::Duration::from_secs(600);
+        std::fs::File::options()
+            .write(true)
+            .open(&fichier)
+            .unwrap()
+            .set_modified(vieux)
+            .unwrap();
+        assert_eq!(
+            prendre_demande(&dossier),
+            None,
+            "trop ancienne pour être vraie"
+        );
+        assert!(!fichier.exists());
+        let _ = std::fs::remove_dir_all(&dossier);
     }
 }

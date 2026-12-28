@@ -15,11 +15,13 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 | `icons.rs` | Chargement des icônes, jaquettes et bannières en arrière-plan, cache disque |
 | `sauvegarde.rs` | Copie du jour, copies de sécurité, export, import |
 | `transfert.rs`, `verif_import.rs` | Bibliothèque exportée avec ses images ; contrôle d'un fichier importé, qui ne peut faire lancer que des `.exe` |
-| `instance.rs` | Une seule instance par dossier de données : une seconde ouverture ramène la fenêtre existante |
+| `instance.rs`, `ligne_de_commande.rs` | Une seule instance par dossier de données : une seconde ouverture ramène la fenêtre existante, ou lui confie le jeu demandé par `--lancer <numéro>` (fichier `demande_lancement.txt`) |
 | `stats.rs` | Calculs des statistiques, historique d'un jeu, libellés de durée et de date |
 | `astuces.rs`, `texte.rs` | Astuces communes aux deux modes ; accord en nombre des textes |
-| `corbeille.rs`, `raccourci.rs` | Capacité de la corbeille Windows (registre) pour avertir avant une suppression ; lecture de la cible d'un raccourci `.lnk` sans API système |
+| `corbeille.rs`, `raccourci.rs` | Capacité de la corbeille Windows (registre) pour avertir avant une suppression ; lecture de la cible d'un raccourci `.lnk` sans API système (la création d'un raccourci passe par l'API du système, dans `platform.rs`) |
 | `steamgriddb.rs`, `maj.rs`, `reseau.rs` | Images SteamGridDB, version publiée sur GitHub, HTTP bloquant |
+| `installation.rs` | Mise à jour en un clic : contrôle du `.exe` téléchargé, remplacement en gardant l'ancien exemplaire, relance |
+| `langue.rs` | Langue de l'interface : table français → anglais, `tr` appliqué aux éléments de menu, aux entrées de la palette, aux messages et à la barre du bureau |
 | `platform.rs` | Appels Windows : lancement, icônes, processus, corbeille. Seul fichier avec du code `unsafe` |
 | `manette.rs`, `sons.rs` | Lecture de la manette (fil dédié), sons générés |
 | `journal.rs` | Journal de diagnostic `omni_launcher.log` |

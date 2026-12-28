@@ -19,6 +19,7 @@ mod mises_a_jour;
 mod notifications;
 mod palette;
 mod parametres;
+mod raccourci_jeu;
 mod retraits;
 mod revue;
 mod saut;
@@ -30,7 +31,9 @@ mod vignettes;
 mod visuels;
 mod xmb;
 
-use crate::bibliotheque::{self, Bibliotheque, ErreurLancement, Filtre, Intelligente, Section};
+use crate::bibliotheque::{
+    self, Bibliotheque, ChampInfo, ErreurLancement, Filtre, Intelligente, Section,
+};
 use crate::config::{
     Affichage, Chargement, Config, Dossiers, Jeu, Statut, TAILLE_TUILE_MAX, TAILLE_TUILE_MIN, Tri,
     cle_chemin, maintenant,
@@ -120,6 +123,8 @@ enum Action {
     AllerSection(Section),
     Ouvrir(Vue),
     Ajouter,
+    /// Ajouter des fichiers qu'un programme (émulateur, lanceur) ouvre.
+    AjouterAvecProgramme,
     Scanner,
     Rescanner,
     /// Ne plus parcourir ce dossier avec « Rescanner ».
@@ -135,6 +140,8 @@ enum Action {
     ChangerAffichage(Affichage),
     ChangerTri(Tri),
     ChangerTheme(crate::config::Theme),
+    /// Langue de l'interface.
+    ChangerLangue(crate::config::Langue),
     ChangerEchelle(crate::config::Echelle),
     /// Réglage du plein écran ou de l'apparence, partagé avec le menu XMB.
     Regler(Parametre),
@@ -151,6 +158,10 @@ enum Action {
     /// Arrête la récupération des images qui tourne en tâche de fond.
     AnnulerRecuperation,
     VerifierMaj,
+    /// Télécharge et installe la version annoncée.
+    InstallerMaj,
+    /// Ferme le launcher et démarre la version installée.
+    RedemarrerMaj,
     OuvrirDonnees,
     OuvrirJournal,
     CopierRapport,
@@ -174,6 +185,8 @@ enum Action {
     ChoisirSuiviDossier(u64),
     /// Revenir à la détection automatique de la partie.
     OublierSuivi(u64),
+    /// Créer sur le Bureau le raccourci qui lance ce jeu.
+    CreerRaccourci(u64),
     /// Choisir le dossier dans lequel le jeu démarre.
     ChoisirDossierTravail(u64),
     /// Revenir au dossier de l'exécutable.
@@ -185,6 +198,8 @@ enum Action {
     RetablirIcone(u64),
     OuvrirEmplacement(u64),
     EditerArguments(u64),
+    /// Année, genre, éditeur et description d'un jeu, saisis à la main.
+    EditerInfos(u64),
     EditerTemps(u64),
     EditerTags(u64),
     /// Menu du jeu au clavier : la palette, réduite aux actions du jeu.
@@ -255,6 +270,13 @@ enum Dialogue {
         id_sgdb: u64,
         definies: Vec<Genre>,
         manquantes: Vec<Genre>,
+    },
+    Infos {
+        id: u64,
+        annee: String,
+        genre: String,
+        editeur: String,
+        description: String,
     },
     Notes {
         id: u64,
@@ -371,6 +393,8 @@ pub struct App {
     renommage: Option<Renommage>,
     dialogue: Option<Dialogue>,
     scan: Option<ScanEnCours>,
+    /// Jeux à lancer demandés par une autre ouverture du launcher (raccourci).
+    demandes: Option<Receiver<u64>>,
     /// Recherche de nouveaux jeux au démarrage : sans fenêtre, sans rien bloquer.
     scan_de_fond: Option<ScanEnCours>,
     /// Jeux trouvés au démarrage, en attendant que l'utilisateur les regarde.
@@ -423,7 +447,11 @@ pub struct App {
 impl App {
     /// `dossiers` vient de `main`, qui l'a déjà détecté : le test d'écriture
     /// dans `donnees\` n'est pas refait.
-    pub fn nouveau(ctx: &egui::Context, dossiers: Dossiers) -> Self {
+    pub fn nouveau(
+        ctx: &egui::Context,
+        dossiers: Dossiers,
+        demande: Option<crate::ligne_de_commande::Demande>,
+    ) -> Self {
         journal::info(format_args!(
             "Démarrage {}, données dans {}",
             maj::VERSION_ACTUELLE,
@@ -479,6 +507,13 @@ impl App {
         }
         app.proposer_introuvables();
         app.chercher_nouveautes(ctx);
+        app.demandes = Some(crate::instance::surveiller_demandes(
+            app.bib.dossiers.racine.clone(),
+            ctx.clone(),
+        ));
+        if let Some(crate::ligne_de_commande::Demande::Lancer(id)) = demande {
+            app.lancer_demande(id, ctx);
+        }
         if app.bib.config.verifier_maj {
             app.chercher_maj(ctx, false);
         }
@@ -498,6 +533,7 @@ impl App {
     ) -> Self {
         let icones = ChargeurIcones::nouveau(ctx, &dossiers);
         let cle_sgdb = steamgriddb::lire_cle(&dossiers);
+        crate::langue::definir(config.langue);
         let mut bib = Bibliotheque::nouvelle(dossiers, config);
         let reparation_en_cours = Self::lancer_reparation(&mut bib, ctx);
         Self {
@@ -522,6 +558,7 @@ impl App {
             renommage: None,
             dialogue: None,
             scan: None,
+            demandes: None,
             scan_de_fond: None,
             scan_nouveaux: Vec::new(),
             revue: None,
@@ -718,10 +755,13 @@ impl eframe::App for App {
         self.icones.recevoir(&ctx);
         self.suivre_scan();
         self.suivre_scan_de_fond();
+        self.suivre_demandes(&ctx);
         self.suivre_suppressions();
         self.suivre_visuels(&ctx);
         self.suivre_imports_visuels();
         self.suivre_lot();
+        // Une restauration de sauvegarde peut avoir changé la langue.
+        crate::langue::definir(self.bib.config.langue);
         self.suivre_maj();
         self.proposer_introuvable_suivant();
         self.corriger_section();
