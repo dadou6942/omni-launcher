@@ -24,12 +24,15 @@ pub(super) fn app_de_test(nom: &str, config: Config) -> App {
     let racine = std::env::temp_dir().join(format!("omni_app_{nom}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&racine);
     let (_envoi, manette) = channel();
-    App::avec_donnees(
+    let mut app = App::avec_donnees(
         &egui::Context::default(),
         Dossiers::depuis_racine(racine),
         config,
         manette,
-    )
+    );
+    // Les essais relisent `config.json` aussitôt après une action.
+    app.ecrivain = crate::ecriture::Ecrivain::synchrone();
+    app
 }
 
 /// Compare un texte à sa référence enregistrée dans `src/`. Pour accepter

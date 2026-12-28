@@ -136,6 +136,8 @@ impl App {
             );
             return false;
         }
+        // La copie de sécurité reprend `config.json` : il doit être à jour.
+        self.ecrivain.vider();
         if let Err(e) = sauvegarde::sauvegarde_immediate(&self.bib.dossiers, "avant-remplacement") {
             self.notifier_erreur(format!(
                 "Copie de sécurité impossible, opération annulée\u{a0}: {e}"

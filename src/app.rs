@@ -419,6 +419,8 @@ pub struct App {
     fenetre_verifiee: bool,
     /// Une modification attend la fin d'un glisser pour être enregistrée.
     sauvegarde_differee: bool,
+    /// Écrit `config.json` hors du fil d'interface.
+    ecrivain: crate::ecriture::Ecrivain,
     sauvegardes: Vec<InfoSauvegarde>,
     /// Lecture des sauvegardes en cours dans un fil : 10 configurations
     /// complètes à analyser prendraient près d'une seconde sur l'interface.
@@ -572,6 +574,7 @@ impl App {
             reduire_a: None,
             fenetre_verifiee: false,
             sauvegarde_differee: false,
+            ecrivain: crate::ecriture::Ecrivain::nouveau(),
             sauvegardes: Vec::new(),
             sauvegardes_en_lecture: None,
             reparation_en_cours,
@@ -641,12 +644,28 @@ impl App {
         }
     }
 
+    /// Enregistre la bibliothèque et les paramètres. L'écriture se fait dans un
+    /// fil : un échec arrive plus tard, par [`Self::suivre_ecriture`].
     fn sauver(&mut self) {
         self.sauvegarde_differee = false;
-        if let Err(e) = self.bib.sauver() {
-            self.notifier_erreur(format!(
-                "Impossible d'enregistrer la bibliothèque et les paramètres\u{a0}: {e}"
-            ));
+        match self.bib.autoriser_ecriture() {
+            Ok(()) => self
+                .ecrivain
+                .proposer(self.bib.config.clone(), self.bib.dossiers.config.clone()),
+            Err(e) => self.dire_echec_d_enregistrement(&e.to_string()),
+        }
+    }
+
+    fn dire_echec_d_enregistrement(&mut self, raison: &str) {
+        self.notifier_erreur(format!(
+            "Impossible d'enregistrer la bibliothèque et les paramètres\u{a0}: {raison}"
+        ));
+    }
+
+    /// Rapporte l'échec d'une écriture faite en arrière-plan.
+    fn suivre_ecriture(&mut self) {
+        if let Some(raison) = self.ecrivain.prendre_erreur() {
+            self.dire_echec_d_enregistrement(&raison);
         }
     }
 
@@ -762,6 +781,7 @@ impl eframe::App for App {
         self.suivre_lot();
         // Une restauration de sauvegarde peut avoir changé la langue.
         crate::langue::definir(self.bib.config.langue);
+        self.suivre_ecriture();
         self.suivre_maj();
         self.proposer_introuvable_suivant();
         self.corriger_section();
@@ -808,6 +828,8 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // Ce qui s'écrit encore doit être sur le disque avant les écritures directes.
+        self.ecrivain.vider();
         self.fermer_dialogue(); // Des notes en cours de saisie sont gardées.
         self.enregistrer_parties_en_cours();
         self.oublier_retraits();
@@ -818,6 +840,7 @@ impl eframe::App for App {
             self.annuler_lot();
             self.sauver();
         }
+        self.ecrivain.vider();
     }
 }
 

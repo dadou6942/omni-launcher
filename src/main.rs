@@ -8,6 +8,7 @@ mod astuces;
 mod bibliotheque;
 mod config;
 mod corbeille;
+mod ecriture;
 mod icons;
 mod installation;
 mod instance;

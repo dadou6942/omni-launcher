@@ -20,6 +20,7 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 | `astuces.rs`, `texte.rs` | Astuces communes aux deux modes ; accord en nombre des textes |
 | `corbeille.rs`, `raccourci.rs` | Capacité de la corbeille Windows (registre) pour avertir avant une suppression ; lecture de la cible d'un raccourci `.lnk` sans API système (la création d'un raccourci passe par l'API du système, dans `platform.rs`) |
 | `steamgriddb.rs`, `maj.rs`, `reseau.rs` | Images SteamGridDB, version publiée sur GitHub, HTTP bloquant |
+| `ecriture.rs` | Écriture de `config.json` dans un fil, un seul enregistrement en attente ; `vider` avant de relire le fichier ou de quitter |
 | `installation.rs` | Mise à jour en un clic : contrôle du `.exe` téléchargé, remplacement en gardant l'ancien exemplaire, relance |
 | `langue.rs` | Langue de l'interface : table français → anglais, `tr` appliqué aux éléments de menu, aux entrées de la palette, aux messages et à la barre du bureau |
 | `platform.rs` | Appels Windows : lancement, icônes, processus, corbeille. Seul fichier avec du code `unsafe` |

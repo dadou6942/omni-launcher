@@ -163,4 +163,4 @@ Les tests qui interrogent les vrais services et les mesures de performance sont 
 
 ## Licence
 
-Aucune licence n'est définie pour l'instant : tous droits réservés par défaut.
+Le code est publié sous licence MIT : voir le fichier [`LICENSE`](LICENSE).

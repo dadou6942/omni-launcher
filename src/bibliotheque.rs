@@ -206,13 +206,20 @@ impl Bibliotheque {
     }
 
     pub fn sauver(&self) -> std::io::Result<()> {
-        if let Some(raison) = &self.ecriture_bloquee {
-            return Err(std::io::Error::other(format!(
+        self.autoriser_ecriture()?;
+        self.config.sauvegarder(&self.dossiers.config)
+    }
+
+    /// Refuse d'écrire si `config.json` n'a pas pu être lu au démarrage : il
+    /// serait remplacé par une bibliothèque vide.
+    pub fn autoriser_ecriture(&self) -> std::io::Result<()> {
+        match &self.ecriture_bloquee {
+            Some(raison) => Err(std::io::Error::other(format!(
                 "config.json n'a pas pu être lu au démarrage ({raison}), \
                  il n'est pas remplacé pour ne pas perdre la bibliothèque"
-            )));
+            ))),
+            None => Ok(()),
         }
-        self.config.sauvegarder(&self.dossiers.config)
     }
 
     /// Réparation des jeux importés depuis un dossier qui regroupait plusieurs

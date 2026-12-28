@@ -14,6 +14,8 @@
 - Mise à jour en un clic : « Installer la mise à jour » télécharge le `.exe` de la release (adresse du dépôt, taille et en-tête contrôlés), garde l'ancien à côté (`omni_launcher.ancien.exe`), puis propose de redémarrer. Rien n'est téléchargé sans votre demande.
 - Langue de l'interface : français (par défaut) ou anglais, dans Paramètres, Apparence, dans la palette et dans le menu plein écran. Le menu plein écran, la palette, les messages et la barre du bureau sont traduits ; le reste de l'interface reste en français pour l'instant. Le réglage n'est écrit dans `config.json` que si l'anglais est choisi.
 
+- Licence MIT : fichier `LICENSE`, mention dans le README et dans `Cargo.toml`.
+
 ### Corrigé
 
 - Restaurer une sauvegarde passe par les mêmes contrôles qu'un import : un jeu dont le programme n'est pas un .exe est écarté, avec un message.
@@ -21,6 +23,7 @@
 
 ### Modifié
 
+- L'enregistrement de `config.json` se fait dans un fil à part : l'interface n'attend plus la copie, l'écriture et la synchronisation disque. Si plusieurs enregistrements se suivent, seul le dernier est écrit. Les copies de sécurité, la fermeture du launcher et le remplacement de la bibliothèque attendent que tout soit écrit. Le format et l'emplacement du fichier ne changent pas.
 - La revue d'un scan dit combien de jeux sont déjà dans la bibliothèque (ils restent listés, grisés). Quand un scan ne trouve que des jeux déjà présents, le message dit combien.
 - Interne : les tests de `bibliotheque`, `config`, `scan` et `icons` sont dans des fichiers voisins, et les garde-fous de suppression, les emplacements des données, le lancement des parties et les boîtes de dialogue de la fiche sont dans leurs propres modules. Aucun changement visible.
 - `docs/ESSAIS_MANETTE.md` est réduit à sept essais.

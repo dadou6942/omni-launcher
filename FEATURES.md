@@ -140,6 +140,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Installer la mise à jour en un clic : téléchargement du `.exe` de la release du dépôt, ancien exemplaire gardé (`omni_launcher.ancien.exe`), redémarrage au choix | Paramètres, palette Ctrl+K, menu plein écran | [ ] | [ ] |
 | Langue de l'interface : français ou anglais (menus, palette, messages, barre du bureau) | Paramètres, palette Ctrl+K, menu plein écran | [ ] | [ ] |
 | `config.json` unique, écriture atomique | Automatique | [~] | [~] |
+| Écriture de `config.json` dans un fil à part (le dernier enregistrement gagne ; attendue avant une copie de sécurité et à la fermeture) | Automatique | [ ] | [ ] |
 | Migration depuis les anciennes versions | Automatique | [x] | [x] |
 | Fichier corrompu mis de côté (`.bak` horodaté) | Automatique | [~] | [~] |
 | Fichier d'une version plus récente laissé intact, écriture bloquée | Automatique | [~] | [~] |
