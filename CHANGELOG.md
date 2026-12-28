@@ -13,6 +13,10 @@ Points de priorité moyenne et basse du second audit (18 décembre 2026).
 - Grille : filtre « Récents » (le dernier joué en tête), et la grille s'ouvre sur le dernier jeu joué.
 - Statistiques : un clic sur un jeu du classement ou de « Jamais lancés » ouvre sa fiche dans la bibliothèque.
 
+### Corrigé
+
+- Fenêtre qui s’assombrissait par à-coups au passage de la souris : une image présentée avant le dessin montre désormais le fond du thème, et plus un voile presque noir.
+
 ### Modifié
 
 - Grille : Y (F au clavier) ouvre les actions du jeu, comme au menu XMB, au lieu de basculer le favori ; le favori s'y règle depuis cette page.

@@ -908,3 +908,14 @@ fn valider_le_temps_propose_garde_les_secondes() {
     assert!(app.corriger_temps(1, "4 h"));
     assert_eq!(app.bib.jeu(1).unwrap().temps_jeu, 4 * 3600);
 }
+
+/// Une image présentée avant le dessin ne doit pas assombrir la fenêtre.
+#[test]
+fn la_fenetre_s_efface_avec_le_fond_du_theme() {
+    let app = app_de_test("fond_efface", config_de_reference());
+    let ctx = egui::Context::default();
+    theme::appliquer(&ctx, crate::config::Theme::Nord, None);
+    let couleur = eframe::App::clear_color(&app, &ctx.global_style().visuals);
+    assert_eq!(couleur, theme::p().bg_main.to_normalized_gamma_f32());
+    assert_eq!(couleur[3], 1.0, "opaque");
+}

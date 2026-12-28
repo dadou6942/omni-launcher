@@ -685,6 +685,13 @@ impl eframe::App for App {
         }
     }
 
+    /// Couleur d'effacement avant le dessin. Celle d'eframe est un voile
+    /// sombre : présentée par Windows avant le dessin, elle faisait clignoter
+    /// la fenêtre quand la souris la faisait redessiner.
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        visuals.panel_fill.to_normalized_gamma_f32()
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let p = theme::p();
