@@ -131,7 +131,7 @@ fn lancer_un_jeu_deja_lance_demande_avant_de_le_rouvrir() {
 
 #[test]
 fn le_launcher_ne_se_ferme_pas_apres_une_partie_non_detectee() {
-    use super::actions::fermer_apres_partie as ferme;
+    use super::lancement::fermer_apres_partie as ferme;
     assert!(ferme(true, false, true));
     assert!(!ferme(true, false, false), "rien n'a été mesuré");
     assert!(!ferme(false, false, true), "réglage décoché");

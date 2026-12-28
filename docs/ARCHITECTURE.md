@@ -7,9 +7,9 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 | Module | Responsabilité |
 |---|---|
 | `main.rs` | Fenêtre, icône, lancement d'eframe |
-| `config.rs` | Format de `config.json`, migrations, lecture, écriture atomique, emplacements des données |
+| `config.rs`, `config/dossiers.rs`, `config/tests.rs` | Format de `config.json`, migrations, lecture, écriture atomique ; emplacements des données (`Dossiers`) ; tests |
 | `bibliotheque.rs` | Logique métier : lister, filtrer, trier, ajouter, lancer, retirer, garde-fous de suppression |
-| `bibliotheque/groupe.rs`, `bibliotheque/retrait.rs`, `bibliotheque/scans.rs` | Plusieurs jeux à la fois (plage, statut, collections) ; retrait annulable ; dossiers de jeux et exécutables écartés, retenus d'un scan à l'autre |
+| `bibliotheque/groupe.rs`, `bibliotheque/retrait.rs`, `bibliotheque/scans.rs`, `bibliotheque/suppression.rs` | Plusieurs jeux à la fois (plage, statut, collections) ; retrait annulable ; dossiers de jeux et exécutables écartés, retenus d'un scan à l'autre ; garde-fous avant la corbeille. Tests dans `bibliotheque/tests.rs` |
 | `scan.rs` | Parcours d'un dossier, exclusion des exécutables parasites, choix de l'exe principal |
 | `partie.rs` | Suivi d'une partie : un fil par jeu lancé, relevé des processus toutes les 3 s |
 | `icons.rs` | Chargement des icônes, jaquettes et bannières en arrière-plan, cache disque |
@@ -33,11 +33,12 @@ Omni Launcher est un exécutable Windows unique, écrit en Rust avec egui (rendu
 
 | Fichier | Contenu |
 |---|---|
-| `actions.rs` | `executer` : effet de chaque `Action`, lancement, suivi des parties, suppression |
+| `actions.rs` | `executer` : effet de chaque `Action`, édition d'un jeu, suppression |
+| `lancement.rs` | Lancer un jeu, suivre ses parties, enregistrer le temps de jeu |
 | `ajout.rs` | Ajout d'exécutables, scan, fenêtre de revue |
 | `donnees.rs` | Sauvegardes, export, import |
 | `entrees.rs` | Manette, raccourcis clavier, glisser-déposer |
-| `dialogues.rs` | Une fonction par boîte de dialogue du bureau |
+| `dialogues.rs`, `dialogues_fiche.rs` | Une fonction par boîte de dialogue du bureau ; celles de la fiche d'un jeu (tags, notes, images) sont à part |
 | `tuile.rs` | Tuile d'un jeu, menu contextuel, infobulle, renommage sur place |
 | `selection.rs` | Sélection de plusieurs jeux : bandeau, statut et collections d'un coup |
 | `historique.rs` | Dernières parties dans la fiche d'un jeu, fenêtre de tout l'historique |

@@ -307,9 +307,8 @@ impl App {
                 if !risques.is_empty() {
                     elements.push(info(
                         format!(
-                            "Attention\u{a0}: {} {} un interpréteur ou des arguments",
-                            crate::texte::nb_jeux(risques.len()),
-                            crate::texte::mot(risques.len(), "lance", "lancent")
+                            "Attention\u{a0}: {} à vérifier (interpréteur, arguments ou réseau)",
+                            crate::texte::nb_jeux(risques.len())
                         ),
                         "Vérifiez-les avant de les lancer",
                     ));

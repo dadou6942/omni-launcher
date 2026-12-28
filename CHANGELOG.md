@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## Non publié
+
+### Corrigé
+
+- Restaurer une sauvegarde passe par les mêmes contrôles qu'un import : un jeu dont le programme n'est pas un .exe est écarté, avec un message.
+- Import : un jeu dont le programme (ou le dossier à supprimer) est sur le réseau (\\serveur\partage) est signalé avant l'import, au même titre qu'un interpréteur de commandes ou des arguments. Le texte de l'avertissement change en conséquence.
+
+### Modifié
+
+- Interne : les tests de `bibliotheque`, `config`, `scan` et `icons` sont dans des fichiers voisins, et les garde-fous de suppression, les emplacements des données, le lancement des parties et les boîtes de dialogue de la fiche sont dans leurs propres modules. Aucun changement visible.
+- `docs/ESSAIS_MANETTE.md` est réduit à sept essais.
+
 ## 3.1.1
 
 Points de priorité moyenne et basse du second audit (18 décembre 2026), et un correctif du clignotement de la fenêtre.

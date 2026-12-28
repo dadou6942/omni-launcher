@@ -296,15 +296,7 @@ impl App {
     pub(super) fn lire_import(&mut self, chemin: &std::path::Path) {
         match sauvegarde::lire(chemin) {
             Ok(mut config) => {
-                let ecartes = verif_import::ecarter_non_exe(&mut config);
-                if !ecartes.is_empty() {
-                    journal::info(format!(
-                        "Import\u{a0}: {} {}, programme autre qu'un .exe\u{a0}: {}",
-                        crate::texte::nb_jeux(ecartes.len()),
-                        crate::texte::mot(ecartes.len(), "écarté", "écartés"),
-                        ecartes.join(", ")
-                    ));
-                }
+                let ecartes = ecarter_programmes_douteux(&mut config);
                 self.dialogue = Some(Dialogue::Importer {
                     nouveaux: self.bib.compter_nouveaux(&config),
                     config: Box::new(config),
@@ -330,9 +322,10 @@ impl App {
     /// Remplace la bibliothèque par une sauvegarde.
     pub(super) fn restaurer_sauvegarde(&mut self, chemin: &std::path::Path, ctx: &egui::Context) {
         match sauvegarde::lire(chemin) {
-            Ok(config) => {
+            Ok(mut config) => {
+                let ecartes = ecarter_programmes_douteux(&mut config);
                 if self.remplacer_config(config, ctx) {
-                    self.notifier("Sauvegarde restaurée.");
+                    self.notifier(message_restauration(ecartes.len()));
                 }
             }
             Err(e) => self.notifier_erreur(e),
@@ -361,6 +354,33 @@ impl App {
     }
 }
 
+/// Retire d'une configuration venue d'un fichier les jeux dont le programme
+/// n'est pas un `.exe`, et le note au journal.
+fn ecarter_programmes_douteux(config: &mut Config) -> Vec<String> {
+    let ecartes = verif_import::ecarter_non_exe(config);
+    if !ecartes.is_empty() {
+        journal::info(format!(
+            "Import\u{a0}: {} {}, programme autre qu'un .exe\u{a0}: {}",
+            crate::texte::nb_jeux(ecartes.len()),
+            crate::texte::mot(ecartes.len(), "écarté", "écartés"),
+            ecartes.join(", ")
+        ));
+    }
+    ecartes
+}
+
+fn message_restauration(ecartes: usize) -> String {
+    if ecartes == 0 {
+        return "Sauvegarde restaurée.".into();
+    }
+    format!(
+        "Sauvegarde restaurée\u{a0}; {} {}\u{a0}: {} programme n'est pas un .exe.",
+        crate::texte::nb_jeux(ecartes),
+        crate::texte::mot(ecartes, "ignoré", "ignorés"),
+        crate::texte::mot(ecartes, "son", "leur")
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::essais::{app_de_test, config_de_reference};
@@ -385,6 +405,21 @@ mod tests {
         let message = app.notification.as_ref().expect("message").texte.clone();
         assert!(message.contains("partie est en cours"), "{message}");
         assert!(!message.contains("importée"), "{message}");
+    }
+
+    #[test]
+    fn restaurer_une_sauvegarde_ecarte_les_programmes_autres_qu_un_exe() {
+        let ctx = egui::Context::default();
+        let mut app = app_de_test("restauration_script", config_de_reference());
+        let fichier = fichier_import(
+            "restauration_script",
+            r#"{"id":50,"nom":"Script","exe":"C:/Autre/lance.bat"},
+               {"id":51,"nom":"Vrai","exe":"C:/Autre/vrai.exe"}"#,
+        );
+        app.restaurer_sauvegarde(&fichier, &ctx);
+        let noms: Vec<&str> = app.bib.config.jeux.iter().map(|j| j.nom.as_str()).collect();
+        assert!(!noms.contains(&"Script"), "{noms:?}");
+        assert!(noms.contains(&"Vrai"), "{noms:?}");
     }
 
     #[test]
