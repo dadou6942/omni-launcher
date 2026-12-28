@@ -1,6 +1,8 @@
 # Journal des modifications
 
-## Non publié
+## 3.1.2
+
+Points retenus du troisième audit (28 décembre 2026) : lancer un jeu depuis Windows, émulateurs, mise à jour en un clic, interface en anglais, bilan de l'année.
 
 ### Ajouté
 

@@ -1,11 +1,11 @@
 # Passation
 
-État au 15 décembre 2026.
+État au 28 décembre 2026.
 
 ## État actuel
 
-- Version **3.1.0** publiée : [release](https://github.com/dadou6942/omni-launcher/releases/tag/v3.1.0), tag `v3.1.0`, branche `main`. La branche `refactor/optimisation` continue avec les points de priorité moyenne et basse du second audit.
-- 424 tests passent, 5 sont ignorés par défaut (réseau et mesures).
+- Dernière version publiée : **3.1.1** ([release](https://github.com/dadou6942/omni-launcher/releases/tag/v3.1.1), tag `v3.1.1`, branche `main`). La version **3.1.2** (troisième audit) est prête sur la branche `refactor/optimisation` et n'est ni fusionnée, ni taguée, ni publiée.
+- 542 tests passent, 5 sont ignorés par défaut (réseau et mesures).
 - `gh` est installé et connecté au compte `dadou6942`.
 
 ## Ce qui vient d'être fait
