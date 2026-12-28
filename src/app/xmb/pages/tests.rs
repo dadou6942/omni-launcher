@@ -431,3 +431,23 @@ fn la_proposition_de_reparer_les_voisins_est_dans_le_menu() {
     );
     assert!(titres.contains(&"Annuler".to_string()), "{titres:?}");
 }
+
+#[test]
+fn les_statistiques_disent_l_annee_en_cours() {
+    let mut app = app_de_test("stats_annee", config_de_reference());
+    let titres =
+        |app: &App| -> Vec<String> { app.elements_stats().into_iter().map(|e| e.titre).collect() };
+    assert!(!titres(&app).iter().any(|t| t.contains("Jeu de l'année")));
+
+    let maintenant = crate::config::maintenant();
+    app.bib.config.jeux[0].sessions = vec![crate::config::Session {
+        debut: maintenant,
+        duree: 3600,
+    }];
+    let titres = titres(&app);
+    assert!(titres.contains(&"Jeu de l'année".to_string()), "{titres:?}");
+    assert!(
+        titres.contains(&"Mois le plus actif".to_string()),
+        "{titres:?}"
+    );
+}

@@ -126,6 +126,8 @@ enum Action {
     OublierDossier(PathBuf),
     /// Montre les exécutables que le dernier scan a écartés.
     VoirIgnores,
+    /// Ouvre la revue des jeux trouvés au démarrage dans les dossiers retenus.
+    VoirNouveaux,
     BasculerPleinEcran,
     BasculerBarre,
     Palette,
@@ -172,6 +174,12 @@ enum Action {
     ChoisirSuiviDossier(u64),
     /// Revenir à la détection automatique de la partie.
     OublierSuivi(u64),
+    /// Choisir le dossier dans lequel le jeu démarre.
+    ChoisirDossierTravail(u64),
+    /// Revenir au dossier de l'exécutable.
+    OublierDossierTravail(u64),
+    /// Lancer le jeu avec les droits administrateur, ou ne plus le faire.
+    BasculerAdministrateur(u64),
     Renommer(u64, String),
     ChangerIcone(u64),
     RetablirIcone(u64),
@@ -363,6 +371,10 @@ pub struct App {
     renommage: Option<Renommage>,
     dialogue: Option<Dialogue>,
     scan: Option<ScanEnCours>,
+    /// Recherche de nouveaux jeux au démarrage : sans fenêtre, sans rien bloquer.
+    scan_de_fond: Option<ScanEnCours>,
+    /// Jeux trouvés au démarrage, en attendant que l'utilisateur les regarde.
+    scan_nouveaux: Vec<Candidat>,
     revue: Option<Revue>,
     /// Fichiers écartés par le dernier scan, quand il n'a rien trouvé d'autre de neuf.
     scan_ignores: Vec<Candidat>,
@@ -466,6 +478,7 @@ impl App {
             app.signaler_config_invalide(copie.as_deref());
         }
         app.proposer_introuvables();
+        app.chercher_nouveautes(ctx);
         if app.bib.config.verifier_maj {
             app.chercher_maj(ctx, false);
         }
@@ -509,6 +522,8 @@ impl App {
             renommage: None,
             dialogue: None,
             scan: None,
+            scan_de_fond: None,
+            scan_nouveaux: Vec::new(),
             revue: None,
             scan_ignores: Vec::new(),
             dossier_a_retenir: None,
@@ -702,6 +717,7 @@ impl eframe::App for App {
         self.appliquer_echelle(&ctx);
         self.icones.recevoir(&ctx);
         self.suivre_scan();
+        self.suivre_scan_de_fond();
         self.suivre_suppressions();
         self.suivre_visuels(&ctx);
         self.suivre_imports_visuels();

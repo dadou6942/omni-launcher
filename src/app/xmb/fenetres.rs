@@ -134,6 +134,7 @@ impl App {
             Action::ChangerExe(id) => naviguer(self, But::Localiser(id)),
             Action::ChoisirSuivi(id) => naviguer(self, But::SuiviProgramme(id)),
             Action::ChoisirSuiviDossier(id) => naviguer(self, But::SuiviDossier(id)),
+            Action::ChoisirDossierTravail(id) => naviguer(self, But::DossierTravail(id)),
             autre => return Some(autre),
         }
         None

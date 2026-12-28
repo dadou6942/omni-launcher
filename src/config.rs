@@ -59,6 +59,16 @@ pub struct Jeu {
     /// quand la détection automatique ne voit jamais le jeu.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suivi: Option<PathBuf>,
+    /// Dossier de travail du jeu, quand ce n'est pas celui de son exécutable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dossier_travail: Option<PathBuf>,
+    /// Le jeu se lance toujours avec les droits administrateur.
+    #[serde(default, skip_serializing_if = "est_faux")]
+    pub administrateur: bool,
+}
+
+fn est_faux(valeur: &bool) -> bool {
+    !*valeur
 }
 
 /// Où en est l'utilisateur avec un jeu.
@@ -183,6 +193,8 @@ impl Jeu {
             jaquette: None,
             banniere: None,
             suivi: None,
+            dossier_travail: None,
+            administrateur: false,
         }
     }
 

@@ -185,6 +185,136 @@ pub fn temps_par_tag(jeux: &[Jeu]) -> Vec<(String, u64)> {
     v
 }
 
+/// Ce qui s'est joué pendant une année civile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BilanAnnee {
+    pub annee: i32,
+    /// Temps joué dans les parties de l'année, en secondes.
+    pub temps: u64,
+    pub parties: usize,
+    /// Jeux avec au moins une partie dans l'année.
+    pub jeux_joues: usize,
+    /// Le jeu le plus joué : (id, temps).
+    pub jeu_prefere: Option<(u64, u64)>,
+    /// Le mois le plus joué : (numéro de 1 à 12, temps).
+    pub mois_actif: Option<(u32, u64)>,
+}
+
+/// Bilan d'une année civile, heure locale. Une partie compte pour son jour de
+/// début ; seules les parties encore retenues dans la bibliothèque y figurent.
+pub fn bilan_annee(jeux: &[Jeu], annee: i32) -> BilanAnnee {
+    let mut bilan = BilanAnnee {
+        annee,
+        temps: 0,
+        parties: 0,
+        jeux_joues: 0,
+        jeu_prefere: None,
+        mois_actif: None,
+    };
+    let bornes = NaiveDate::from_ymd_opt(annee, 1, 1).zip(NaiveDate::from_ymd_opt(annee + 1, 1, 1));
+    let Some((premier, suivant)) = bornes else {
+        return bilan;
+    };
+    // Comme pour l'activité par jour : l'horodatage seul écarte d'avance
+    // les parties nettement hors de l'année.
+    let depuis = debut_du_jour(premier).saturating_sub(MARGE_FUSEAU);
+    let jusqu_a = debut_du_jour(suivant).saturating_add(MARGE_FUSEAU);
+    let mut par_mois = [0u64; 12];
+    for jeu in jeux {
+        let mut temps_du_jeu = 0u64;
+        let mut parties_du_jeu = 0usize;
+        let dans_l_annee = jeu
+            .sessions
+            .iter()
+            .filter(|s| s.debut >= depuis && s.debut < jusqu_a);
+        for s in dans_l_annee {
+            let Some(jour) = date_locale(s.debut).filter(|d| d.year() == annee) else {
+                continue;
+            };
+            temps_du_jeu = temps_du_jeu.saturating_add(s.duree);
+            parties_du_jeu += 1;
+            let mois = &mut par_mois[jour.month0() as usize];
+            *mois = mois.saturating_add(s.duree);
+        }
+        if parties_du_jeu == 0 {
+            continue;
+        }
+        bilan.temps = bilan.temps.saturating_add(temps_du_jeu);
+        bilan.parties += parties_du_jeu;
+        bilan.jeux_joues += 1;
+        let meilleur = match bilan.jeu_prefere {
+            Some((id, temps)) => temps_du_jeu > temps || (temps_du_jeu == temps && jeu.id < id),
+            None => true,
+        };
+        if meilleur {
+            bilan.jeu_prefere = Some((jeu.id, temps_du_jeu));
+        }
+    }
+    bilan.mois_actif = par_mois
+        .iter()
+        .enumerate()
+        .filter(|(_, temps)| **temps > 0)
+        .fold(
+            None,
+            |meilleur: Option<(u32, u64)>, (i, temps)| match meilleur {
+                Some((_, max)) if max >= *temps => meilleur,
+                _ => Some((i as u32 + 1, *temps)),
+            },
+        );
+    bilan
+}
+
+/// Année civile en cours, heure locale.
+pub fn annee_en_cours() -> i32 {
+    Local::now().year()
+}
+
+/// Le bilan en lignes (titre, valeur), pour le bureau comme pour le plein
+/// écran. Vide quand rien n'a été joué. `nom_prefere` est le nom du jeu le
+/// plus joué, que le bilan ne connaît que par son numéro.
+pub fn lignes_du_bilan(
+    bilan: &BilanAnnee,
+    nom_prefere: Option<&str>,
+) -> Vec<(&'static str, String)> {
+    if bilan.temps == 0 {
+        return Vec::new();
+    }
+    let mut lignes = vec![
+        ("Temps joué", duree(bilan.temps)),
+        ("Parties", bilan.parties.to_string()),
+        ("Jeux joués", bilan.jeux_joues.to_string()),
+    ];
+    if let (Some((_, temps)), Some(nom)) = (bilan.jeu_prefere, nom_prefere) {
+        lignes.push(("Jeu de l'année", format!("{nom}\u{a0}: {}", duree(temps))));
+    }
+    if let Some((mois, temps)) = bilan.mois_actif {
+        let valeur = format!("{}\u{a0}: {}", nom_du_mois(mois), duree(temps));
+        lignes.push(("Mois le plus actif", valeur));
+    }
+    lignes
+}
+
+/// Nom entier d'un mois (1 à 12).
+pub fn nom_du_mois(mois: u32) -> &'static str {
+    const NOMS: [&str; 12] = [
+        "janvier",
+        "février",
+        "mars",
+        "avril",
+        "mai",
+        "juin",
+        "juillet",
+        "août",
+        "septembre",
+        "octobre",
+        "novembre",
+        "décembre",
+    ];
+    NOMS.get(mois.wrapping_sub(1) as usize)
+        .copied()
+        .unwrap_or("")
+}
+
 /// Libellé court d'un jour pour l'axe : « lun. 3 ».
 pub fn libelle_jour(d: NaiveDate) -> String {
     let jour = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
@@ -423,5 +553,88 @@ mod tests {
         let aujourdhui = NaiveDate::from_ymd_opt(2026, 12, 17).unwrap();
         assert_eq!(temps_recent(&j, aujourdhui, 7), 1800);
         assert_eq!(temps_recent(&j, aujourdhui, 30), 5400);
+    }
+    /// Midi, heure locale, du jour donné.
+    fn midi(annee: i32, mois: u32, jour: u32) -> u64 {
+        let jour = Local.with_ymd_and_hms(annee, mois, jour, 12, 0, 0);
+        jour.unwrap().timestamp() as u64
+    }
+
+    #[test]
+    fn le_bilan_de_l_annee_ne_compte_que_les_parties_de_cette_annee() {
+        let a = jeu(
+            1,
+            &[
+                (midi(2025, 3, 10), 3600),
+                (midi(2025, 3, 20), 7200),
+                (midi(2025, 7, 1), 1800),
+                (midi(2024, 12, 31), 99_000),
+                (midi(2026, 1, 1), 99_000),
+            ],
+            &[],
+        );
+        let b = jeu(2, &[(midi(2025, 7, 2), 3600)], &[]);
+        let jamais = jeu(3, &[(midi(2024, 5, 5), 600)], &[]);
+        let bilan = bilan_annee(&[a, b, jamais], 2025);
+        assert_eq!(bilan.annee, 2025);
+        assert_eq!(bilan.temps, 3600 + 7200 + 1800 + 3600);
+        assert_eq!(bilan.parties, 4);
+        assert_eq!(bilan.jeux_joues, 2);
+        assert_eq!(bilan.jeu_prefere, Some((1, 12_600)));
+        assert_eq!(bilan.mois_actif, Some((3, 10_800)));
+    }
+
+    #[test]
+    fn une_annee_sans_partie_n_a_ni_jeu_prefere_ni_mois_actif() {
+        let a = jeu(1, &[(midi(2024, 3, 10), 3600)], &[]);
+        let bilan = bilan_annee(&[a], 2025);
+        assert_eq!(bilan.temps, 0);
+        assert!(bilan.jeu_prefere.is_none() && bilan.mois_actif.is_none());
+    }
+
+    #[test]
+    fn a_egalite_le_plus_ancien_mois_et_le_plus_petit_id_l_emportent() {
+        let a = jeu(
+            2,
+            &[(midi(2025, 5, 1), 3600), (midi(2025, 2, 1), 3600)],
+            &[],
+        );
+        let b = jeu(
+            1,
+            &[(midi(2025, 5, 2), 3600), (midi(2025, 2, 2), 3600)],
+            &[],
+        );
+        let bilan = bilan_annee(&[a, b], 2025);
+        assert_eq!(bilan.jeu_prefere, Some((1, 7200)));
+        assert_eq!(bilan.mois_actif, Some((2, 7200)));
+    }
+
+    #[test]
+    fn les_mois_ont_leur_nom_entier() {
+        assert_eq!(nom_du_mois(1), "janvier");
+        assert_eq!(nom_du_mois(8), "août");
+        assert_eq!(nom_du_mois(12), "décembre");
+    }
+    #[test]
+    fn le_bilan_se_lit_ligne_par_ligne() {
+        let a = jeu(
+            1,
+            &[(midi(2025, 3, 10), 3600), (midi(2025, 3, 20), 7200)],
+            &[],
+        );
+        let bilan = bilan_annee(&[a], 2025);
+        let lignes = lignes_du_bilan(&bilan, Some("Cité Néon"));
+        assert_eq!(
+            lignes,
+            vec![
+                ("Temps joué", "3 h".to_string()),
+                ("Parties", "2".to_string()),
+                ("Jeux joués", "1".to_string()),
+                ("Jeu de l'année", "Cité Néon\u{a0}: 3 h".to_string()),
+                ("Mois le plus actif", "mars\u{a0}: 3 h".to_string()),
+            ]
+        );
+        let vide = bilan_annee(&[], 2025);
+        assert!(lignes_du_bilan(&vide, None).is_empty(), "rien à dire");
     }
 }

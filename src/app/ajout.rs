@@ -101,7 +101,18 @@ impl App {
         }
         self.scan_ignores.clear();
         self.dossier_a_retenir = None;
+        self.scan_nouveaux.clear();
+        self.scan = Some(self.lancer_fil_de_scan(dossiers, ctx, true));
+    }
 
+    /// Démarre le fil qui parcourt `dossiers`. Il ne signale sa progression
+    /// à l'interface que si une fenêtre l'affiche.
+    fn lancer_fil_de_scan(
+        &self,
+        dossiers: Vec<PathBuf>,
+        ctx: &egui::Context,
+        avec_progression: bool,
+    ) -> ScanEnCours {
         let existants = self.bib.cles_exes();
         let (tx, rx) = channel();
         let annule = Arc::new(AtomicBool::new(false));
@@ -115,6 +126,9 @@ impl App {
                 &dossiers,
                 |p| existants.contains(&cle_chemin(p)),
                 |fait, total, nom| {
+                    if !avec_progression {
+                        return;
+                    }
                     let _ = tx_prog.send(MsgScan::Progression {
                         fait,
                         total,
@@ -128,13 +142,88 @@ impl App {
             ctx.request_repaint();
         });
 
-        self.scan = Some(ScanEnCours {
+        ScanEnCours {
             reception: rx,
             annule,
             fait: 0,
             total: 0,
             nom: String::new(),
-        });
+        }
+    }
+
+    /// Au démarrage, cherche dans les dossiers retenus les jeux apparus depuis
+    /// la dernière fois. Rien n'est importé : un bandeau propose de les voir.
+    pub(super) fn chercher_nouveautes(&mut self, ctx: &egui::Context) {
+        if self.scan_de_fond.is_some() {
+            return;
+        }
+        let dossiers = self.bib.dossiers_de_jeux();
+        if dossiers.is_empty() {
+            return;
+        }
+        self.scan_de_fond = Some(self.lancer_fil_de_scan(dossiers, ctx, false));
+    }
+
+    pub(super) fn suivre_scan_de_fond(&mut self) {
+        let Some(scan) = &self.scan_de_fond else {
+            return;
+        };
+        let mut fini = None;
+        loop {
+            match scan.reception.try_recv() {
+                Ok(MsgScan::Fini(bilan)) => fini = Some(bilan),
+                Ok(MsgScan::Progression { .. }) => {}
+                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    if fini.is_none() {
+                        journal::erreur(
+                            "Recherche au démarrage",
+                            "le fil s'est arrêté sans conclure",
+                        );
+                        self.scan_de_fond = None;
+                        return;
+                    }
+                    break;
+                }
+            }
+        }
+        if let Some(bilan) = fini {
+            self.scan_de_fond = None;
+            // Un disque débranché ou un dossier refusé se tait : ce n'est pas
+            // l'utilisateur qui a demandé ce scan.
+            self.presenter_nouveautes(bilan.candidats);
+        }
+    }
+
+    /// Garde les jeux trouvés et le dit, s'il y en a. Sinon, rien.
+    pub(super) fn presenter_nouveautes(&mut self, candidats: Vec<Candidat>) {
+        let candidats = self.bib.reconnaitre_ecartes(candidats);
+        let nombre = candidats.iter().filter(|c| c.coche).count();
+        if nombre == 0 {
+            return;
+        }
+        self.scan_nouveaux = candidats;
+        let compte = crate::texte::compte(nombre, "nouveau jeu trouvé", "nouveaux jeux trouvés");
+        self.notifier_avec_bouton(
+            format!("{compte} dans vos dossiers."),
+            "Voir les nouveaux jeux",
+            Action::VoirNouveaux,
+        );
+    }
+
+    /// Jeux trouvés au démarrage et pas encore regardés.
+    pub(super) fn nouveaux_a_voir(&self) -> usize {
+        self.scan_nouveaux.iter().filter(|c| c.coche).count()
+    }
+
+    /// Ouvre la revue sur les jeux trouvés au démarrage.
+    pub(super) fn voir_nouveaux(&mut self) {
+        let candidats = std::mem::take(&mut self.scan_nouveaux);
+        if candidats.is_empty() {
+            self.notifier("Aucun nouveau jeu à voir.");
+        } else {
+            self.revue = Some(Revue::nouvelle(candidats));
+        }
     }
 
     pub(super) fn suivre_scan(&mut self) {
@@ -226,9 +315,12 @@ impl App {
         }
         let (jeux, ignores): (Vec<_>, Vec<_>) = candidats.into_iter().partition(|c| c.doublon);
         let texte = if jeux.is_empty() {
-            "Aucun nouveau jeu trouvé."
+            "Aucun nouveau jeu trouvé.".to_string()
+        } else if jeux.len() > 1 {
+            let trouves = crate::texte::compte(jeux.len(), "jeu trouvé", "jeux trouvés");
+            format!("Les {trouves} sont déjà dans la bibliothèque.")
         } else {
-            "Tous les jeux trouvés sont déjà dans la bibliothèque."
+            "Le jeu trouvé est déjà dans la bibliothèque.".to_string()
         };
         if ignores.is_empty() {
             self.notifier(texte);
@@ -504,5 +596,105 @@ mod tests {
         // Dans la Grille, ce bouton met en favori : pas de conseil.
         app.bib.config.style_plein_ecran = crate::config::StylePleinEcran::Grille;
         assert!(message(&mut app, "trois").ends_with("ajouté."));
+    }
+
+    fn attendre_le_scan_de_fond(app: &mut App) {
+        let debut = Instant::now();
+        while app.scan_de_fond.is_some() {
+            assert!(debut.elapsed() < Duration::from_secs(10), "trop long");
+            app.suivre_scan_de_fond();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn dossier_avec_un_jeu(app: &App, nom: &str) -> PathBuf {
+        let dossier = app.bib.dossiers.racine.join("jeux_demarrage");
+        std::fs::create_dir_all(dossier.join(nom)).unwrap();
+        std::fs::write(dossier.join(nom).join(format!("{nom}.exe")), "x").unwrap();
+        dossier
+    }
+
+    #[test]
+    fn un_jeu_nouveau_au_demarrage_est_propose_sans_rien_importer() {
+        let mut app = app_de_test("nouveaux_demarrage", config_de_reference());
+        let ctx = egui::Context::default();
+        let dossier = dossier_avec_un_jeu(&app, "Neuf");
+        app.bib.retenir_dossier(&dossier);
+        let avant = app.bib.config.jeux.len();
+
+        app.chercher_nouveautes(&ctx);
+        assert!(app.scan.is_none(), "pas de fenêtre « Scan en cours »");
+        attendre_le_scan_de_fond(&mut app);
+
+        assert!(app.revue.is_none(), "rien n'est ouvert sans accord");
+        assert_eq!(app.bib.config.jeux.len(), avant, "rien n'est importé");
+        assert_eq!(app.nouveaux_a_voir(), 1);
+        let n = app.notification.as_ref().expect("bandeau");
+        assert!(n.texte.contains("1 nouveau jeu trouvé"), "{}", n.texte);
+        let (_, action) = n.bouton.clone().expect("bouton pour voir");
+        app.executer(action, &ctx);
+        let revue = app.revue.as_ref().expect("revue ouverte après accord");
+        assert_eq!(revue.candidats[0].nom, "Neuf");
+        assert_eq!(app.nouveaux_a_voir(), 0, "la liste est rendue à la revue");
+    }
+
+    #[test]
+    fn sans_dossier_retenu_rien_n_est_cherche_au_demarrage() {
+        let mut app = app_de_test("nouveaux_sans_dossier", config_de_reference());
+        app.chercher_nouveautes(&egui::Context::default());
+        assert!(app.scan_de_fond.is_none());
+    }
+
+    #[test]
+    fn un_dossier_absent_au_demarrage_ne_fait_pas_de_bruit() {
+        let mut app = app_de_test("nouveaux_absent", config_de_reference());
+        app.bib
+            .retenir_dossier(std::path::Path::new("Z:/debranche"));
+        app.chercher_nouveautes(&egui::Context::default());
+        attendre_le_scan_de_fond(&mut app);
+        assert!(app.notification.is_none(), "un disque débranché se tait");
+        assert_eq!(app.nouveaux_a_voir(), 0);
+    }
+
+    #[test]
+    fn rien_de_neuf_au_demarrage_ne_dit_rien() {
+        let mut app = app_de_test("nouveaux_rien", config_de_reference());
+        app.presenter_nouveautes(vec![
+            candidat("connu", true, false),
+            candidat("unins000", false, true),
+        ]);
+        assert!(app.notification.is_none());
+        assert_eq!(app.nouveaux_a_voir(), 0);
+    }
+
+    #[test]
+    fn plusieurs_jeux_nouveaux_sont_comptes_au_pluriel() {
+        let mut app = app_de_test("nouveaux_pluriel", config_de_reference());
+        app.presenter_nouveautes(vec![
+            candidat("un", false, false),
+            candidat("deux", false, false),
+        ]);
+        let texte = app.notification.as_ref().expect("bandeau").texte.clone();
+        assert!(texte.contains("2 nouveaux jeux trouvés"), "{texte}");
+    }
+
+    #[test]
+    fn un_scan_manuel_efface_les_nouveautes_du_demarrage() {
+        let mut app = app_de_test("nouveaux_efface", config_de_reference());
+        app.presenter_nouveautes(vec![candidat("un", false, false)]);
+        assert_eq!(app.nouveaux_a_voir(), 1);
+        app.scanner_dossiers(
+            vec![PathBuf::from("Z:/debranche")],
+            &egui::Context::default(),
+        );
+        assert_eq!(app.nouveaux_a_voir(), 0);
+    }
+    #[test]
+    fn un_scan_de_jeux_deja_presents_dit_combien() {
+        let mut app = app_de_test("scan_doublons", config_de_reference());
+        app.presenter_scan(vec![candidat("a", true, false), candidat("b", true, false)]);
+        let texte = app.notification.as_ref().expect("message").texte.clone();
+        assert!(texte.contains("2 jeux trouvés"), "{texte}");
+        assert!(texte.contains("déjà dans la bibliothèque"), "{texte}");
     }
 }

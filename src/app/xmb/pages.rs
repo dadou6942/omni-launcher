@@ -22,6 +22,8 @@ pub(super) enum But {
     SuiviProgramme(u64),
     /// Dossier dont les programmes disent que le jeu tourne.
     SuiviDossier(u64),
+    /// Dossier dans lequel le jeu démarre.
+    DossierTravail(u64),
     Icone(u64),
     Image(u64, Genre),
     Exporter,
@@ -36,7 +38,7 @@ impl But {
             But::Icone(_) => &["png", "jpg", "jpeg", "ico", "bmp", "webp"],
             But::Image(..) => &["png", "jpg", "jpeg", "webp"],
             But::Importer => &["json"],
-            But::Scanner | But::Exporter | But::SuiviDossier(_) => &[],
+            But::Scanner | But::Exporter | But::SuiviDossier(_) | But::DossierTravail(_) => &[],
         }
     }
 
@@ -48,13 +50,16 @@ impl But {
             But::Icone(_) => "icone",
             But::Image(..) => "image",
             But::Importer => "bibliotheque",
-            But::Scanner | But::SuiviDossier(_) => "jeux",
+            But::Scanner | But::SuiviDossier(_) | But::DossierTravail(_) => "jeux",
             But::Exporter => "export",
         }
     }
 
     pub(super) fn cherche_un_dossier(&self) -> bool {
-        matches!(self, But::Scanner | But::Exporter | But::SuiviDossier(_))
+        matches!(
+            self,
+            But::Scanner | But::Exporter | But::SuiviDossier(_) | But::DossierTravail(_)
+        )
     }
 }
 

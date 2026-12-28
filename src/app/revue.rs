@@ -98,6 +98,9 @@ fn entete(ui: &mut egui::Ui, candidats: &mut [Candidat]) {
         )
         .color(theme::p().fg_muted),
     );
+    if let Some(mention) = mention_des_doublons(candidats) {
+        ui.label(RichText::new(mention).color(theme::p().fg_muted));
+    }
     ui.add_space(theme::ESPACE_REVUE);
     ui.horizontal(|ui| {
         if ui.button("Tout cocher").clicked() {
@@ -110,6 +113,19 @@ fn entete(ui: &mut egui::Ui, candidats: &mut [Candidat]) {
             scan::cocher_principaux(candidats);
         }
     });
+}
+
+/// Ce que la revue dit des jeux qui sont déjà dans la bibliothèque : ils restent
+/// dans la liste, grisés, pour qu'aucun ne disparaisse sans explication.
+fn mention_des_doublons(candidats: &[Candidat]) -> Option<String> {
+    let n = candidats.iter().filter(|c| c.doublon).count();
+    (n > 0).then(|| {
+        let grise = crate::texte::mot(n, "grisé", "grisés");
+        format!(
+            "{} déjà dans la bibliothèque, {grise} dans la liste.",
+            crate::texte::nb_jeux(n)
+        )
+    })
 }
 
 /// Les jeux proposés par groupe, puis les fichiers ignorés dans un volet replié.
@@ -261,5 +277,31 @@ mod tests {
         // Un second Échap revient à la revue plutôt que de tout perdre.
         apres_echap(&mut app);
         assert!(!app.revue.as_ref().unwrap().fermeture_demandee);
+    }
+    fn candidat_de_test(nom: &str, doublon: bool) -> Candidat {
+        Candidat {
+            exe: PathBuf::from(format!("C:/absent/{nom}.exe")),
+            nom: nom.into(),
+            cible_suppression: PathBuf::from("C:/absent"),
+            coche: !doublon,
+            groupe: nom.into(),
+            doublon,
+            ignore: false,
+        }
+    }
+
+    #[test]
+    fn la_revue_dit_combien_de_jeux_sont_deja_dans_la_bibliotheque() {
+        let un = [candidat_de_test("a", false), candidat_de_test("b", true)];
+        assert_eq!(
+            mention_des_doublons(&un).as_deref(),
+            Some("1 jeu déjà dans la bibliothèque, grisé dans la liste.")
+        );
+        let deux = [candidat_de_test("a", true), candidat_de_test("b", true)];
+        assert_eq!(
+            mention_des_doublons(&deux).as_deref(),
+            Some("2 jeux déjà dans la bibliothèque, grisés dans la liste.")
+        );
+        assert_eq!(mention_des_doublons(&[candidat_de_test("a", false)]), None);
     }
 }

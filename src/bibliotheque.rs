@@ -406,6 +406,20 @@ impl Bibliotheque {
         }
     }
 
+    /// Choisit le dossier de travail d'un jeu ; `None` rétablit celui de son
+    /// exécutable.
+    pub fn definir_dossier_travail(&mut self, id: u64, dossier: Option<PathBuf>) {
+        if let Some(j) = self.config.jeu_mut(id) {
+            j.dossier_travail = dossier;
+        }
+    }
+
+    pub fn definir_administrateur(&mut self, id: u64, administrateur: bool) {
+        if let Some(j) = self.config.jeu_mut(id) {
+            j.administrateur = administrateur;
+        }
+    }
+
     pub fn definir_statut(&mut self, id: u64, statut: Statut) {
         if let Some(j) = self.config.jeu_mut(id) {
             j.statut = statut;
@@ -580,10 +594,19 @@ impl Bibliotheque {
         if !suivi_existant {
             cible.ignorer_existants(&platform::processus_actifs());
         }
-        platform::lancer(&jeu.exe, &jeu.arguments).map_err(|raison| ErreurLancement::Refus {
-            nom: jeu.nom.clone(),
-            raison,
-        })?;
+        if jeu.dossier_travail.as_ref().is_some_and(|d| !d.is_dir()) {
+            return Err(ErreurLancement::Refus {
+                nom: jeu.nom,
+                raison: "Le dossier de travail choisi n'existe plus.".to_string(),
+            });
+        }
+        let travail = jeu.dossier_travail.as_deref();
+        platform::lancer(&jeu.exe, &jeu.arguments, travail, jeu.administrateur).map_err(
+            |raison| ErreurLancement::Refus {
+                nom: jeu.nom.clone(),
+                raison,
+            },
+        )?;
         if let Some(j) = self.config.jeu_mut(id) {
             j.dernier_lancement = Some(maintenant());
             j.nb_lancements += 1;

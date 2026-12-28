@@ -428,6 +428,24 @@ pub(super) fn entrees_modifier(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<A
     if jeu.suivi.is_some() {
         entree(ui, "↺  Suivi automatique", Action::OublierSuivi(id));
     }
+    entree(
+        ui,
+        "📂  Dossier de travail…",
+        Action::ChoisirDossierTravail(id),
+    );
+    if jeu.dossier_travail.is_some() {
+        entree(
+            ui,
+            "↺  Dossier de l'exécutable",
+            Action::OublierDossierTravail(id),
+        );
+    }
+    let administrateur = if jeu.administrateur {
+        "🛡  Ne plus jouer en administrateur"
+    } else {
+        "🛡  Toujours jouer en administrateur"
+    };
+    entree(ui, administrateur, Action::BasculerAdministrateur(id));
 }
 
 pub(super) fn menu_jeu(ui: &mut egui::Ui, jeu: &Jeu, actions: &mut Vec<Action>) {

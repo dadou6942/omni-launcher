@@ -749,3 +749,24 @@ fn sessions_plafonnees_cumul_conserve() {
     assert_eq!(j.temps_jeu, 10 * (SESSIONS_MAX as u64 + 5));
     assert_eq!(j.sessions[0].debut, 5);
 }
+
+#[test]
+fn les_options_de_lancement_ne_s_ecrivent_que_si_elles_servent() {
+    let jeu = Jeu::nouveau(1, "A".into(), PathBuf::from("C:/jeux/a.exe"), None);
+    let json = serde_json::to_string(&jeu).unwrap();
+    assert!(!json.contains("dossier_travail"), "{json}");
+    assert!(!json.contains("administrateur"), "{json}");
+
+    let choisi = Jeu {
+        dossier_travail: Some(PathBuf::from("C:/jeux/donnees")),
+        administrateur: true,
+        ..jeu
+    };
+    let json = serde_json::to_string(&choisi).unwrap();
+    let relu: Jeu = serde_json::from_str(&json).unwrap();
+    assert_eq!(relu, choisi);
+    // Un jeu d'avant ces options reste lisible.
+    let ancien = r#"{"id":1,"nom":"A","exe":"C:/jeux/a.exe"}"#;
+    let ancien: Jeu = serde_json::from_str(ancien).unwrap();
+    assert!(ancien.dossier_travail.is_none() && !ancien.administrateur);
+}

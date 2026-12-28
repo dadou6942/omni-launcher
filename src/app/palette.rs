@@ -172,6 +172,10 @@ impl App {
             entree("Vérifier les mises à jour", "", Action::VerifierMaj),
             entree("Quitter", "", Action::Quitter),
         ];
+        if self.nouveaux_a_voir() > 0 {
+            let libelle = "Voir les nouveaux jeux trouvés au démarrage";
+            e.push(entree(libelle, "", Action::VoirNouveaux));
+        }
         if !self.scan_ignores.is_empty() {
             let libelle = "Voir les fichiers ignorés du dernier scan";
             e.push(entree(libelle, "", Action::VoirIgnores));
@@ -466,6 +470,21 @@ impl App {
                 format!("{nom} : suivi automatique du temps de jeu"),
                 "",
                 Action::OublierSuivi(id),
+            ),
+            entree(
+                format!("{nom} : choisir le dossier de travail"),
+                "",
+                Action::ChoisirDossierTravail(id),
+            ),
+            entree(
+                format!("{nom} : dossier de travail de l'exécutable"),
+                "",
+                Action::OublierDossierTravail(id),
+            ),
+            entree(
+                format!("{nom} : toujours jouer en administrateur (oui ou non)"),
+                "",
+                Action::BasculerAdministrateur(id),
             ),
             entree(
                 format!("{nom} : retirer du launcher"),

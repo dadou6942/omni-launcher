@@ -33,6 +33,18 @@ impl App {
                 });
                 ui.add_space(14.0);
 
+                let (annee, annee_en_lignes) = self.lignes_de_l_annee();
+                if !annee_en_lignes.is_empty() {
+                    carte(ui, &format!("Votre année {annee}"), |ui| {
+                        for (titre, valeur) in &annee_en_lignes {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(*titre).color(p.fg_muted));
+                                ui.label(RichText::new(valeur).strong());
+                            });
+                        }
+                    });
+                }
+
                 if total == 0 {
                     carte(ui, "Pas encore de temps de jeu", |ui| {
                         ui.label(
@@ -108,6 +120,19 @@ impl App {
                 }
             });
         });
+    }
+}
+
+impl App {
+    /// Le bilan de l'année en cours, en lignes (titre, valeur).
+    pub(super) fn lignes_de_l_annee(&self) -> (i32, Vec<(&'static str, String)>) {
+        let jeux = &self.bib.config.jeux;
+        let bilan = stats::bilan_annee(jeux, stats::annee_en_cours());
+        let nom = bilan
+            .jeu_prefere
+            .and_then(|(id, _)| self.bib.jeu(id))
+            .map(|j| j.nom.as_str());
+        (bilan.annee, stats::lignes_du_bilan(&bilan, nom))
     }
 }
 

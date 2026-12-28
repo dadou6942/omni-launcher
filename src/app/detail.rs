@@ -167,9 +167,21 @@ impl App {
 
         historique::parties_dans_la_fiche(ui, jeu, actions);
 
+        let travail = jeu
+            .dossier_travail
+            .as_ref()
+            .map(|d| d.display().to_string())
+            .unwrap_or_default();
+        let administrateur = if jeu.administrateur {
+            "Démarre toujours avec les droits administrateur."
+        } else {
+            ""
+        };
         for (titre, texte) in [
             ("Notes", &jeu.notes),
             ("Arguments de lancement", &jeu.arguments),
+            ("Dossier de travail", &travail),
+            ("Droits", &administrateur.to_string()),
         ] {
             if !texte.is_empty() {
                 ui.add_space(theme::ESPACE_S);

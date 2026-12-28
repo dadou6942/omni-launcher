@@ -20,6 +20,13 @@ fn suivi_affiche(jeu: &Jeu) -> String {
     }
 }
 
+fn travail_affiche(jeu: &Jeu) -> String {
+    match &jeu.dossier_travail {
+        Some(chemin) => chemin.display().to_string(),
+        None => "Dossier de l'exécutable".to_string(),
+    }
+}
+
 impl App {
     pub(super) fn elements_options_jeu(&self, id: u64) -> Vec<Element> {
         let Some(j) = self.bib.jeu(id) else {
@@ -143,6 +150,24 @@ impl App {
                 "Suivi automatique du temps de jeu",
                 "Revient à la détection par défaut",
                 Action::OublierSuivi(id),
+            ),
+            page(
+                "📂",
+                "Dossier de travail",
+                &travail_affiche(j),
+                Page::Fichiers(But::DossierTravail(id), None),
+            ),
+            action(
+                "↺",
+                "Dossier de travail de l'exécutable",
+                "Revient au dossier du programme",
+                Action::OublierDossierTravail(id),
+            ),
+            action(
+                "🛡",
+                "Toujours jouer en administrateur",
+                if j.administrateur { "Oui" } else { "Non" },
+                Action::BasculerAdministrateur(id),
             ),
             action(
                 "🗁",

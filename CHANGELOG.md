@@ -2,6 +2,12 @@
 
 ## Non publié
 
+### Ajouté
+
+- Au démarrage, le launcher cherche dans les dossiers déjà scannés les jeux apparus depuis la dernière fois, sans rien bloquer ni afficher de fenêtre. S'il en trouve, un bandeau le dit (« 3 nouveaux jeux trouvés dans vos dossiers ») avec un bouton pour les voir ; rien n'est importé sans votre accord. Un disque débranché ne dit rien. L'entrée reste dans la palette Ctrl+K et dans le menu plein écran (Paramètres, Bibliothèque).
+- Dossier de travail et « toujours jouer en administrateur » pour chaque jeu, dans le menu du jeu, la palette et le menu plein écran. Si le dossier choisi a disparu, le lancement est refusé avec un message. Ces deux choix ne s'écrivent dans `config.json` que lorsqu'ils sont faits : les fichiers existants restent identiques.
+- Statistiques : « Votre année » (année en cours) donne le temps joué, le nombre de parties et de jeux, le jeu et le mois les plus joués, au bureau comme en plein écran. Seules les parties encore retenues y figurent (les plus anciennes sont oubliées au-delà de 1000 par jeu).
+
 ### Corrigé
 
 - Restaurer une sauvegarde passe par les mêmes contrôles qu'un import : un jeu dont le programme n'est pas un .exe est écarté, avec un message.
@@ -9,6 +15,7 @@
 
 ### Modifié
 
+- La revue d'un scan dit combien de jeux sont déjà dans la bibliothèque (ils restent listés, grisés). Quand un scan ne trouve que des jeux déjà présents, le message dit combien.
 - Interne : les tests de `bibliotheque`, `config`, `scan` et `icons` sont dans des fichiers voisins, et les garde-fous de suppression, les emplacements des données, le lancement des parties et les boîtes de dialogue de la fiche sont dans leurs propres modules. Aucun changement visible.
 - `docs/ESSAIS_MANETTE.md` est réduit à sept essais.
 

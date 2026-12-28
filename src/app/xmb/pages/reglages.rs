@@ -46,6 +46,14 @@ impl App {
                 Action::AnnulerRetrait,
             )
         }));
+        if self.nouveaux_a_voir() > 0 {
+            e.push(action(
+                "🆕",
+                "Voir les nouveaux jeux trouvés au démarrage",
+                crate::texte::nb_jeux(self.nouveaux_a_voir()),
+                Action::VoirNouveaux,
+            ));
+        }
         if !self.scan_ignores.is_empty() {
             e.push(action(
                 "🔍",
@@ -315,6 +323,11 @@ impl App {
             info("Parties mesurées", parties.to_string()),
             info("Jeux joués", format!("{joues} / {}", jeux.len())),
         ];
+        let (annee, lignes_de_l_annee) = self.lignes_de_l_annee();
+        if !lignes_de_l_annee.is_empty() {
+            e.push(info(format!("Votre année {annee}"), ""));
+            e.extend(lignes_de_l_annee.into_iter().map(|(t, v)| info(t, v)));
+        }
         if let Some(jour) = stats::date_locale(maintenant()) {
             let activite = stats::activite_par_jour(jeux, jour, 14);
             let quatorze: u64 = activite.iter().map(|(_, s)| *s).sum();

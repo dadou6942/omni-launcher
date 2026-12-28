@@ -21,6 +21,7 @@ impl App {
             Action::Rescanner => self.rescanner(ctx),
             Action::OublierDossier(dossier) => self.oublier_dossier(&dossier),
             Action::VoirIgnores => self.voir_ignores(),
+            Action::VoirNouveaux => self.voir_nouveaux(),
             Action::BasculerPleinEcran => self.commandes.push(Commande::BasculerPleinEcran),
             Action::BasculerBarre => self.basculer_barre(),
             Action::Palette => {
@@ -68,6 +69,9 @@ impl App {
             Action::ChoisirSuivi(id) => self.choisir_suivi(id, false),
             Action::ChoisirSuiviDossier(id) => self.choisir_suivi(id, true),
             Action::OublierSuivi(id) => self.adopter_suivi(id, None),
+            Action::ChoisirDossierTravail(id) => self.choisir_dossier_travail(id),
+            Action::OublierDossierTravail(id) => self.adopter_dossier_travail(id, None),
+            Action::BasculerAdministrateur(id) => self.basculer_administrateur(id),
             Action::DebuterRenommage(id) => self.debuter_renommage(id),
             Action::Renommer(id, nom) => self.renommer(id, &nom),
             Action::ChangerIcone(id) => self.changer_icone(id),
@@ -612,6 +616,42 @@ impl App {
         self.bib.definir_suivi(id, suivi);
         self.sauver();
         self.notifier(message);
+    }
+
+    fn choisir_dossier_travail(&mut self, id: u64) {
+        let Some(depart) = self.bib.jeu(id).and_then(|j| j.exe.parent()) else {
+            return;
+        };
+        let choix = rfd::FileDialog::new()
+            .set_directory(depart)
+            .set_title("Dossier de travail du jeu")
+            .pick_folder();
+        if let Some(dossier) = choix {
+            self.adopter_dossier_travail(id, Some(dossier));
+        }
+    }
+
+    pub(super) fn adopter_dossier_travail(&mut self, id: u64, dossier: Option<PathBuf>) {
+        let message = match &dossier {
+            Some(d) => format!("Le jeu démarrera dans {}.", d.display()),
+            None => "Le jeu démarre de nouveau dans le dossier de son exécutable.".to_string(),
+        };
+        self.bib.definir_dossier_travail(id, dossier);
+        self.sauver();
+        self.notifier(message);
+    }
+
+    fn basculer_administrateur(&mut self, id: u64) {
+        let Some(actuel) = self.bib.jeu(id).map(|j| j.administrateur) else {
+            return;
+        };
+        self.bib.definir_administrateur(id, !actuel);
+        self.sauver();
+        self.notifier(if actuel {
+            "Le jeu ne démarrera plus en administrateur."
+        } else {
+            "Le jeu démarrera toujours en administrateur."
+        });
     }
 
     /// Répare les jeux proposés après une relocalisation.

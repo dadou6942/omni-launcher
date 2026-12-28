@@ -15,6 +15,20 @@ pub struct Processus {
     pub creation: u64,
 }
 
+/// Dossier dans lequel démarre un jeu : celui que l'utilisateur a choisi, sinon
+/// celui de l'exécutable, comme un double-clic dans l'Explorateur.
+pub fn dossier_de_lancement(exe: &Path, travail: Option<&Path>) -> PathBuf {
+    match travail {
+        Some(dossier) => dossier.to_path_buf(),
+        None => exe.parent().unwrap_or(exe).to_path_buf(),
+    }
+}
+
+/// Verbe de l'Explorateur : « runas » demande l'élévation (invite UAC).
+pub fn verbe_de_lancement(administrateur: bool) -> &'static str {
+    if administrateur { "runas" } else { "open" }
+}
+
 /// Image RGBA brute (largeur, hauteur, pixels).
 pub struct ImageRgba {
     pub largeur: u32,
@@ -73,17 +87,23 @@ mod imp {
 
     /// Lance l'exécutable comme un double-clic dans l'Explorateur :
     /// gère l'élévation UAC et le dossier de travail.
-    pub fn lancer(exe: &Path, arguments: &str) -> Result<(), String> {
-        let dossier = exe.parent().unwrap_or(exe);
+    pub fn lancer(
+        exe: &Path,
+        arguments: &str,
+        travail: Option<&Path>,
+        administrateur: bool,
+    ) -> Result<(), String> {
+        let dossier = super::dossier_de_lancement(exe, travail);
         let exe_h = HSTRING::from(exe.as_os_str());
         let dossier_h = HSTRING::from(dossier.as_os_str());
         let args_h = HSTRING::from(arguments);
+        let verbe_h = HSTRING::from(super::verbe_de_lancement(administrateur));
 
         // SAFETY: `exe_h`, `args_h` et `dossier_h` sont des HSTRING terminées par un
         // zéro qui vivent jusqu'au retour de l'appel ; les autres pointeurs sont des
         // constantes ou nuls, ce que ShellExecuteW accepte.
         let resultat =
-            unsafe { ShellExecuteW(None, w!("open"), &exe_h, &args_h, &dossier_h, SW_SHOWNORMAL) };
+            unsafe { ShellExecuteW(None, &verbe_h, &exe_h, &args_h, &dossier_h, SW_SHOWNORMAL) };
         let code = resultat.0 as isize;
         if code > 32 {
             return Ok(());
@@ -467,10 +487,15 @@ mod imp {
     use super::{ImageRgba, Processus};
     use std::path::Path;
 
-    pub fn lancer(exe: &Path, arguments: &str) -> Result<(), String> {
+    pub fn lancer(
+        exe: &Path,
+        arguments: &str,
+        travail: Option<&Path>,
+        _administrateur: bool,
+    ) -> Result<(), String> {
         std::process::Command::new(exe)
             .args(arguments.split_whitespace())
-            .current_dir(exe.parent().unwrap_or(Path::new(".")))
+            .current_dir(super::dossier_de_lancement(exe, travail))
             .spawn()
             .map(|_| ())
             .map_err(|e| e.to_string())
@@ -603,5 +628,27 @@ mod tests {
     fn une_adresse_non_https_est_refusee_sans_ouvrir_le_navigateur() {
         assert!(super::ouvrir_url("http://exemple.test").is_err());
         assert!(super::ouvrir_url("file:///C:/Windows/notepad.exe").is_err());
+    }
+}
+
+#[cfg(test)]
+mod tests_options {
+    use super::*;
+
+    #[test]
+    fn le_dossier_de_travail_choisi_remplace_celui_de_l_exe() {
+        let exe = Path::new("C:/jeux/a/bin/a.exe");
+        assert_eq!(
+            dossier_de_lancement(exe, None),
+            PathBuf::from("C:/jeux/a/bin")
+        );
+        let choisi = Path::new("C:/jeux/a/donnees");
+        assert_eq!(dossier_de_lancement(exe, Some(choisi)), choisi);
+    }
+
+    #[test]
+    fn le_verbe_demande_les_droits_administrateur_seulement_si_voulu() {
+        assert_eq!(verbe_de_lancement(false), "open");
+        assert_eq!(verbe_de_lancement(true), "runas");
     }
 }

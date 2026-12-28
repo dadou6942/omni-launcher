@@ -913,3 +913,40 @@ fn suppression_refusee_dans_windows_et_les_dossiers_du_profil() {
         assert!(erreur.contains("protégé"), "{cible:?} : {erreur}");
     }
 }
+
+#[test]
+fn les_options_de_lancement_se_choisissent_et_se_retirent() {
+    let mut b = bib_test("options_lancement", &[("A", Statut::Aucun, false, None)]);
+    b.definir_dossier_travail(1, Some(PathBuf::from("C:/jeux/donnees")));
+    b.definir_administrateur(1, true);
+    let jeu = b.jeu(1).unwrap();
+    assert_eq!(jeu.dossier_travail, Some(PathBuf::from("C:/jeux/donnees")));
+    assert!(jeu.administrateur);
+    b.definir_dossier_travail(1, None);
+    b.definir_administrateur(1, false);
+    let jeu = b.jeu(1).unwrap();
+    assert!(jeu.dossier_travail.is_none() && !jeu.administrateur);
+}
+
+#[test]
+fn un_dossier_de_travail_disparu_refuse_le_lancement_sans_rien_lancer() {
+    let mut b = bib_test("travail_disparu", &[("A", Statut::Aucun, false, None)]);
+    let dossier = std::env::temp_dir().join(format!("omni_travail_{}", std::process::id()));
+    fs::create_dir_all(&dossier).unwrap();
+    let exe = dossier.join("vide.exe");
+    fs::write(&exe, "").unwrap();
+    b.config.jeux[0].exe = exe;
+    b.definir_dossier_travail(1, Some(dossier.join("disparu")));
+    let resultat = b.lancer(1, false);
+    let _ = fs::remove_dir_all(&dossier);
+    match resultat {
+        Err(ErreurLancement::Refus { raison, .. }) => {
+            assert!(raison.contains("dossier de travail"), "{raison}");
+        }
+        autre => panic!(
+            "lancement attendu refusé, obtenu {:?}",
+            autre.map(|l| l.nom)
+        ),
+    }
+    assert_eq!(b.jeu(1).unwrap().nb_lancements, 0, "rien n'a été lancé");
+}

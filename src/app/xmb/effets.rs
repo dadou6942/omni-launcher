@@ -59,6 +59,7 @@ impl App {
             But::SuiviProgramme(id) | But::SuiviDossier(id) => {
                 self.adopter_suivi(id, Some(chemin));
             }
+            But::DossierTravail(id) => self.adopter_dossier_travail(id, Some(chemin)),
             But::Icone(id) => self.adopter_icone(id, &chemin),
             But::Image(id, genre) => self.importer_visuel(id, genre, &chemin),
             But::Exporter => self.exporter_dans(chemin, ctx),
@@ -227,7 +228,10 @@ impl App {
     /// cette sorte de fichiers. Le disque n'est pas interrogé : un dossier
     /// disparu s'ouvre vide, et Retour remonte.
     fn dossier_de_depart(&self, but: &But) -> Option<PathBuf> {
-        if let But::Localiser(id) | But::SuiviProgramme(id) | But::SuiviDossier(id) = but
+        if let But::Localiser(id)
+        | But::SuiviProgramme(id)
+        | But::SuiviDossier(id)
+        | But::DossierTravail(id) = but
             && !self.bib.manquants.contains(id)
         {
             let exe = &self.bib.jeu(*id)?.exe;

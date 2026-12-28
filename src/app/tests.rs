@@ -919,3 +919,25 @@ fn la_fenetre_s_efface_avec_le_fond_du_theme() {
     assert_eq!(couleur, theme::p().bg_main.to_normalized_gamma_f32());
     assert_eq!(couleur[3], 1.0, "opaque");
 }
+
+#[test]
+fn les_options_de_lancement_d_un_jeu_se_changent_par_les_actions() {
+    let mut app = app_de_test("options_lancement", config_de_reference());
+    let ctx = egui::Context::default();
+    app.executer(Action::BasculerAdministrateur(1), &ctx);
+    assert!(app.bib.jeu(1).unwrap().administrateur);
+    let message = app.notification.as_ref().expect("message").texte.clone();
+    assert!(message.contains("administrateur"), "{message}");
+    app.executer(Action::BasculerAdministrateur(1), &ctx);
+    assert!(!app.bib.jeu(1).unwrap().administrateur);
+
+    app.adopter_dossier_travail(1, Some(PathBuf::from("C:/jeux/donnees")));
+    assert_eq!(
+        app.bib.jeu(1).unwrap().dossier_travail,
+        Some(PathBuf::from("C:/jeux/donnees"))
+    );
+    app.executer(Action::OublierDossierTravail(1), &ctx);
+    assert!(app.bib.jeu(1).unwrap().dossier_travail.is_none());
+    let relue = Config::charger(&app.bib.dossiers.config);
+    assert!(relue.jeux[0].dossier_travail.is_none(), "enregistré");
+}

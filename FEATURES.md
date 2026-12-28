@@ -62,6 +62,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Revue : tout cocher, tout décocher, uniquement les principaux | Revue du scan | [~] | [x] |
 | Revue : corriger les noms avant import | Revue du scan | [~] | [~] |
 | Rescanner le dernier dossier | Barre du haut, Paramètres | [x] | [x] |
+| Nouveaux jeux cherchés au démarrage dans les dossiers retenus : bandeau « N nouveaux jeux trouvés », rien d'importé sans accord | Bandeau, palette Ctrl+K, XMB : Paramètres, Bibliothèque | [ ] | [ ] |
 | Tirer un jeu au hasard (parmi les jeux affichés) | Paramètres, palette Ctrl+K, XMB : Paramètres > Bibliothèque | [~] | [~] |
 | Dernier dossier scanné affiché | Paramètres | [~] | [~] |
 
@@ -80,6 +81,8 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Icône personnalisée et retour à l'icône d'origine | Menu du jeu | [~] | [~] |
 | Jaquette et bannière | Menu du jeu | [~] | [~] |
 | Arguments de lancement | Menu du jeu | [~] | [~] |
+| Dossier de travail du jeu, et retour à celui de l'exécutable | Menu du jeu, palette Ctrl+K | [ ] | [ ] |
+| Toujours jouer en administrateur (invite UAC) | Menu du jeu, palette Ctrl+K | [ ] | [ ] |
 | Retirer du launcher, avec confirmation | Menu du jeu | [~] | [~] |
 | Supprimer du disque vers la corbeille, avec confirmation | Menu du jeu | [~] | [~] |
 | Garde-fous de suppression et message de refus | Menu du jeu | [~] | [~] |
@@ -100,6 +103,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 | Retour ou fermeture à la fin de la partie (réglable) | Paramètres | [~] | [x] |
 | Statistiques : total, 7 jours, parties, jeux joués | Vue Statistiques | [x] | [~] |
 | Activité des 14 derniers jours | Vue Statistiques | [x] | [~] |
+| Votre année : temps joué, parties, jeu et mois les plus joués (année en cours) | Vue Statistiques | [ ] | [ ] |
 | Jeux les plus joués (un clic ouvre la fiche du jeu) | Vue Statistiques | [~] | [~] |
 | Temps par collection | Vue Statistiques | [x] | [~] |
 | Jeux jamais lancés | Vue Statistiques | [~] | [~] |
@@ -189,7 +193,7 @@ La colonne « Aujourd'hui » indique où se trouve la fonctionnalité dans la v2
 - [x] En plein écran XMB, la palette ouvre dans le menu les collections, le statut et les notes, les arguments, les images d'un jeu et le renommage d'une collection
 - [x] Panneau de détail du jeu : lancer, ouvrir le dossier, modifier, retirer
 - [x] Panneau de détail toujours en place (fenêtre assez large) : la grille ne bouge plus au clic
-- [~] Doublons signalés dans l'aperçu du scan (aujourd'hui ils sont masqués)
+- [~] Doublons signalés dans l'aperçu du scan : listés grisés, avec leur nombre en tête de la revue
 - [x] Raccourcis clavier documentés dans l'interface
 
 ### Mode plein écran XMB
